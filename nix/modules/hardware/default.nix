@@ -66,6 +66,7 @@
     ./cachyos-perf.nix
     ./mobile.nix
     ./battery-care.nix
+    ./peripherals.nix
     ./recovery.nix
   ];
 }
