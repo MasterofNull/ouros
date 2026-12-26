@@ -1,6 +1,6 @@
 # Configuration Reference
 
-This document is the source of truth for deployment configuration. AQ-OS has one opinionated profile, `ai-dev`; you tune it with host facts and overrides, not by choosing a different profile. To install, start with [INSTALL.md](INSTALL.md).
+This document is the source of truth for deployment configuration. Ouros defaults to the `ai-dev` profile; you tune it with host facts (`ouros-host-init`) and overrides. To install, start with [INSTALL.md](INSTALL.md).
 
 ## What you configure, and what you do not
 
