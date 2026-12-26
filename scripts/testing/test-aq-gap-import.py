@@ -136,12 +136,12 @@ class GapImportTest(unittest.TestCase):
             (topic, 31) for topic in (
                 "ping", "Hello, how are you today?", "hi", "test", "status", "thanks!",
                 "can you please", "what's up?", "can you please.", "what is it.",
-                "...", "/", "???", "hi :)",
+                "...", "/", "???", "hi :)", "SELECT 1", "SELECT 1; SELECT 2",
             )
         ))
         result = self.run_import("aq-gap-import")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("INFO  Skipped 14 trivial/non-technical gap(s)", result.stderr)
+        self.assertIn("INFO  Skipped 16 trivial/non-technical gap(s)", result.stderr)
         self.assertIn("No eligible gaps to import", result.stdout)
         self.assertNotIn("Skipped", result.stdout)
         self.assertEqual(self.calls(), [])
