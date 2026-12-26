@@ -1,6 +1,6 @@
-# NixOS AI Stack - Quick Start Guide
+# Ouros — 10-Minute Quick Start Guide
 
-Welcome to the NixOS AI Stack! This guide will help you get started with the system in 10 minutes.
+Welcome to **Ouros** (`https://github.com/MasterofNull/ouros`)! This guide walks you from a clean machine to a verified sovereign NixOS + local AI workstation in 10 minutes.
 
 ## Prerequisites
 
@@ -30,57 +30,56 @@ nproc            # CPU cores
 ### 2. Initialize the System
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-org/nixos-ai-stack.git
-cd nixos-ai-stack
+# Clone Ouros
+git clone https://github.com/MasterofNull/ouros.git
+cd ouros
 
-# Build with Nix
-nix flake update
-nix develop
+# Auto-detect CPU, GPU, RAM, storage, and generate a sterile host config
+ouros host-init
 
-# Deploy the configuration
-sudo nixos-rebuild switch --flake .#
+# Deploy your host configuration (replace <host> with your hostname)
+sudo nixos-rebuild switch --flake .#<host>-ai-dev
 ```
 
 ### 3. Verify Services
 
 ```bash
-# Check all services are running
-systemctl list-units --type=service | grep ai-
+# Run the full Ouros health & QA verification sweep
+ouros doctor
+ouros qa 0
 
-# Expected running services:
-# - ai-hybrid-coordinator.service
-# - ai-orchestrator.service
-# - dashboard.service
-# - prometheus.service
-# - postgres.service
+# Check core AI & Command Center services
+systemctl list-units --type=service 'ai-*' 'command-center-*' 'aq-help-center*'
 ```
 
 ## Daily Operations
 
-### Dashboard Access
+### Command Center & Help Center Access
 
-The web dashboard is your main interface:
+Ouros serves two local web interfaces on loopback:
 
 ```bash
-# Open in browser
-xdg-open http://localhost:3000
+# Command Center Dashboard (:8889)
+xdg-open http://127.0.0.1:8889
 
-# Or via curl for quick health check
-curl -s http://localhost:3000/api/health | jq .
+# Ouros Help Center & Training Manual (:8890)
+xdg-open http://127.0.0.1:8890
+
+# Quick API health check
+curl -s http://127.0.0.1:8889/api/health | jq .
 ```
 
-### Generate Weekly Report
+### Generate Weekly Report & Inspect Credits
 
 ```bash
-# Generate AI stack performance report
-aq-report --since=7d --format=md > weekly-report.md
+# Interactive system menu
+ouros menu
 
-# View in terminal
-aq-report --since=7d --format=text | less
+# Maintenance brief & AI stack status
+ouros maint
 
-# Export to JSON for processing
-aq-report --since=7d --format=json > report.json
+# Upstream open-source credits & licensing posture
+ouros credits
 ```
 
 ### Monitor System Health
