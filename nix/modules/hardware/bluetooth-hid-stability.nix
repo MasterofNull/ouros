@@ -35,12 +35,12 @@
     # Prevent USB selective suspend on all USB HID interfaces (keyboards/mice/2.4GHz dongles)
     # to avoid dropped key-up packets / stuck key-repeat spam.
     ACTION=="add|change", SUBSYSTEM=="usb", ATTR{bInterfaceClass}=="03", TEST=="../power/control", ATTR{../power/control}="on", ATTR{../power/autosuspend_delay_ms}="-1"
-    # Keep xHCI USB host controllers out of PCI runtime D3 suspend (prevents HC died resets
-    # that drop Bluetooth + USB keyboards simultaneously).
+    # Keep xHCI USB host controllers out of PCI runtime suspend to avoid D3
+    # wake/reset faults on attached Bluetooth and USB HID devices.
     ACTION=="add|change", SUBSYSTEM=="pci", DRIVER=="xhci_hcd", ATTR{power/control}="on"
-    # Grant desktop user WebHID (/dev/hidraw*) access for VIA configurator (https://usevia.app/)
-    # on Womier / RDMCTMZT QMK/VIA keyboards (e.g. SK75 / RD 75, VID 36b0).
-    KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", MODE="0660", GROUP="users", TAG+="uaccess"
+    # Grant active-seat desktop user WebHID (/dev/hidraw*) access via systemd-logind uaccess
+    # for VIA configurator (https://usevia.app/) on Womier / RDMCTMZT keyboards (VID 36b0).
+    KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", MODE="0600", TAG+="uaccess"
   '';
 
   system.activationScripts.disableRealtekBtAutosuspend = {
@@ -64,7 +64,9 @@
         [ -f "$iface/bInterfaceClass" ] || continue
         cls=$(cat "$iface/bInterfaceClass" 2>/dev/null || true)
         if [ "$cls" = "03" ]; then
-          parent=$(dirname "$iface")
+          real_iface=$(readlink -f "$iface" 2>/dev/null || true)
+          [ -n "$real_iface" ] || continue
+          parent=$(dirname "$real_iface")
           [ -w "$parent/power/control" ] && echo on > "$parent/power/control" 2>/dev/null || true
           [ -w "$parent/power/autosuspend_delay_ms" ] && echo -1 > "$parent/power/autosuspend_delay_ms" 2>/dev/null || true
         fi
