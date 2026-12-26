@@ -38,10 +38,17 @@
     # Keep xHCI USB host controllers out of PCI runtime suspend to avoid D3
     # wake/reset faults on attached Bluetooth and USB HID devices.
     ACTION=="add|change|bind", SUBSYSTEM=="pci", DRIVER=="xhci_hcd", ATTR{power/control}="on"
-    # Grant active-seat desktop user WebHID (/dev/hidraw*) access via systemd-logind uaccess
-    # for VIA configurator (https://usevia.app/) on Womier / RDMCTMZT keyboards (VID 36b0).
-    KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", MODE="0600", TAG+="uaccess"
   '';
+
+  # Install uaccess rule at priority 70 (strictly before 73-seat-late.rules, which
+  # applies the active-seat ACL; services.udev.extraRules lands in 99-local.rules too late).
+  services.udev.packages = lib.mkAfter [
+    (pkgs.writeTextDir "etc/udev/rules.d/70-womier-via.rules" ''
+      # Grant active-seat desktop user WebHID (/dev/hidraw*) access via systemd-logind uaccess
+      # for VIA configurator (https://usevia.app/) on Womier / RDMCTMZT keyboards (VID 36b0).
+      KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", MODE="0600", TAG+="uaccess"
+    '')
+  ];
 
   system.activationScripts.disableRealtekBtAutosuspend = {
     deps = [];
