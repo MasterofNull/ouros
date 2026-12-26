@@ -1,0 +1,49 @@
+<svg width="1200" height="400" viewBox="0 0 1200 400" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ouros Hardware Tiers 0 to 3 Capability Chart">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1200" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070907"/>
+      <stop offset="100%" stop-color="#0c140f"/>
+    </linearGradient>
+    <linearGradient id="barEmerald" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="barGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#f5c542"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="400" rx="22" fill="url(#tbg)"/>
+  <rect x="2" y="2" width="1196" height="396" rx="20" stroke="#f5c542" stroke-opacity="0.3" stroke-width="2"/>
+
+  <text x="44" y="50" fill="#f5c542" font-family="ui-sans-serif, system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="1.5">HARDWARE TIERS 0–3 — AUTOMATIC RIGHT-SIZING</text>
+  <text x="44" y="74" fill="#9ca3af" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">Detected automatically by ouros-host-init — scales from 8 GiB laptops &amp; SBCs to 64+ GiB GPU workstations</text>
+
+  <!-- Tier 0 -->
+  <text x="44" y="132" fill="#f3f4f6" font-family="ui-monospace, monospace" font-size="15" font-weight="700">TIER 0  (&lt; 12 GiB RAM / SBC)</text>
+  <rect x="330" y="112" width="600" height="28" rx="14" fill="#18201a"/>
+  <rect x="330" y="112" width="165" height="28" rx="14" fill="url(#barEmerald)"/>
+  <text x="510" y="131" fill="#d1d5db" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">COSMIC + Dev Tools + ouros CLI (Local LLM auto-disabled)</text>
+
+  <!-- Tier 1 -->
+  <text x="44" y="198" fill="#f3f4f6" font-family="ui-monospace, monospace" font-size="15" font-weight="700">TIER 1  (16 GiB RAM / iGPU)</text>
+  <rect x="330" y="178" width="600" height="28" rx="14" fill="#18201a"/>
+  <rect x="330" y="178" width="310" height="28" rx="14" fill="url(#barEmerald)"/>
+  <text x="655" y="197" fill="#d1d5db" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Full Workstation + Compact Local Dense LLM (qwen3-4b)</text>
+
+  <!-- Tier 2 -->
+  <text x="44" y="264" fill="#f3f4f6" font-family="ui-monospace, monospace" font-size="15" font-weight="700">TIER 2  (24–32 GiB / APU)</text>
+  <rect x="330" y="244" width="600" height="28" rx="14" fill="#18201a"/>
+  <rect x="330" y="244" width="455" height="28" rx="14" fill="url(#barGold)"/>
+  <text x="800" y="263" fill="#fde68a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">Full Local AI Stack + RAG + Mid-Size Models</text>
+
+  <!-- Tier 3 -->
+  <text x="44" y="330" fill="#f5c542" font-family="ui-monospace, monospace" font-size="15" font-weight="700">TIER 3  (32+ GiB + dGPU)</text>
+  <rect x="330" y="310" width="600" height="28" rx="14" fill="#18201a"/>
+  <rect x="330" y="310" width="600" height="28" rx="14" fill="url(#barGold)"/>
+  <text x="945" y="329" fill="#f5c542" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">GPU Offload + Multi-Agent</text>
+
+  <!-- Footer legend -->
+  <text x="44" y="376" fill="#6b7280" font-family="ui-monospace, monospace" font-size="12">Command: ouros-host-init --host &lt;name&gt; --user &lt;user&gt; --dry-run --json   ·   Zero hardcoded usernames or machine assumptions</text>
+</svg>
