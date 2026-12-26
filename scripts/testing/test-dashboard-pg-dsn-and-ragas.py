@@ -198,6 +198,10 @@ class TestBluetoothHidNixModule(unittest.TestCase):
         self.assertIn('config.environment.etc."bluetooth/input.conf".source', module_text)
         self.assertIn('ATTR{idVendor}=="0bda"', module_text)
         self.assertIn('ATTR{idProduct}=="4852"', module_text)
+        self.assertIn("hardware.keyboard.qmk.enable", module_text)
+        self.assertIn('ATTR{bInterfaceClass}=="03"', module_text)
+        self.assertIn('DRIVER=="xhci_hcd"', module_text)
+        self.assertIn('ATTRS{idVendor}=="36b0"', module_text)
         host_text = HYPERD_HOST_PATH.read_text(encoding="utf-8")
         self.assertIn("../../modules/hardware/bluetooth-hid-stability.nix", host_text)
 
