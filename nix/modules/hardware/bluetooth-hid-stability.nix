@@ -34,10 +34,10 @@
     ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0bda", ATTR{idProduct}=="4852", ATTR{power/control}="on", ATTR{power/autosuspend_delay_ms}="-1"
     # Prevent USB selective suspend on all USB HID interfaces (keyboards/mice/2.4GHz dongles)
     # to avoid dropped key-up packets / stuck key-repeat spam.
-    ACTION=="add|change", SUBSYSTEM=="usb", ATTR{bInterfaceClass}=="03", TEST=="../power/control", ATTR{../power/control}="on", ATTR{../power/autosuspend_delay_ms}="-1"
+    ACTION=="add|change|bind", SUBSYSTEM=="usb", ATTR{bInterfaceClass}=="03", TEST=="../power/control", ATTR{../power/control}="on", ATTR{../power/autosuspend_delay_ms}="-1"
     # Keep xHCI USB host controllers out of PCI runtime suspend to avoid D3
     # wake/reset faults on attached Bluetooth and USB HID devices.
-    ACTION=="add|change", SUBSYSTEM=="pci", DRIVER=="xhci_hcd", ATTR{power/control}="on"
+    ACTION=="add|change|bind", SUBSYSTEM=="pci", DRIVER=="xhci_hcd", ATTR{power/control}="on"
     # Grant active-seat desktop user WebHID (/dev/hidraw*) access via systemd-logind uaccess
     # for VIA configurator (https://usevia.app/) on Womier / RDMCTMZT keyboards (VID 36b0).
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", MODE="0600", TAG+="uaccess"
