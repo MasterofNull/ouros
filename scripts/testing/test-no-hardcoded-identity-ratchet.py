@@ -54,6 +54,10 @@ def main() -> None:
         bad_code = run_check(fake)
         assert bad_code.returncode != 0 and "sample.nix:1:" in bad_code.stderr, bad_code.stderr
 
+        mod.write_text('{ serviceConfig.User = "hyperd_backup"; }\n', encoding="utf-8")
+        bad_prefix = run_check(fake)
+        assert bad_prefix.returncode != 0 and "sample.nix:1:" in bad_prefix.stderr, bad_prefix.stderr
+
         mod.write_text('example = "/home/hyperd/repo";\n', encoding="utf-8")
         bad_example = run_check(fake)
         assert bad_example.returncode != 0 and "sample.nix:1:" in bad_example.stderr, bad_example.stderr

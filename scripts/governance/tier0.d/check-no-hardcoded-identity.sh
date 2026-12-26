@@ -11,6 +11,7 @@ set -euo pipefail
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 
 python3 - "$REPO_ROOT" <<'PY'
+import os
 import re
 import sys
 from pathlib import Path
@@ -22,8 +23,13 @@ targets = [
     (root / "nix" / "hosts" / "community", "dir"),
     (root / "scripts" / "deploy" / "ouros-host-init", "file"),
 ]
-pattern = re.compile(r"\bhyperd\b", re.IGNORECASE)
+pattern = re.compile(r"hyperd", re.IGNORECASE)
 violations: list[str] = []
+
+
+def _fail_walk(exc: OSError) -> None:
+    print(f"[tier0.d/check-no-hardcoded-identity] FAIL: unreadable directory during walk: {exc}", file=sys.stderr)
+    sys.exit(1)
 
 
 def scan_file(path: Path) -> None:
@@ -44,9 +50,16 @@ for target, kind in targets:
         if not target.is_dir():
             print(f"[tier0.d/check-no-hardcoded-identity] FAIL: required target directory missing: {target}", file=sys.stderr)
             sys.exit(1)
-        for p in sorted(target.rglob("*")):
-            if p.is_file():
-                scan_file(p)
+        for dirpath, dirnames, filenames in os.walk(target, onerror=_fail_walk, followlinks=False):
+            dirnames.sort()
+            for dname in dirnames:
+                dpath = Path(dirpath) / dname
+                if dpath.is_symlink():
+                    print(f"[tier0.d/check-no-hardcoded-identity] FAIL: directory symlink not permitted in sterile tree: {dpath}", file=sys.stderr)
+                    sys.exit(1)
+            for fname in sorted(filenames):
+                fpath = Path(dirpath) / fname
+                scan_file(fpath)
                 scanned += 1
     else:
         if not target.is_file():
