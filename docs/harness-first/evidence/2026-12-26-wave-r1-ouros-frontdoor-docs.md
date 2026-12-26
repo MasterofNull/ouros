@@ -1,18 +1,23 @@
 # Wave R1: Ouros Front-Door README & Top-Level User Docs Branding Refresh
 
-## Pre-Fix Failure Evidence (against `origin/main`)
+## Pre-Fix Failure Evidence (against `origin/main` `6e0789ec7`)
 
-Running `scripts/testing/test-ouros-frontdoor-docs.py` against `origin/main` before refreshing the front-door docs fails:
+Command:
+```bash
+tmpbase=$(mktemp -d) && git archive origin/main -- README.md docs/INSTALL.md docs/CLEAN-SETUP.md docs/QUICK_START.md docs/CONFIGURATION-REFERENCE.md | tar -x -C "$tmpbase"
+python3 -c 'import pathlib, sys; p = pathlib.Path("scripts/testing/test-ouros-frontdoor-docs.py").read_text().replace("Path(__file__).resolve().parents[2]", f"Path({sys.argv[1]!r})"); exec(compile(p, "scripts/testing/test-ouros-frontdoor-docs.py", "exec"), {"__name__": "__main__"})' "$tmpbase"
+```
 
+Output:
 ```text
 Traceback (most recent call last):
   File "scripts/testing/test-ouros-frontdoor-docs.py", line 37, in <module>
     main()
     ~~~~^^
-  File "scripts/testing/test-ouros-frontdoor-docs.py", line 25, in main
-    assert readme.startswith("# Ouros\n"), "README.md must lead with # Ouros"
-           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-AssertionError: README.md must lead with # Ouros
+  File "scripts/testing/test-ouros-frontdoor-docs.py", line 27, in main
+    assert required in readme, f"README.md missing {required!r}"
+           ^^^^^^^^^^^^^^^^^^
+AssertionError: README.md missing 'ouros status'
 ```
 
 ## Post-Fix Validation Evidence
