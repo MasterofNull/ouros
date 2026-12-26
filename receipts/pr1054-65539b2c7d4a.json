@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "pr": 1054,
+  "reviewed_head_sha": "65539b2c7d4aaabbc7a90b0dec1912e7bc983fba",
+  "run_id": "codex-20261226-103011-1yuje6",
+  "reviewer_lane": "codex",
+  "author_lane": "gemini",
+  "verdict": "PASS_WITH_FOLLOWUPS",
+  "reviewer_instance": "Simurg@codex/gpt-6.2-sol#codex-20",
+  "author_instance": "Simurg@gemini/unknown",
+  "output_file": ".agents/delegation/outputs/codex-20261226-103011-1yuje6.log",
+  "output_sha256": "df561f839f12d461fc93baa7627dabd320177fcb5693811074dfa6890eaa8ed2",
+  "output_bytes": 23258,
+  "registry_output_sha256": "df561f839f12d461fc93baa7627dabd320177fcb5693811074dfa6890eaa8ed2",
+  "created_at": "2026-12-26T18:31:29Z",
+  "repo": "MasterofNull/ouros",
+  "policy_version": "review-receipts/1",
+  "tree": "474e2556347ec5374c98d111f075b4ca96f5d57a",
+  "base_commit": "f3e9287312ac5a00fa83a911d5d716fd2f8c28f6",
+  "subject_diff_sha256": "22256d59612c8dc1b69658a625db9be58a33d3b10ae54f07fe9206a3e757bd94"
+}
