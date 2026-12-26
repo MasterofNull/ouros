@@ -1,115 +1,105 @@
-# AQ-OS: NixOS Dev Quick Deploy
+# Ouros
 
 ![NixOS](https://img.shields.io/badge/NixOS-26.11-5277C3?style=flat-square&logo=nixos&logoColor=white)
 ![Desktop](https://img.shields.io/badge/desktop-COSMIC-F59E0B?style=flat-square)
 ![Local AI](https://img.shields.io/badge/AI-local--first-0F766E?style=flat-square)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-16A34A?style=flat-square)
 
-**A declarative NixOS 26.11 workstation with the COSMIC desktop, gaming and performance tuning, and a local 20-layer AI stack.** One opinionated flake profile (`ai-dev`) gives you all of it. There is no profile picker and nothing to assemble by hand.
+**A sovereign, local-first NixOS 26.11 operating environment and multi-agent development workstation** — featuring the COSMIC desktop, hardware-aware gaming & performance tuning, a local AI inference & RAG stack, and atomic rollbacks. Zero silent telemetry. Glass-box transparency.
 
 ![System overview](./assets/readme/system-overview.svg)
 
-## What you get
+## Why Ouros
 
-- **COSMIC desktop** with a default theme and wallpaper seeded once at install. After that they belong to you; rebuilds never overwrite them.
-- **Gaming and performance tuning** declared in the same profile.
-- **Local AI stack:** inference (llama.cpp), embeddings, vector and SQL storage, a hybrid coordinator, a model switchboard, MCP servers and the AI Command Center dashboard.
-- **Multi-agent control plane** for Claude, Codex, Gemini and local models working under one set of rules.
-- **Rollback by default.** Every rebuild is a boot-menu entry.
+- **Sovereign & local-first:** runs offline on your hardware (`llama.cpp`, Qdrant, PostgreSQL, Redis, MCP servers, and the Command Center dashboard at `:8889`).
+- **Agent-agnostic multi-agent control plane:** coordinate local models, Codex, Gemini, and Claude under one transparent, auditable rule set — no vendor lock-in.
+- **Accessible to starters, unstoppable for systems engineers:** guided first-boot & `ouros` unified CLI for newcomers; declarative NixOS flakes, AppArmor, OPA policy, and unobscured verbose boot/shutdown logs for operators.
+- **Rollback by default:** every system update creates a boot-menu generation you can revert in seconds.
+- **Upstream reciprocity:** built on the shoulders of NixOS, Linux, COSMIC, llama.cpp, Rust, and dozens of indie maintainers — run `ouros credits` to view every pinned upstream project live.
 
-## Install in 3 steps
+## Hardware Tiers (Works From 8 GiB Laptops to Multi-GPU Workstations)
 
-Full walkthrough with prerequisites, TPM2/Secure Boot and troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
+| Tier | Hardware | What Runs Out of the Box |
+| :--- | :--- | :--- |
+| **Tier 0** | `< 12 GiB` RAM / SBC | COSMIC desktop, dev tools, `ouros` CLI, remote/cloud lanes (local LLM disabled safely) |
+| **Tier 1** | `16 GiB` RAM / iGPU | Full workstation + compact local dense models (`qwen3-4b`) |
+| **Tier 2** | `24–32 GiB` RAM / APU | Full AI stack + local RAG + mid-size models |
+| **Tier 3** | `32+ GiB` RAM + Discrete GPU | GPU-accelerated local inference (`Vulkan` / `CUDA` / `ROCm`) + multi-agent orchestration |
 
-1. **Install the system.** Pick one:
-   - *Blank machine:* boot the COSMIC ISO and click **Install AQ-OS**.
-   - *Existing NixOS host:* two commands.
+Generate a clean, hardware-matched host config on any machine with `ouros-host-init --host <name> --user <user>`.
+
+## Install in 3 Steps
+
+Full walkthrough with prerequisites, TPM2/Secure Boot, and troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
+
+1. **Install Ouros.** Pick your path:
+   - *Blank machine (recommended):* boot the Ouros COSMIC live ISO and click **Install Ouros**.
+   - *Existing NixOS host:*
      ```bash
-     git clone https://github.com/MasterofNull/NixOS-Dev-Quick-Deploy.git ~/NixOS-Dev-Quick-Deploy
-     cd ~/NixOS-Dev-Quick-Deploy && bash nixos-quick-deploy.sh --host <name> --user <user>
+     git clone https://github.com/MasterofNull/ouros.git ~/ouros
+     cd ~/ouros && bash nixos-quick-deploy.sh --host <name> --user <user>
      ```
-2. **Download a model.** After first boot, open the AI Command Center at <http://127.0.0.1:8889>, go to **Models**, pick one marked Recommended for your RAM and download it. Models are never part of the install, so a large download cannot break it.
-3. **Verify.** Run `aq-qa 0` for the health suite, and `aq-live-oracle` for the end-to-end check if it is installed on your build.
+2. **Choose a local model (optional).** After first boot, open the Command Center at <http://127.0.0.1:8889>, go to **Models**, and download a model marked **Recommended** for your hardware.
+3. **Verify.**
+   ```bash
+   ouros status          # live health & service overview
+   ouros qa 0            # tiered system & AI stack health suite
+   ouros credits         # live upstream attribution ledger
+   ```
 
-## Documentation hub
+## Three Ways to Contribute
 
-### Getting started and install
+See **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** and **[docs/development/COMMUNITY-CHARTER.md](docs/development/COMMUNITY-CHARTER.md)**:
+- **Starter:** test on your hardware, report friction, improve guides.
+- **Tinkerer:** submit a hardware profile under [nix/hosts/community/](nix/hosts/community/README.md) or polish a module.
+- **Systems Engineer:** fix upstream CVEs, harden AppArmor/OPA policies, or port hot paths to Rust.
+
+## Documentation Hub
+
+### Getting Started & Configuration
 
 | Guide | Use it for |
-|-------|-----------|
-| [docs/INSTALL.md](docs/INSTALL.md) | The single install guide: ISO and existing-host paths, first boot, rollback |
-| [docs/CLEAN-SETUP.md](docs/CLEAN-SETUP.md) | Deploy script options: build-only, boot staging, recovery mode, rollback |
-| [docs/CONFIGURATION-REFERENCE.md](docs/CONFIGURATION-REFERENCE.md) | Where settings live: Nix options, host facts, env overrides |
-| [docs/operations/AQ-UNIVERSAL-INSTALLER-GUIDE.md](docs/operations/AQ-UNIVERSAL-INSTALLER-GUIDE.md) | Installer internals and secrets (SOPS/Age) setup |
+| :--- | :--- |
+| [docs/INSTALL.md](docs/INSTALL.md) | Single install guide: COSMIC ISO and existing-host paths, first boot, rollback |
+| [docs/QUICK_START.md](docs/QUICK_START.md) | Day-2 CLI commands and quick verification |
+| [docs/CLEAN-SETUP.md](docs/CLEAN-SETUP.md) | Deploy script flags: build-only, boot staging, recovery mode, rollback |
+| [docs/CONFIGURATION-REFERENCE.md](docs/CONFIGURATION-REFERENCE.md) | Host facts, per-machine overrides, and `mySystem.*` Nix options |
 | [docs/FLAKE-MANAGEMENT.md](docs/FLAKE-MANAGEMENT.md) | Updating pinned flake inputs safely |
 
-### Desktop, themes, gaming and performance
-
-| Topic | Where |
-|-------|-------|
-| `ai-dev` defaults (desktop, gaming, perf) | `nix/modules/profiles/ai-dev.nix` |
-| Seed-once themes: set at install, preserved across upgrades | [docs/INSTALL.md#themes-and-updates](docs/INSTALL.md#themes-and-updates) |
-| Host facts and per-machine overrides | [docs/CONFIGURATION-REFERENCE.md](docs/CONFIGURATION-REFERENCE.md) |
-| Boot and filesystem safety | [docs/BOOT-FS-RESILIENCE-GUARDRAILS.md](docs/BOOT-FS-RESILIENCE-GUARDRAILS.md) |
-
-### AI Command Center dashboard and models
+### Desktop, AI Stack & Multi-Agent Control Plane
 
 | Guide | Use it for |
-|-------|-----------|
-| [docs/DASHBOARD-VISUAL-GUIDE.md](docs/DASHBOARD-VISUAL-GUIDE.md) | Tour of the dashboard panels |
-| [docs/DASHBOARD-DEPLOYMENT-INTEGRATION.md](docs/DASHBOARD-DEPLOYMENT-INTEGRATION.md) | How the dashboard is deployed and wired in |
-| [config/model-catalog.yaml](config/model-catalog.yaml) | The model catalog behind the Models page |
+| :--- | :--- |
+| [docs/DASHBOARD-VISUAL-GUIDE.md](docs/DASHBOARD-VISUAL-GUIDE.md) | Tour of the Command Center dashboard (`:8889`) |
+| [config/model-catalog.yaml](config/model-catalog.yaml) | Hardware-matched local model catalog |
 | [docs/LOCAL-AI-STARTER.md](docs/LOCAL-AI-STARTER.md) | First steps with local inference |
-
-### Multi-agent control plane
-
-| Guide | Use it for |
-|-------|-----------|
-| `aq-workspace` | The human endpoint for driving agents |
-| [docs/agent-guides/01-QUICK-START.md](docs/agent-guides/01-QUICK-START.md) | Agent onboarding and harness commands |
-| [docs/AQD-CLI-USAGE.md](docs/AQD-CLI-USAGE.md) | The `aqd` workflow CLI |
 | [docs/MCP_SERVERS.md](docs/MCP_SERVERS.md) | MCP servers available to agents |
+| [docs/AGENTS.md](docs/AGENTS.md) | Full multi-agent policy and workflow contract |
 
-### Security, active defense and operations
+### Security, Community & Governance
 
 | Guide | Use it for |
-|-------|-----------|
-| [docs/operations/AUTONOMOUS-OPERATIONS-POLICY.md](docs/operations/AUTONOMOUS-OPERATIONS-POLICY.md) | What agents may do unattended and what needs approval |
+| :--- | :--- |
 | [docs/BOOT-FS-RESILIENCE-GUARDRAILS.md](docs/BOOT-FS-RESILIENCE-GUARDRAILS.md) | Boot and filesystem failure guardrails |
-| [docs/SOPS-NIX-INTEGRATION.md](docs/SOPS-NIX-INTEGRATION.md) | Secrets handling with sops-nix |
-| [docs/SECURITY-EXCEPTIONS.md](docs/SECURITY-EXCEPTIONS.md) | Accepted security exceptions |
+| [docs/SOPS-NIX-INTEGRATION.md](docs/SOPS-NIX-INTEGRATION.md) | Secrets handling with `sops-nix` (zero plaintext credentials) |
+| [docs/development/CREDITS.md](docs/development/CREDITS.md) | Upstream gratitude, sponsors, and reciprocity pledge |
+| [docs/development/COMMUNITY-CHARTER.md](docs/development/COMMUNITY-CHARTER.md) | Sovereign, zero-telemetry, glass-box community principles |
+| [docs/DOCUMENTATION-INDEX.md](docs/DOCUMENTATION-INDEX.md) | Full repository documentation index |
 
-### Architecture and contributing
-
-| Guide | Use it for |
-|-------|-----------|
-| [docs/AGENTS.md](docs/AGENTS.md) | Full agent policy and workflow contract |
-| [docs/AGENT-PARITY-MATRIX.md](docs/AGENT-PARITY-MATRIX.md) | Which instruction file governs which agent |
-| [docs/architecture/](docs/architecture/) | Architecture and role design |
-| [docs/DOCUMENTATION-INDEX.md](docs/DOCUMENTATION-INDEX.md) | Everything else, indexed |
-
-## Quick reference
+## Quick Reference
 
 ```bash
-aq-qa 0                      # health check for all services
-aq-live-oracle               # end-to-end check of the live stack
-aq-alerts                    # active alerts
-sudo nixos-rebuild switch --rollback   # return to the previous generation
+ouros menu                           # interactive operator & starter menu
+ouros qa 0                           # health check for all services
+ouros alerts                         # active system & stack alerts
+ouros credits                        # upstream dependencies & citation ledger
+sudo nixos-rebuild switch --rollback # atomic rollback to previous generation
 ```
 
-| I want to... | Go to |
-|--------------|-------|
-| Install on a new machine | [docs/INSTALL.md](docs/INSTALL.md) |
-| Update an existing install | [docs/CLEAN-SETUP.md](docs/CLEAN-SETUP.md) |
-| Change a setting | [docs/CONFIGURATION-REFERENCE.md](docs/CONFIGURATION-REFERENCE.md) |
-| Download or swap a model | AI Command Center, Models page (see Dashboard and models above) |
-| Roll back a bad update | `sudo nixos-rebuild switch --rollback` |
+Ports are defined once in `nix/modules/core/options.nix`; never hardcode them. Themes and wallpaper are seeded once at install and belong to you across upgrades.
 
-Ports are defined once in `nix/modules/core/options.nix`; never hardcode them.
+## Licensing, Attribution & Commercial Use
 
-Themes and wallpaper are seeded once at install. Later rebuilds do not overwrite your changes.
-Older design notes live in [docs/archive/](docs/archive/).
-
-## License
-
-AGPL-3.0-or-later. See [LICENSE](LICENSE).
+- **Free & Open Source Forever (`AGPL-3.0-or-later`):** Ouros is free for individuals, indie developers, researchers, educators, and open-source stewards living in reciprocity. See [LICENSE](LICENSE) and [NOTICE](NOTICE) (including AGPLv3 §7(b) attribution requirements and TDM reservation in [ai.txt](ai.txt)).
+- **Commercial License:** Organizations deploying Ouros inside closed, proprietary, or non-reciprocal commercial products or services must obtain a commercial license. See [COMMERCIAL-LICENSE](COMMERCIAL-LICENSE), [docs/development/COMMERCIAL-LICENSE.md](docs/development/COMMERCIAL-LICENSE.md), [docs/development/TRADEMARKS.md](docs/development/TRADEMARKS.md), and [docs/development/CLA.md](docs/development/CLA.md).
+- **Citation:** Please cite Ouros via [CITATION.cff](CITATION.cff) whenever you build on or publish with it.

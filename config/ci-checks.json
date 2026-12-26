@@ -2489,7 +2489,12 @@
         "scripts/deploy/aq-hw-profile",
         "nix/hosts/_example/*.nix.sample",
         "nix/modules/core/ouros-branding.nix",
-        "scripts/testing/test-ouros-init-hw-agnostic.py"
+        "scripts/testing/test-ouros-init-hw-agnostic.py",
+        "docs/INSTALL.md",
+        "docs/CLEAN-SETUP.md",
+        "docs/QUICK_START.md",
+        "docs/CONFIGURATION-REFERENCE.md",
+        "scripts/testing/test-ouros-frontdoor-docs.py"
       ],
       "needs": [
         "python3",
@@ -2632,7 +2637,8 @@
         "scripts/testing/test-runtime-writers-leave-checkout-clean.py",
         "scripts/testing/test-training-loop-pulse-label.py",
         "scripts/testing/test-public-launch-l6-community.py",
-        "scripts/testing/test-ouros-init-hw-agnostic.py"
+        "scripts/testing/test-ouros-init-hw-agnostic.py",
+        "scripts/testing/test-ouros-frontdoor-docs.py"
       ]
     },
     {

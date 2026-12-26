@@ -1,6 +1,6 @@
-# Installing AQ-OS
+# Installing Ouros
 
-AQ-OS is one opinionated NixOS flake profile, `ai-dev`: COSMIC desktop, gaming/performance tuning, and a local AI stack. This page is the single source of truth for installing it. Pick one path, follow it top to bottom.
+Ouros is a sovereign, local-first NixOS flake environment (`ai-dev` default profile): COSMIC desktop, gaming/performance tuning, and a local AI stack. This page is the single source of truth for installing it. Pick one path, follow it top to bottom.
 
 | You have | Use |
 |----------|-----|
@@ -34,7 +34,7 @@ The dashboard labels each model Recommended, Limited or Not Advised for your har
    ```
    Check `/dev/sdX` with `lsblk` first. Writing to the wrong device destroys its data.
 3. **Boot the stick** (UEFI, Secure Boot off). You land in a live COSMIC desktop. Try it before committing to anything.
-4. **Click Install AQ-OS.** The installer asks for a hostname, username, password and target disk, then:
+4. **Click Install Ouros.** The installer asks for a hostname, username, password and target disk, then:
    - partitions the disk with `disko` as one LUKS2-encrypted Btrfs layout,
    - installs from the offline repo copy on the ISO,
    - builds the `<host>-ai-dev` flake target.
@@ -48,8 +48,8 @@ If the installer reports the target is not mounted, the disk step did not finish
 Two commands:
 
 ```bash
-git clone https://github.com/MasterofNull/NixOS-Dev-Quick-Deploy.git ~/NixOS-Dev-Quick-Deploy
-cd ~/NixOS-Dev-Quick-Deploy && bash nixos-quick-deploy.sh --host <name> --user <user>
+git clone https://github.com/MasterofNull/ouros.git ~/ouros
+cd ~/ouros && bash nixos-quick-deploy.sh --host <name> --user <user>
 ```
 
 - `<name>` is the hostname for this machine. `<user>` is the account that owns the Home Manager config. Both default to the current host and user, so on a machine you already use you can omit them.
@@ -73,21 +73,21 @@ Useful flags: `--build-only` (dry run, changes nothing), `--boot` (apply on next
 6. **Download a model.** Open **AI Command Center** at <http://127.0.0.1:8889> and go to **Models**. Pick one marked Recommended for your RAM, click download, then use hot-swap to switch the running model without a reboot.
 7. **Verify.**
    ```bash
-   aq-qa 0 --json
-   aq-live-oracle     # end-to-end check, if installed on your build
+   ouros qa 0 --json
+   ouros status
    ```
-   If a command is not found, run `aq-qa 0` only; it covers the same services.
+   Run `ouros alerts` to inspect any active system or stack notifications.
 
 ## Themes and updates
 
-AQ-OS seeds its default theme and wallpaper **once**, on install. After that they are yours: `nixos-rebuild switch` and `home-manager switch` do not overwrite your changes. Change themes in COSMIC Settings freely.
+Ouros seeds its default theme and wallpaper **once**, on install. After that they are yours: `nixos-rebuild switch` and `home-manager switch` do not overwrite your changes. Change themes in COSMIC Settings freely.
 
 Update the system by pulling the repo and re-running `bash nixos-quick-deploy.sh` (add `--update-lock` to also refresh pinned inputs).
 
 ## Troubleshooting and rollback
 
 - **Bad update or won't boot:** every rebuild is a boot-menu entry. Restart, pick the previous generation in the boot menu, and you are back on the last working system. To make it permanent, run `sudo nixos-rebuild switch --rollback` from the working generation.
-- **Something feels broken:** `aq-qa 0` runs the health suite and names the failing check. `aq-alerts` lists active alerts.
+- **Something feels broken:** `ouros qa 0` runs the health suite and names the failing check. `ouros alerts` lists active alerts.
 - **No keyboard at the LUKS prompt:** use a wired/2.4 GHz keyboard (see prerequisites).
 - **Dashboard not loading:** wait for first-boot to finish, then check `systemctl status aqos-first-boot`.
 - **Installer fails partway:** fix the cause (disk, network), then re-run it. The disk step is the only destructive one.
