@@ -1,5 +1,5 @@
 {
-  description = "Declarative NixOS AI harness with autonomous optimization, host-local inference, and multi-agent coordination";
+  description = "Ouros — Sovereign, local-first NixOS operating environment and multi-agent development workstation";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";

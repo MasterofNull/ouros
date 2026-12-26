@@ -1,4 +1,4 @@
-# AQ-OS: NixOS Dev Quick Deploy
+# Ouros
 
 ![NixOS](https://img.shields.io/badge/NixOS-26.11-5277C3?style=flat-square&logo=nixos&logoColor=white)
 ![Desktop](https://img.shields.io/badge/desktop-COSMIC-F59E0B?style=flat-square)
@@ -25,8 +25,8 @@ Full walkthrough with prerequisites, TPM2/Secure Boot and troubleshooting: **[do
    - *Blank machine:* boot the COSMIC ISO and click **Install AQ-OS**.
    - *Existing NixOS host:* two commands.
      ```bash
-     git clone https://github.com/MasterofNull/NixOS-Dev-Quick-Deploy.git ~/NixOS-Dev-Quick-Deploy
-     cd ~/NixOS-Dev-Quick-Deploy && bash nixos-quick-deploy.sh --host <name> --user <user>
+     git clone https://github.com/MasterofNull/ouros.git ~/ouros
+     cd ~/ouros && bash nixos-quick-deploy.sh --host <name> --user <user>
      ```
 2. **Download a model.** After first boot, open the AI Command Center at <http://127.0.0.1:8889>, go to **Models**, pick one marked Recommended for your RAM and download it. Models are never part of the install, so a large download cannot break it.
 3. **Verify.** Run `aq-qa 0` for the health suite, and `aq-live-oracle` for the end-to-end check if it is installed on your build.
