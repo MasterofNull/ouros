@@ -12,7 +12,7 @@ Eliminate hardcoded personal usernames (`hyperd`) in `nix/modules/services/oncal
 
 ## Delegation Decision
 
-- Author lane: `gemini` (bounded 8-file slice).
+- Author lane: `gemini` (bounded 14-file slice: `oncalld.nix` parametrization, 6 Nix service module comment/example scrubs, `ouros-host-init` docstring scrub, `check-no-hardcoded-identity.sh` ratchet + tests + CI/mutation registration + evidence).
 - Reviewer lane: independent (`codex,sonnet,opus` via `aq-land`).
 
 ## Commands Executed
@@ -36,13 +36,9 @@ ALLOW_EVAL_SURFACE_EDIT=1 scripts/governance/tier0-validation-gate.sh --pre-comm
 ```text
 $ REPO_ROOT=/home/hyperd/Documents/NixOS-Dev-Quick-Deploy bash scripts/governance/tier0.d/check-no-hardcoded-identity.sh
 [tier0.d/check-no-hardcoded-identity] FAIL: hardcoded personal identity found in sterile paths:
-  nix/modules/services/oncalld.nix:92: "d '${cfg.stateDir}' 0750 hyperd users - -"
-  nix/modules/services/oncalld.nix:93: "d '${cfg.stateDir}/archive' 0750 hyperd users ${toString cfg.retentionDays}d -"
-  nix/modules/services/oncalld.nix:94: "d '${cfg.stateDir}/triage' 0750 hyperd users - -"
-  nix/modules/services/oncalld.nix:96: "d '${cfg.worktreesDir}' 0750 hyperd users - -"
-  nix/modules/services/oncalld.nix:97: "d '${cfg.cloneDir}' 0750 hyperd users - -"
-  nix/modules/services/oncalld.nix:160: User = "hyperd";
-  scripts/deploy/ouros-host-init:6: hyperd assumptions and safe RAM/GPU-matched local AI defaults.
+  nix/modules/services/oncalld.nix:92-97,160 (tmpfiles + User = "hyperd")
+  nix/modules/services/mcp-servers.nix, compute-fabric.nix, agent-reap.nix, data-retention.nix, autonomous-improvement.nix, crowdsec.nix (25 legacy hyperd comments/examples)
+  scripts/deploy/ouros-host-init:6 (docstring reference)
 ```
 
 ### Post-Fix Validation Evidence

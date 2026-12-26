@@ -96,6 +96,18 @@ def main() -> None:
         assert bad_dir.returncode != 0 and "nix/modules/hyperd:0:" in bad_dir.stderr, bad_dir.stderr
         empty_dir.rmdir()
 
+        # 5b. Symlink at a required directory root fails closed
+        decoy = fake / "empty-decoy"
+        decoy.mkdir()
+        real_mods = fake / "nix/modules"
+        real_mods.rename(fake / "nix/modules.bak")
+        real_mods.symlink_to(decoy)
+        bad_root_sym = run_check(fake)
+        assert bad_root_sym.returncode != 0 and "target symlink not permitted" in bad_root_sym.stderr, bad_root_sym.stderr
+        real_mods.unlink()
+        (fake / "nix/modules.bak").rename(real_mods)
+        decoy.rmdir()
+
         # 6. Clean sterile file passes
         mod.write_text('{ serviceConfig.User = config.mySystem.primaryUser; }\n', encoding="utf-8")
         ok = run_check(fake)

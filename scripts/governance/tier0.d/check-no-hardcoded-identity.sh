@@ -51,6 +51,9 @@ def scan_file(path: Path) -> None:
 
 scanned = 0
 for target, kind in targets:
+    if target.is_symlink():
+        print(f"[tier0.d/check-no-hardcoded-identity] FAIL: target symlink not permitted: {target}", file=sys.stderr)
+        sys.exit(1)
     if kind == "dir":
         if not target.is_dir():
             print(f"[tier0.d/check-no-hardcoded-identity] FAIL: required target directory missing: {target}", file=sys.stderr)
