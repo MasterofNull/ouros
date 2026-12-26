@@ -62,6 +62,9 @@ for target, kind in targets:
                 if dpath.is_symlink():
                     print(f"[tier0.d/check-no-hardcoded-identity] FAIL: directory symlink not permitted in sterile tree: {dpath}", file=sys.stderr)
                     sys.exit(1)
+                drel = dpath.relative_to(root)
+                if pattern.search(str(drel)):
+                    violations.append(f"{drel}:0: directory name contains legacy personal identity")
             for fname in sorted(filenames):
                 fpath = Path(dirpath) / fname
                 scan_file(fpath)

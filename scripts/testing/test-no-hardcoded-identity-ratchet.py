@@ -90,6 +90,12 @@ def main() -> None:
         assert bad_name.returncode != 0 and "hyperd.nix:0:" in bad_name.stderr, bad_name.stderr
         named.unlink()
 
+        empty_dir = fake / "nix/modules/hyperd"
+        empty_dir.mkdir()
+        bad_dir = run_check(fake)
+        assert bad_dir.returncode != 0 and "nix/modules/hyperd:0:" in bad_dir.stderr, bad_dir.stderr
+        empty_dir.rmdir()
+
         # 6. Clean sterile file passes
         mod.write_text('{ serviceConfig.User = config.mySystem.primaryUser; }\n', encoding="utf-8")
         ok = run_check(fake)
