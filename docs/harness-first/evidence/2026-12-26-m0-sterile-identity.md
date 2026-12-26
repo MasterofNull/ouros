@@ -49,7 +49,7 @@ $ REPO_ROOT=/home/hyperd/Documents/NixOS-Dev-Quick-Deploy bash scripts/governanc
 
 ```text
 $ bash scripts/governance/tier0.d/check-no-hardcoded-identity.sh
-[tier0.d/check-no-hardcoded-identity] PASS: zero hardcoded personal identities in nix/modules, public templates, and ouros-host-init
+[tier0.d/check-no-hardcoded-identity] PASS: zero hardcoded personal identities across 124 files in nix/modules, public templates, and ouros-host-init
 
 $ python3 scripts/testing/test-oncalld-nix-module.py
 ........
@@ -57,7 +57,7 @@ Ran 8 tests in 0.001s
 OK
 
 $ python3 scripts/testing/test-no-hardcoded-identity-ratchet.py
-PASS check-no-hardcoded-identity ratchet (repo clean, hardcoded user rejected, comments/examples allowed)
+PASS check-no-hardcoded-identity ratchet (repo clean, fail-closed missing targets, quoted-# & inline-example caught)
 
 $ nix fmt -- --ci nix/modules/services/oncalld.nix
 formatted 1 files (0 changed)

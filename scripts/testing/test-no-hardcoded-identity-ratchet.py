@@ -35,7 +35,16 @@ def main() -> None:
         empty = Path(tmp) / "empty"
         empty.mkdir()
         miss = run_check(empty)
-        assert miss.returncode != 0 and "required target missing" in miss.stderr, miss.stderr
+        assert miss.returncode != 0 and "required target" in miss.stderr, miss.stderr
+
+        # 2b. Directory in place of required file must fail closed
+        wrong_type = Path(tmp) / "wrong_type"
+        (wrong_type / "nix/modules").mkdir(parents=True)
+        (wrong_type / "nix/hosts/_example").mkdir(parents=True)
+        (wrong_type / "nix/hosts/community").mkdir(parents=True)
+        (wrong_type / "scripts/deploy/ouros-host-init").mkdir(parents=True)
+        wt_res = run_check(wrong_type)
+        assert wt_res.returncode != 0 and "required target file missing" in wt_res.stderr, wt_res.stderr
 
         fake = Path(tmp) / "fake"
         mod = seed_minimal_repo(fake)
@@ -54,6 +63,13 @@ def main() -> None:
         mod.write_text('example = "/home/hyperd/repo"; User = "hyperd";\n', encoding="utf-8")
         inline_ex = run_check(fake)
         assert inline_ex.returncode != 0 and "sample.nix:1:" in inline_ex.stderr, inline_ex.stderr
+
+        # 5b. '# hyperd' inside a Python triple-quoted string must NOT be skipped as a comment
+        mod.write_text("# clean\n", encoding="utf-8")
+        (fake / "scripts/deploy/ouros-host-init").write_text('#!/usr/bin/env python3\n"""\n# hyperd\n"""\n', encoding="utf-8")
+        ml_res = run_check(fake)
+        assert ml_res.returncode != 0 and "ouros-host-init:3:" in ml_res.stderr, ml_res.stderr
+        (fake / "scripts/deploy/ouros-host-init").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
 
         # 6. Full-line comments and standalone example = docstrings must be allowed
         mod.write_text('# historical note about hyperd\nexample = "/home/hyperd/repo";\n', encoding="utf-8")
