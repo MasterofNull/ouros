@@ -100,6 +100,8 @@ def is_trivial(query):
     chatter = " ".join(re.sub(r'[.,!?;:"()\[\]]', " ", norm.replace("'", "")).split())
     if chatter in noise:
         return True
+    if re.fullmatch(r"(?:select\s+\d+(?:\s*;\s*)?)+", norm):
+        return True
     tokens = re.findall(r"[a-z0-9]+", norm)
     if not tokens:
         return True

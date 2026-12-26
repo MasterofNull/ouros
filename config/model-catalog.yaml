@@ -1,7 +1,7 @@
 _meta:
   version: "1.1"
   owner: model-catalog-maintainers
-  last_updated: "2026-11-10T18:30:16Z"
+  last_updated: "2026-12-26T19:57:22Z"
   freshness_max_age_days: 45
   freshness_policy: "review the runtime catalog and verify the active GGUF resolves to a declared entry"
 
