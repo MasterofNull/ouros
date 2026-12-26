@@ -2491,7 +2491,6 @@
         "nix/modules/core/ouros-branding.nix",
         "scripts/testing/test-ouros-init-hw-agnostic.py",
         "CITATION.cff",
-        "README.md",
         "flake.nix",
         "nix/iso/aqos-cosmic-iso.nix",
         "scripts/testing/test-ouros-repo-identity.py"
