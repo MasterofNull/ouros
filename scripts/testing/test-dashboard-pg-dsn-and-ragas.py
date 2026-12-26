@@ -198,6 +198,13 @@ class TestBluetoothHidNixModule(unittest.TestCase):
         self.assertIn('config.environment.etc."bluetooth/input.conf".source', module_text)
         self.assertIn('ATTR{idVendor}=="0bda"', module_text)
         self.assertIn('ATTR{idProduct}=="4852"', module_text)
+        self.assertIn("hardware.keyboard.qmk.enable = lib.mkDefault true;", module_text)
+        self.assertIn('ATTR{bInterfaceClass}=="03", TEST=="../power/control", ATTR{../power/control}="on"', module_text)
+        self.assertIn('ACTION=="add|change|bind", SUBSYSTEM=="pci", DRIVER=="xhci_hcd", ATTR{power/control}="on"', module_text)
+        self.assertIn('etc/udev/rules.d/70-womier-via.rules', module_text)
+        self.assertIn('ATTRS{idVendor}=="36b0", MODE="0600", TAG+="uaccess"', module_text)
+        self.assertNotIn('GROUP="users"', module_text)
+        self.assertIn('real_iface=$(readlink -f "$iface"', module_text)
         host_text = HYPERD_HOST_PATH.read_text(encoding="utf-8")
         self.assertIn("../../modules/hardware/bluetooth-hid-stability.nix", host_text)
 
