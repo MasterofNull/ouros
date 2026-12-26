@@ -1,8 +1,8 @@
 # Clean Setup: Deploy Script Reference
 
-First time here? Start with **[INSTALL.md](INSTALL.md)**. This page covers the options of the deploy script for people running AQ-OS on an existing NixOS host.
+First time here? Start with **[INSTALL.md](INSTALL.md)**. This page covers the options of the deploy script for people running Ouros on an existing NixOS host.
 
-AQ-OS ships one opinionated profile, `ai-dev` (COSMIC desktop, gaming/performance tuning, local AI stack). The script applies it; there is no profile picker. `scripts/deploy/deploy-clean.sh` is a deprecated shim that forwards to `nixos-quick-deploy.sh`; use the latter.
+Ouros ships an opinionated default profile, `ai-dev` (COSMIC desktop, gaming/performance tuning, local AI stack). `scripts/deploy/deploy-clean.sh` is a deprecated shim that forwards to `nixos-quick-deploy.sh`; use the latter.
 
 ## 1. Prerequisites
 

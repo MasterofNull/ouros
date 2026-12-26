@@ -1,5 +1,5 @@
 # Quick Start Guide
-## NixOS Quick Deploy (Flake-First)
+## Ouros Quick Deploy (Flake-First)
 
 This guide covers the currently supported `nixos-quick-deploy.sh` workflow.
 
@@ -10,8 +10,8 @@ This guide covers the currently supported `nixos-quick-deploy.sh` workflow.
 - repo cloned locally
 
 ```bash
-git clone https://github.com/MasterofNull/NixOS-Dev-Quick-Deploy.git ~/NixOS-Dev-Quick-Deploy
-cd ~/NixOS-Dev-Quick-Deploy
+git clone https://github.com/MasterofNull/ouros.git ~/ouros
+cd ~/ouros
 chmod +x nixos-quick-deploy.sh
 ```
 
@@ -42,8 +42,8 @@ Confirm the platform is operational:
 | Check | Command |
 |-------|---------|
 | **Dashboard** | `curl http://127.0.0.1:8889/api/health` |
-| **QA Suite** | `aq-qa 0` |
-| **Hints Engine** | `aq-hints "how do I update NixOS"` |
+| **QA Suite** | `ouros qa 0` |
+| **Hints Engine** | `ouros hints "how do I update NixOS"` |
 | **Integrity** | `scripts/governance/tier0-validation-gate.sh --pre-commit` |
 
 ---
