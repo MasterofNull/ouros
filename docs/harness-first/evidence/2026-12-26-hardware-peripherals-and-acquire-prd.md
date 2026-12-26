@@ -9,7 +9,7 @@
 2. Author `.agent/PROJECT-OUROS-ACQUIRE-PRD.md` specifying the Prism Launcher–style browser-assisted `ouros acquire` workflow (zero stored remote API tokens, hardware-fit catalog, `~/Downloads` watcher + SHA-256/GGUF verification + atomic placement, `ouros://acquire` URI handler).
 
 ## Validation
-- `nix fmt -- --ci nix/modules/hardware/peripherals.nix nix/modules/hardware/default.nix`: PASS
+- `nix fmt -- --ci nix/modules/hardware/peripherals.nix nix/modules/hardware/default.nix` & `statix check`: PASS (0 warnings)
 - `python3 scripts/testing/test-peripherals-nix-module.py`: PASS
 - `ruff check scripts/testing/test-peripherals-nix-module.py` & `basedpyright`: PASS
 - `nix eval .#nixosConfigurations.hyperd-ai-dev.config.system.build.toplevel.drvPath`: PASS (removed NixOS 26.11 deprecated `android-udev-rules` and `enableGraphical`)
