@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Tier-0 check-no-hardcoded-identity.sh ratchet (Slice M0)."""
+"""Verify zero-exemption Tier-0 check-no-hardcoded-identity.sh ratchet (Slice M0)."""
 
 import os
 import subprocess
@@ -26,18 +26,18 @@ def seed_minimal_repo(fake: Path) -> Path:
 
 
 def main() -> None:
-    # 1. Live repo must pass
+    # 1. Live repo must pass (0 occurrences across all sterile paths)
     res = run_check(ROOT)
     assert res.returncode == 0, f"expected PASS on repo, got rc={res.returncode}: {res.stdout}\n{res.stderr}"
 
     with tempfile.TemporaryDirectory() as tmp:
-        # 2. Missing targets must fail closed (wrong REPO_ROOT cannot silently PASS)
+        # 2. Missing targets must fail closed
         empty = Path(tmp) / "empty"
         empty.mkdir()
         miss = run_check(empty)
         assert miss.returncode != 0 and "required target" in miss.stderr, miss.stderr
 
-        # 2b. Directory in place of required file must fail closed
+        # 3. Wrong target type (directory in place of required file) must fail closed
         wrong_type = Path(tmp) / "wrong_type"
         (wrong_type / "nix/modules").mkdir(parents=True)
         (wrong_type / "nix/hosts/_example").mkdir(parents=True)
@@ -49,34 +49,35 @@ def main() -> None:
         fake = Path(tmp) / "fake"
         mod = seed_minimal_repo(fake)
 
-        # 3. Hardcoded User = "hyperd" must fail closed
+        # 4. Code, example, quoted-#, Nix multiline, and Python multiline all fail closed
         mod.write_text('{ serviceConfig.User = "hyperd"; }\n', encoding="utf-8")
-        bad = run_check(fake)
-        assert bad.returncode != 0 and "sample.nix:1:" in bad.stderr, bad.stderr
+        bad_code = run_check(fake)
+        assert bad_code.returncode != 0 and "sample.nix:1:" in bad_code.stderr, bad_code.stderr
 
-        # 4. Quoted '#' before hardcoded identity must NOT hide the violation
+        mod.write_text('example = "/home/hyperd/repo";\n', encoding="utf-8")
+        bad_example = run_check(fake)
+        assert bad_example.returncode != 0 and "sample.nix:1:" in bad_example.stderr, bad_example.stderr
+
         mod.write_text('description = "a#b"; serviceConfig.User = "hyperd";\n', encoding="utf-8")
-        quoted_hash = run_check(fake)
-        assert quoted_hash.returncode != 0 and "sample.nix:1:" in quoted_hash.stderr, quoted_hash.stderr
+        bad_hash = run_check(fake)
+        assert bad_hash.returncode != 0 and "sample.nix:1:" in bad_hash.stderr, bad_hash.stderr
 
-        # 5. Inline assignment after example = must NOT be exempted
-        mod.write_text('example = "/home/hyperd/repo"; User = "hyperd";\n', encoding="utf-8")
-        inline_ex = run_check(fake)
-        assert inline_ex.returncode != 0 and "sample.nix:1:" in inline_ex.stderr, inline_ex.stderr
+        mod.write_text("''\n# hyperd\n''\n", encoding="utf-8")
+        bad_nix_ml = run_check(fake)
+        assert bad_nix_ml.returncode != 0 and "sample.nix:2:" in bad_nix_ml.stderr, bad_nix_ml.stderr
 
-        # 5b. '# hyperd' inside a Python triple-quoted string must NOT be skipped as a comment
         mod.write_text("# clean\n", encoding="utf-8")
         (fake / "scripts/deploy/ouros-host-init").write_text('#!/usr/bin/env python3\n"""\n# hyperd\n"""\n', encoding="utf-8")
-        ml_res = run_check(fake)
-        assert ml_res.returncode != 0 and "ouros-host-init:3:" in ml_res.stderr, ml_res.stderr
+        bad_py_ml = run_check(fake)
+        assert bad_py_ml.returncode != 0 and "ouros-host-init:3:" in bad_py_ml.stderr, bad_py_ml.stderr
         (fake / "scripts/deploy/ouros-host-init").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
 
-        # 6. Full-line comments and standalone example = docstrings must be allowed
-        mod.write_text('# historical note about hyperd\nexample = "/home/hyperd/repo";\n', encoding="utf-8")
+        # 5. Clean sterile file passes
+        mod.write_text('{ serviceConfig.User = config.mySystem.primaryUser; }\n', encoding="utf-8")
         ok = run_check(fake)
         assert ok.returncode == 0, ok.stderr
 
-    print("PASS check-no-hardcoded-identity ratchet (repo clean, fail-closed missing targets, quoted-# & inline-example caught)")
+    print("PASS check-no-hardcoded-identity ratchet (zero-exemption, fail-closed on missing/wrong-type targets)")
 
 
 if __name__ == "__main__":

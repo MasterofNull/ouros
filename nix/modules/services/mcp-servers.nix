@@ -701,19 +701,19 @@ in {
           "Z ${dataDir}/aidb/shared-skills 0750 ${aidbUser} ${aiGroup} -"
           "d ${dataDir}/hybrid             0750 ${hybridUser} ${aiGroup} -"
           "d ${mutableStateDir}/agent       0750 ${hybridUser} ${aiGroup} -"
-          # Phase 117.1 — 0770 lets hyperd (in ai-stack group) write mirror artifacts
+          # Phase 117.1 — 0770 lets primaryUser (in ai-stack group) write mirror artifacts
           # (attention-snapshot.json, agent-resume.json) from aq-session-start and
           # attention_queue.py so ai-system-state can read them as ai-hybrid.
           "d ${dataDir}/hybrid/telemetry   0770 ${hybridUser} ${aiGroup} -"
           "z ${dataDir}/hybrid/telemetry   0770 ${hybridUser} ${aiGroup} -"
           "d ${dataDir}/hybrid/fine-tuning 0750 ${hybridUser} ${aiGroup} -"
-          # Phase 106.1 — checkpoints dir was hyperd:users (created by init mkdir); coordinator (ai-hybrid) needs rw.
+          # Phase 106.1 — checkpoints dir was primaryUser:users (created by init mkdir); coordinator (ai-hybrid) needs rw.
           # Z recursively relabels existing dir/files to ai-hybrid:ai-stack ownership.
           "d ${dataDir}/hybrid/checkpoints 0750 ${hybridUser} ${aiGroup} -"
           "Z ${dataDir}/hybrid/checkpoints 0750 ${hybridUser} ${aiGroup} -"
           "z ${dataDir}/hybrid/fine-tuning 0750 ${hybridUser} ${aiGroup} -"
-          # Phase 174 — hybrid-events.jsonl written by both ai-hybrid (coordinator) and hyperd (aq-chat
-          # fast-path training emission). 0640→0660 so group (ai-stack, which includes hyperd) can append.
+          # Phase 174 — hybrid-events.jsonl written by both ai-hybrid (coordinator) and primaryUser (aq-chat
+          # fast-path training emission). 0640→0660 so group (ai-stack, which includes primaryUser) can append.
           "f ${dataDir}/hybrid/telemetry/hybrid-events.jsonl 0660 ${hybridUser} ${aiGroup} - -"
           "z ${dataDir}/hybrid/telemetry/hybrid-events.jsonl 0660 ${hybridUser} ${aiGroup} - -"
           "f ${dataDir}/hybrid/telemetry/continuous_learning_stats.json 0640 ${hybridUser} ${aiGroup} - -"
@@ -722,7 +722,7 @@ in {
           "f ${dataDir}/hybrid/telemetry/delegation-feedback.jsonl 0640 ${hybridUser} ${aiGroup} - -"
           "z ${dataDir}/hybrid/telemetry/delegation-feedback.jsonl 0640 ${hybridUser} ${aiGroup} - -"
           # Phase 120 — agent-run-events.jsonl written by both ai-hybrid (coordinator events)
-          # and hyperd (race-harness). 0640→0664 so group (ai-stack, which includes hyperd) can append.
+          # and primaryUser (race-harness). 0640→0664 so group (ai-stack, which includes primaryUser) can append.
           "f ${dataDir}/hybrid/telemetry/agent-run-events.jsonl 0664 ${hybridUser} ${aiGroup} - -"
           "z ${dataDir}/hybrid/telemetry/agent-run-events.jsonl 0664 ${hybridUser} ${aiGroup} - -"
           "f ${dataDir}/hybrid/fine-tuning/dataset.jsonl 0660 ${hybridUser} ${aiGroup} - -"
@@ -798,7 +798,7 @@ in {
       };
 
       systemd.tmpfiles.rules = lib.mkAfter [
-        # M3 (Rule 14): ai-hybrid must traverse the hyperd-owned optimizer dir to read the
+        # M3 (Rule 14): ai-hybrid must traverse the operator-owned optimizer dir to read the
         # canonical PRSI queue. Additive ACL (traverse only) keeps owner/group/mode from base.nix;
         # prsi/ (0755) and action-queue.json (group ai-stack) are already readable.
         "a+ ${mutableOptimizerDir} - - - - g:${aiGroup}:--x"
@@ -1564,7 +1564,7 @@ in {
                 # (e.g. operator-knowledge-profile.json). Must be live checkout, not Nix store.
                 "REPO_ROOT=${mcp.repoPath}"
                 # Phase 164G — OIB profile storage: coordinator (ai-hybrid) can't write to
-                # repo .agent/collaboration/ (owned hyperd). Direct writes to service state dir.
+                # repo .agent/collaboration/ (owned by primaryUser). Direct writes to service state dir.
                 "AI_STACK_DATA_DIR=${dataDir}"
                 # Phase 12.3.2 — audit sidecar socket path
                 "AUDIT_SOCKET_PATH=/run/ai-audit-sidecar.sock"
@@ -1612,7 +1612,7 @@ in {
             EnvironmentFile = "-${mutableOptimizerDir}/overrides.env";
             # Phase 163 — allow coordinator subprocesses (aq-qa) to write attention alerts.
             # commonServiceConfig sets ProtectHome=read-only; ATTENTION_QUEUE_DIR points to
-            # live repo under /home/hyperd/. Without this override, attention_queue._ensure_dirs()
+            # live repo under /home/<user>/. Without this override, attention_queue._ensure_dirs()
             # and file writes both fail with EPERM, causing aq-qa check 86.2 to abort the script
             # (set -euo pipefail) → empty stdout + exit 1 on every run_qa_check call.
             ReadWritePaths =
@@ -2028,8 +2028,8 @@ in {
         "z ${dataDir}/hybrid/telemetry/training-loop-progress.json 0660 ${hybridUser} ${aiGroup} -"
         # Phase 117.2/117.3 — mirror files for ai-system-state fallback reads.
         # attention-snapshot: written by attention_queue.py (various callers); 0664 so both
-        #   ai-hybrid and hyperd can write; ai-stack group can read.
-        # agent-resume: written by aq-session-start (runs as hyperd); 0640 so ai-hybrid
+        #   ai-hybrid and primaryUser can write; ai-stack group can read.
+        # agent-resume: written by aq-session-start (runs as primaryUser); 0640 so ai-hybrid
         #   (in ai-stack group) can read it.
         "f ${dataDir}/hybrid/telemetry/attention-snapshot.json 0664 ${hybridUser} ${aiGroup} -"
         "f ${dataDir}/hybrid/telemetry/agent-resume.json 0640 ${svcUser} ${aiGroup} -"
@@ -2157,7 +2157,7 @@ in {
               "ATTENTION_QUEUE_DIR=${mcp.repoPath}/.agents/attention"
             ];
             # commonServiceConfig sets ProtectHome="read-only" which blocks writes to
-            # /home/hyperd/... even when REPO_ROOT points there.  Add explicit ReadWritePaths
+            # /home/<user>/... even when REPO_ROOT points there.  Add explicit ReadWritePaths
             # so training_ingest.py can write harness-prompt-extensions.json.
             ReadWritePaths =
               serviceWritablePaths
@@ -2717,14 +2717,14 @@ in {
       # ── Phase 115.2 — System Intelligence Hub refresh timer ──────────────────
       # Runs aq-system-state every 15 minutes as ai-hybrid (owner of telemetry dir)
       # to write /var/lib/ai-stack/hybrid/telemetry/latest-system-state.json.
-      # Interactive terminal runs (as hyperd) skip artifact persistence gracefully.
+      # Interactive terminal runs (as primaryUser) skip artifact persistence gracefully.
       systemd.services.ai-system-state = {
         description = "AI System Intelligence Hub state snapshot";
         # path entries are available as bare commands to ExecStart scripts
         path = with pkgs; [bash coreutils git python3 jq curl systemd];
         serviceConfig =
           # Inherit all hardening directives from commonServiceConfig:
-          #   ProtectHome="read-only"   — allows entering /home/hyperd/ (repo lives there)
+          #   ProtectHome="read-only"   — allows entering /home/<user>/ (repo lives there)
           #   WorkingDirectory=dataDir  — ai-hybrid owns /var/lib/ai-stack
           #   ReadWritePaths            — includes the telemetry dir for artifact writes
           #   ReadOnlyPaths=[repoSource]— allows reading repo scripts in Nix store
@@ -2735,8 +2735,8 @@ in {
             User = hybridUser;
             # Do not restart oneshot services; the timer handles re-invocation
             Restart = "no";
-            # Two layered restrictions block scripts under /home for non-hyperd users:
-            # 1) /home/hyperd/ is mode 700 — DAC blocks ai-hybrid from traversing it.
+            # Two layered restrictions block scripts under /home for non-owner users:
+            # 1) /home/<user>/ is mode 700 — DAC blocks ai-hybrid from traversing it.
             # 2) ProtectHome="read-only" bind-mounts /home with noexec on newer systemd,
             #    blocking execve() on shebang scripts even if DAC were open.
             # Fix: use explicit Nix store interpreter (not subject to noexec) and point
