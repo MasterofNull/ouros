@@ -36,19 +36,16 @@ in {
     };
 
     # Logitech Unifying / Bolt wireless peripherals + Wayland virtual input
-    hardware.logitech.wireless = {
-      enable = lib.mkDefault true;
-      enableGraphical = lib.mkDefault false;
-    };
+    hardware.logitech.wireless.enable = lib.mkDefault true;
     hardware.uinput.enable = lib.mkDefault true;
 
-    # QMK firmware flashing + FIDO2 / Android ADB & Fastboot + Vial WebHID udev rules.
+    # QMK firmware flashing + FIDO2 / smartcard + Vial WebHID udev rules.
     # Vial uaccess rule is installed at priority 70 (strictly before 73-seat-late.rules).
+    # (Android ADB/Fastboot uaccess rules are built into systemd on NixOS 26.11.)
     hardware.keyboard.qmk.enable = lib.mkDefault true;
     services.udev.packages = lib.mkAfter (
       optPkg "yubikey-personalization"
       ++ optPkg "libu2f-host"
-      ++ optPkg "android-udev-rules"
       ++ [
         (pkgs.writeTextDir "etc/udev/rules.d/70-vial-webhid.rules" ''
           KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{serial}=="*vial:f64c2b3c*", MODE="0600", TAG+="uaccess"

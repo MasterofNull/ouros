@@ -39,7 +39,7 @@ def main() -> int:
         "services.pcscd.enable = lib.mkDefault true;",
         "hardware.sane = {",
         "services.avahi = {",
-        "hardware.logitech.wireless = {",
+        "hardware.logitech.wireless.enable = lib.mkDefault true;",
         "hardware.uinput.enable = lib.mkDefault true;",
         "hardware.keyboard.qmk.enable = lib.mkDefault true;",
         "services.udisks2.enable = lib.mkDefault true;",

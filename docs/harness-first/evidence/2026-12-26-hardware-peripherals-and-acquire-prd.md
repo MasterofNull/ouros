@@ -12,5 +12,5 @@
 - `nix fmt -- --ci nix/modules/hardware/peripherals.nix nix/modules/hardware/default.nix`: PASS
 - `python3 scripts/testing/test-peripherals-nix-module.py`: PASS
 - `ruff check scripts/testing/test-peripherals-nix-module.py` & `basedpyright`: PASS
-- `nix eval .#nixosConfigurations.hyperd-ai-dev.config.services.hardware.bolt.enable`: `true`
+- `nix eval .#nixosConfigurations.hyperd-ai-dev.config.system.build.toplevel.drvPath`: PASS (removed NixOS 26.11 deprecated `android-udev-rules` and `enableGraphical`)
 - `scripts/governance/tier0-validation-gate.sh --pre-commit`: PASS
