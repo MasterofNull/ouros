@@ -1,6 +1,6 @@
-# AQ-OS Sovereign AI Software Development Factory: Operator & Developer Manual
+# Ouros Sovereign AI Workstation & Multi-Agent Development Factory Manual
 
-**NixOS-Dev-Quick-Deploy (AQ-OS)** is a state-of-the-art sovereign AI software development factory and operating environment. It combines local LLM inference, autonomous multi-agent orchestration, declarative operating system governance, and hardware-enforced confinement.
+**Ouros** (`https://github.com/MasterofNull/ouros`) is a sovereign, local-first NixOS operating environment and multi-agent software development factory. It combines local LLM inference, autonomous multi-agent orchestration, declarative operating system governance, and hardware-enforced confinement.
 
 ---
 
@@ -29,7 +29,7 @@ The system operates across three coordinated tiers:
 │  - Bubblewrap / Landlock: Restricted filesystem and zero-network sandbox cells         │
 │  - AppArmor Profiles: Strict syscall filtering on MCP tool executions                  │
 │  - Isolated Git Worktrees: Feature development isolated from main branch checkouts     │
-│  - Tier-0 Gate (71 checks): Pre-commit validation enforcing zero-broken-code invariants│
+│  - Tier-0 Gate (89 checks): Pre-commit validation enforcing zero-broken-code invariants│
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -38,49 +38,53 @@ The system operates across three coordinated tiers:
 ## 2. Getting Started (For Beginners & Operators)
 
 ### Daily Routine
-1. **Morning System Health Check**: Open `http://localhost:8889` in your web browser.
+1. **Morning System Health Check**: Open `http://127.0.0.1:8889` (Command Center) and `http://127.0.0.1:8890` (Ouros Help Center) in your browser, or run `ouros doctor` and `ouros qa 0`.
    - **Green badges**: All core services (`ai-aidb`, `ai-switchboard`, `ai-hybrid-coordinator`) are online.
    - **Yellow/Red badges**: A background daemon has encountered friction and logged an issue to `.agent/memory/issues-backlog.md`.
-2. **Evening Approvals Check**: Review pending items requiring human consent. Run:
+2. **Evening Approvals & Maintenance Check**: Review pending items and maintenance status:
    ```bash
-   aq-approve
+   ouros maint
+   ouros qa 0
    ```
-   If actions are pending, approve them securely using your designated identifier (or physical security key).
+   If actions are pending, review and approve them cleanly from your terminal.
 
 ### Starting Your First Agent Task
-You can interact with the agent stack via the command line:
+You can interact with the agent stack via the unified `ouros` CLI:
 ```bash
-# Prime the agent harness and initialize working memory
-aq-prime
+# Discover all Ouros commands
+ouros --help
 
-# Start a tracked work session with a concrete objective
-aq-session-start --task "Audit current test suites and summarize coverage"
+# Initialize a new host on any Linux/NixOS machine
+ouros host-init
+
+# Inspect upstream open-source attributions & license posture
+ouros credits
 ```
 
 ---
 
-## 3. Advanced Terminal Workspace: `aq-workspace`
+## 3. Advanced Terminal Workspace: `ouros workspace`
 
-For power users and software engineers, `aq-workspace` delivers a full terminal multiplexer environment:
+For power users and software engineers, `ouros workspace` delivers a full terminal multiplexer environment:
 
 ```bash
 # Launch the multi-agent windowed workspace
-aq-workspace
+ouros workspace
 
 # Resume an existing session across all lanes
-aq-workspace resume
+ouros workspace resume
 ```
 
 ### The Dual-Board Swarm Layout
-When `aq-workspace` opens, your terminal is divided into specialized operation zones:
-- **Left Board (Orchestrator Feed)**: Displays live streaming output from primary reasoning engines (Local Qwen3-35B, Claude Fable, Gemini/Antigravity).
+When `ouros workspace` opens, your terminal is divided into specialized operation zones:
+- **Left Board (Orchestrator Feed)**: Displays live streaming output from primary reasoning engines (Local Qwen3-35B, Claude, Codex, Gemini).
 - **Right Board (Delegation Tree & Console)**: Interactive steering prompt, real-time subagent call graphs, and live tool invocation metrics.
 
 ---
 
 ## 4. Multi-Agent Coordination & The 8-Step Canonical Workflow
 
-All agents and developers follow the **8-Step Canonical Workflow** ([`.agent/WORKFLOW-CANON.md`](file:///home/hyperd/Documents/NixOS-Dev-Quick-Deploy/.agent/WORKFLOW-CANON.md)):
+All agents and developers follow the **8-Step Canonical Workflow** (`.agent/WORKFLOW-CANON.md`):
 
 ```
 ORIENT ➔ RESEARCH ➔ PRD/PLAN ➔ MEMORY-CHECKPOINT ➔ EXECUTE ➔ VALIDATE ➔ DOC-UPDATE ➔ COMMIT
