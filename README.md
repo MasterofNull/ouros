@@ -1,13 +1,30 @@
+<div align="center">
+
+<img src="./assets/branding/ouros/ouros-emblem-256.png" alt="Ouros Ouroboros Emblem" width="124" />
+
+<br />
+
+<img src="./assets/readme/ouros-hero-banner.svg" alt="Ouros — Sovereign, Local-First NixOS Operating Environment &amp; Multi-Agent Workstation" width="100%" />
+
+<br /><br />
+
+![NixOS 26.11](https://img.shields.io/badge/NixOS-26.11-10b981?style=for-the-badge&logo=nixos&logoColor=0a0c0a&labelColor=0a0c0a)
+![COSMIC Desktop](https://img.shields.io/badge/Desktop-COSMIC-f5c542?style=for-the-badge&labelColor=0a0c0a)
+![Local AI](https://img.shields.io/badge/AI-Local--First-10b981?style=for-the-badge&labelColor=0a0c0a)
+![Agent Agnostic](https://img.shields.io/badge/Agents-Agnostic-f5c542?style=for-the-badge&labelColor=0a0c0a)
+![License](https://img.shields.io/badge/License-AGPL--3.0--or--later-10b981?style=for-the-badge&labelColor=0a0c0a)
+
+<br />
+
+**[Install in 3 Steps](#install-in-3-steps)** · **[Live Command Center](#command-center--live-observability)** · **[Architecture](#system-architecture)** · **[Hardware Tiers](#hardware-tiers-03)** · **[Contribute](.github/CONTRIBUTING.md)** · **[Licensing](#licensing-attribution--commercial-use)**
+
+</div>
+
+---
+
 # Ouros
 
-![NixOS](https://img.shields.io/badge/NixOS-26.11-5277C3?style=flat-square&logo=nixos&logoColor=white)
-![Desktop](https://img.shields.io/badge/desktop-COSMIC-F59E0B?style=flat-square)
-![Local AI](https://img.shields.io/badge/AI-local--first-0F766E?style=flat-square)
-![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-16A34A?style=flat-square)
-
 **A sovereign, local-first NixOS 26.11 operating environment and multi-agent development workstation** — featuring the COSMIC desktop, hardware-aware gaming & performance tuning, a local AI inference & RAG stack, and atomic rollbacks. Zero silent telemetry. Glass-box transparency.
-
-![System overview](./assets/readme/system-overview.svg)
 
 ## Why Ouros
 
@@ -17,7 +34,54 @@
 - **Rollback by default:** every system update creates a boot-menu generation you can revert in seconds.
 - **Upstream reciprocity:** built on the shoulders of NixOS, Linux, COSMIC, llama.cpp, Rust, and dozens of indie maintainers — run `ouros credits` to view every pinned upstream project live.
 
-## Hardware Tiers (Works From 8 GiB Laptops to Multi-GPU Workstations)
+---
+
+## Command Center & Live Observability
+
+<div align="center">
+
+<img src="./assets/readme/command-center-hero.png" alt="Ouros AI Command Center Dashboard" width="100%" />
+
+<br />
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./assets/readme/command-center-demo.gif" alt="Ouros Command Center Live Demo" width="100%" />
+      <br />
+      <sub><strong>Live Operations Walkthrough</strong> — real-time service health, model hot-swap, and QA telemetry</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./assets/readme/command-center-services.png" alt="Ouros Services &amp; Active Defense Panel" width="100%" />
+      <br />
+      <sub><strong>System &amp; Active Defense Panel</strong> — systemd units, CrowdSec, AppArmor, and live alerts</sub>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+## System Architecture
+
+<div align="center">
+  <img src="./assets/readme/ouros-architecture-map.svg" alt="Ouros 4-Layer System Architecture Map" width="100%" />
+</div>
+
+<br />
+
+<div align="center">
+  <img src="./assets/readme/ouros-rsi-loop.svg" alt="Ouros Closed-Loop Verification &amp; Recursive Self-Improvement" width="100%" />
+</div>
+
+---
+
+## Hardware Tiers 0–3
+
+<div align="center">
+  <img src="./assets/readme/ouros-hardware-tiers.svg" alt="Ouros Hardware Tiers 0 to 3 Automatic Right-Sizing" width="100%" />
+</div>
 
 | Tier | Hardware | What Runs Out of the Box |
 | :--- | :--- | :--- |
@@ -27,6 +91,8 @@
 | **Tier 3** | `32+ GiB` RAM + Discrete GPU | GPU-accelerated local inference (`Vulkan` / `CUDA` / `ROCm`) + multi-agent orchestration |
 
 Generate a clean, hardware-matched host config on any machine with `ouros-host-init --host <name> --user <user>`.
+
+---
 
 ## Install in 3 Steps
 
