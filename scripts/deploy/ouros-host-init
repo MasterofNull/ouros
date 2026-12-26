@@ -3,7 +3,7 @@
 
 Purpose: Generate nix/hosts/<host>/{default.nix,facts.nix,home.nix} from
 scripts/deploy/aq-hw-profile and nix/hosts/_example/*.sample with zero
-hyperd assumptions and safe RAM/GPU-matched local AI defaults.
+hardcoded user/host assumptions and safe RAM/GPU-matched local AI defaults.
 """
 
 import argparse

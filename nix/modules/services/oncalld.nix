@@ -12,6 +12,18 @@ in {
   options.services.aiOncalld = {
     enable = mkEnableOption "Autonomous On-Call Incident Daemon (aq-oncalld)";
 
+    user = mkOption {
+      type = types.str;
+      default = config.mySystem.primaryUser;
+      description = "System or operator user that runs ai-oncalld and owns its state directories.";
+    };
+
+    group = mkOption {
+      type = types.str;
+      default = "users";
+      description = "Primary group for ai-oncalld and its state directories.";
+    };
+
     stateDir = mkOption {
       type = types.str;
       default = "/var/lib/aq-oncalld";
@@ -89,12 +101,12 @@ in {
     ];
 
     systemd.tmpfiles.rules = [
-      "d '${cfg.stateDir}' 0750 hyperd users - -"
-      "d '${cfg.stateDir}/archive' 0750 hyperd users ${toString cfg.retentionDays}d -"
-      "d '${cfg.stateDir}/triage' 0750 hyperd users - -"
+      "d '${cfg.stateDir}' 0750 ${cfg.user} ${cfg.group} - -"
+      "d '${cfg.stateDir}/archive' 0750 ${cfg.user} ${cfg.group} ${toString cfg.retentionDays}d -"
+      "d '${cfg.stateDir}/triage' 0750 ${cfg.user} ${cfg.group} - -"
       # No tmpfiles age rule on worktreesDir: claim-aware enforce_oncalld_retention handles pruning so active claims are never deleted.
-      "d '${cfg.worktreesDir}' 0750 hyperd users - -"
-      "d '${cfg.cloneDir}' 0750 hyperd users - -"
+      "d '${cfg.worktreesDir}' 0750 ${cfg.user} ${cfg.group} - -"
+      "d '${cfg.cloneDir}' 0750 ${cfg.user} ${cfg.group} - -"
     ];
 
     security.apparmor.policies."aq-oncalld" = mkIf config.security.apparmor.enable {
@@ -157,8 +169,8 @@ in {
 
       serviceConfig = {
         Type = "simple";
-        User = "hyperd";
-        Group = "users";
+        User = cfg.user;
+        Group = cfg.group;
         ExecStart = "${pkgs.python3}/bin/python3 scripts/ai/aq-oncalld --daemon --interval ${toString cfg.interval} --state-dir ${cfg.stateDir}";
         WorkingDirectory = cfg.repoDir;
         Restart = "on-failure";

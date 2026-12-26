@@ -61,5 +61,13 @@ class TestOncalldNixModule(unittest.TestCase):
         self.assertIn("AQ_ONCALL_REPAIRS", content)
         self.assertIn("AQ_ONCALL_CLONE_DIR", content)
 
+    def test_no_hardcoded_hyperd_user(self):
+        non_comment = "\n".join(
+            line for line in ONCALLD_NIX.read_text().splitlines() if not line.lstrip().startswith("#")
+        )
+        self.assertNotIn("hyperd", non_comment)
+        self.assertIn("User = cfg.user;", non_comment)
+        self.assertIn("Group = cfg.group;", non_comment)
+
 if __name__ == "__main__":
     unittest.main()
