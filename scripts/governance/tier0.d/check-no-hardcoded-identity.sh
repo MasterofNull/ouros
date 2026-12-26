@@ -33,12 +33,17 @@ def _fail_walk(exc: OSError) -> None:
 
 
 def scan_file(path: Path) -> None:
+    if path.is_symlink():
+        print(f"[tier0.d/check-no-hardcoded-identity] FAIL: file symlink not permitted in sterile tree: {path}", file=sys.stderr)
+        sys.exit(1)
+    rel = path.relative_to(root)
+    if pattern.search(str(rel)):
+        violations.append(f"{rel}:0: filename contains legacy personal identity")
     try:
         lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
     except OSError as exc:
         print(f"[tier0.d/check-no-hardcoded-identity] FAIL: unreadable file {path}: {exc}", file=sys.stderr)
         sys.exit(1)
-    rel = path.relative_to(root)
     for idx, line in enumerate(lines, 1):
         if pattern.search(line):
             violations.append(f"{rel}:{idx}: {line.strip()}")

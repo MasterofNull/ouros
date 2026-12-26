@@ -76,7 +76,21 @@ def main() -> None:
         assert bad_py_ml.returncode != 0 and "ouros-host-init:3:" in bad_py_ml.stderr, bad_py_ml.stderr
         (fake / "scripts/deploy/ouros-host-init").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
 
-        # 5. Clean sterile file passes
+        # 5. File symlink and legacy-named file both fail closed
+        mod.write_text("# clean\n", encoding="utf-8")
+        sym = fake / "nix/modules/services/link.nix"
+        sym.symlink_to(mod)
+        bad_sym = run_check(fake)
+        assert bad_sym.returncode != 0 and "file symlink not permitted" in bad_sym.stderr, bad_sym.stderr
+        sym.unlink()
+
+        named = fake / "nix/modules/services/hyperd.nix"
+        named.write_text("# clean\n", encoding="utf-8")
+        bad_name = run_check(fake)
+        assert bad_name.returncode != 0 and "hyperd.nix:0:" in bad_name.stderr, bad_name.stderr
+        named.unlink()
+
+        # 6. Clean sterile file passes
         mod.write_text('{ serviceConfig.User = config.mySystem.primaryUser; }\n', encoding="utf-8")
         ok = run_check(fake)
         assert ok.returncode == 0, ok.stderr
