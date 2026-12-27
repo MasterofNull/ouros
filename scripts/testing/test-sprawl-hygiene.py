@@ -433,7 +433,7 @@ class OncalldRetentionTest(unittest.TestCase):
 
         # 3. Declarative guard: oncalld.nix tmpfiles rule on worktreesDir must NOT carry an age field.
         oncalld_nix = (REPO_ROOT / "nix" / "modules" / "services" / "oncalld.nix").read_text(encoding="utf-8")
-        self.assertIn("\"d '${cfg.worktreesDir}' 0750 hyperd users - -\"", oncalld_nix)
+        self.assertIn("\"d '${cfg.worktreesDir}' 0750 ${cfg.user} ${cfg.group} - -\"", oncalld_nix)
 
 
 if __name__ == "__main__":

@@ -2498,7 +2498,10 @@
         "docs/CLEAN-SETUP.md",
         "docs/QUICK_START.md",
         "docs/CONFIGURATION-REFERENCE.md",
-        "scripts/testing/test-ouros-frontdoor-docs.py"
+        "scripts/testing/test-ouros-frontdoor-docs.py",
+        "nix/modules/services/oncalld.nix",
+        "scripts/governance/tier0.d/check-no-hardcoded-identity.sh",
+        "scripts/testing/test-no-hardcoded-identity-ratchet.py"
       ],
       "needs": [
         "python3",
@@ -2644,7 +2647,8 @@
         "scripts/testing/test-ouros-init-hw-agnostic.py",
         "scripts/testing/test-ouros-repo-identity.py",
         "scripts/testing/test-ouros-frontdoor-docs.py",
-        "scripts/testing/test-peripherals-nix-module.py"
+        "scripts/testing/test-peripherals-nix-module.py",
+        "scripts/testing/test-no-hardcoded-identity-ratchet.py"
       ]
     },
     {

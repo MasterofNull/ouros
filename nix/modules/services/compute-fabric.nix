@@ -1,5 +1,5 @@
 # Distributed Compute Fabric — Multi-Machine AI Inference & Nix Remote-Builder Topology
-# Pairs a mobile control plane (e.g. hyperd) with a desktop GPU worker (e.g. hptower)
+# Pairs a mobile control plane (e.g. laptop) with a desktop GPU worker (e.g. workstation)
 # over Tailscale/WireGuard without hardcoding LAN IPs or credentials.
 {
   config,
