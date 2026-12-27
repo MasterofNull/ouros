@@ -1,4 +1,5 @@
-"""Exercise production functions in isolation from coordinator startup."""
+#!/usr/bin/env python3
+"""Exercise production path containment helpers in isolation from coordinator startup."""
 import ast
 import asyncio
 import gzip
