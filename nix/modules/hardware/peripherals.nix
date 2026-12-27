@@ -14,6 +14,10 @@
   optPkg = name: lib.optional (pkgs ? ${name}) pkgs.${name};
 in {
   config = lib.mkIf isDesktop {
+    boot.kernelParams = lib.mkAfter ["usbcore.autosuspend=-1"];
+    services.udev.extraRules = ''
+      SUBSYSTEM=="usb", ATTR{bDeviceClass}=="09", ATTR{power/control}="on"
+    '';
     hardware = {
       # External monitor DDC/CI brightness/input control
       i2c.enable = lib.mkDefault true;

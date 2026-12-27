@@ -15,13 +15,15 @@ from __future__ import annotations
 
 import argparse
 import http.client
+import ipaddress
 import json
 import os
 import re
 import subprocess
 import sys
 import urllib.parse
-from datetime import datetime, timezone
+from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +36,7 @@ CANARY_DIR = Path(os.environ.get("AQ_CANARY_DIR", "/var/lib/aq-canary"))
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _scrape_tarpit() -> dict[str, Any]:
@@ -43,6 +45,10 @@ def _scrape_tarpit() -> dict[str, Any]:
         "metrics_url": METRICS_URL,
         "open_clients": 0,
         "total_connections": 0,
+        "external_connections": 0,
+        "loopback_probes": 0,
+        "external_ips": {},
+        "external_trapped_seconds": {},
         "trapped_seconds_total": 0.0,
     }
     try:
@@ -58,33 +64,49 @@ def _scrape_tarpit() -> dict[str, Any]:
             if resp.status != 200:
                 return out
             out["reachable"] = True
-            opens = 0.0
-            closed = 0.0
-            trapped = 0.0
+            totals: dict[str, float] = {}
+            samples: dict[str, float] = {}
             for ln in body.splitlines():
-                if not ln or ln.startswith("#"):
+                match = re.fullmatch(r"endlessh_(\w+)(?:\{(.*)\})?\s+(\S+)(?:\s+\d+)?", ln.strip())
+                if not match:
                     continue
-                parts = ln.split()
-                if len(parts) < 2:
-                    continue
-                k, v = parts[0], parts[1]
+                name, labels, value = match.groups()
                 try:
-                    val = float(v)
+                    val = float(value)
+                    if not 0 <= val < float("inf"):
+                        continue
+                    if name.endswith("_total"):
+                        totals[name] = totals.get(name, 0) + val
+                        continue
+                    samples[name] = samples.get(name, 0) + val
+                    source = re.search(r'(?:^|,)\s*ip="([^"]+)"', labels or "")
+                    if not source:
+                        continue
+                    address = ipaddress.ip_address(source[1])
                 except ValueError:
                     continue
-                if k.startswith("endlessh_client_open_count_total"):
-                    opens += val
-                elif k.startswith("endlessh_client_closed_count_total"):
-                    closed += val
-                elif k.startswith("endlessh_trapped_time_seconds_total"):
-                    trapped += val
+                if address.is_loopback:
+                    if name == "client_open_count":
+                        out["loopback_probes"] += int(val)
+                    continue
+                ip = str(address)
+                if name == "client_open_count":
+                    counts = out["external_ips"]
+                    counts[ip] = counts.get(ip, 0) + int(val)
+                elif name == "client_trapped_time_seconds":
+                    seconds = out["external_trapped_seconds"]
+                    seconds[ip] = seconds.get(ip, 0) + val
+            out["external_connections"] = sum(out["external_ips"].values())
+            opens = totals.get("client_open_count_total", samples.get("client_open_count", 0))
+            closed = totals.get("client_closed_count_total", samples.get("client_closed_count", 0))
+            trapped = totals.get("trapped_time_seconds_total", samples.get("client_trapped_time_seconds", 0))
             out["total_connections"] = int(opens)
             out["open_clients"] = max(0, int(opens - closed))
             out["trapped_seconds_total"] = round(trapped, 2)
         finally:
             conn.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[active-defense-monitor] {exc}", file=sys.stderr)
     return out
 
 
@@ -93,8 +115,8 @@ def _read_canary_trips() -> dict[str, Any]:
     try:
         r = subprocess.run(["systemctl", "is-active", "auditd.service"], capture_output=True, text=True, timeout=3, check=False)
         audit_active = r.stdout.strip() == "active"
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[active-defense-monitor] {exc}", file=sys.stderr)
 
     decoys: list[str] = []
     vault_present = CANARY_DIR.is_dir()
@@ -130,8 +152,8 @@ def _read_canary_trips() -> dict[str, Any]:
                     "comm": comm_m.group(1) if comm_m else "unknown",
                     "exe": exe_m.group(1) if exe_m else "",
                 }
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[active-defense-monitor] {exc}", file=sys.stderr)
 
     return {
         "canary_dir": str(CANARY_DIR),
@@ -150,8 +172,8 @@ def _read_crowdsec() -> dict[str, Any]:
     try:
         r = subprocess.run(["systemctl", "is-active", "crowdsec.service"], capture_output=True, text=True, timeout=3, check=False)
         active = r.stdout.strip() == "active"
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[active-defense-monitor] {exc}", file=sys.stderr)
     if active:
         try:
             r = subprocess.run(["cscli", "decisions", "list", "-o", "json"], capture_output=True, text=True, timeout=5, check=False)
@@ -159,8 +181,8 @@ def _read_crowdsec() -> dict[str, Any]:
                 parsed = json.loads(r.stdout)
                 if isinstance(parsed, list):
                     decisions = parsed
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[active-defense-monitor] {exc}", file=sys.stderr)
     return {
         "crowdsec_active": active,
         "active_bans": len(decisions),
@@ -210,20 +232,26 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
     events: list[dict[str, Any]] = list(prev.get("recent_events") or [])
     alerts_emitted: list[str] = []
 
-    if "tarpit_connections" in prev and tarpit["total_connections"] > int(prev["tarpit_connections"]):
-        delta = tarpit["total_connections"] - int(prev["tarpit_connections"])
+    previous = prev.get("external_connections")
+    if previous is not None and tarpit["external_connections"] > previous:
+        delta = tarpit["external_connections"] - previous
+        counts = tarpit["external_ips"]
+        seconds = tarpit["external_trapped_seconds"]
+        sources = sorted(counts, key=counts.get, reverse=True)
+        top = sources[0]
+        details = ", ".join(f"{ip} ({counts[ip]}, {seconds.get(ip, 0):g}s)" for ip in sources)
         ev = {
             "ts": now,
             "kind": "ssh_tarpit_trap",
             "severity": "high",
-            "summary": f"SSH Tarpit trapped +{delta} hostile connection(s) (total={tarpit['total_connections']}, trapped={tarpit['trapped_seconds_total']}s)",
+            "summary": f"SSH Tarpit +{delta} external connections. Sources: {details}",
             "defense_action": "Stalled attacker in infinite slow-drip SSH banner loop (endlessh-go :2222)",
         }
         events.insert(0, ev)
         # Q-09: Stable dedup_key coalesces repeat tarpit probes into one updated alert
         # instead of stacking duplicate alerts in aq-alerts on every loopback oracle check.
         aid = _push_alert(
-            title=f"SSH Tarpit trapped +{delta} connection(s) (total {tarpit['total_connections']})",
+            title=f"SSH Tarpit +{delta} {top} ({counts[top]})",
             detail=f"{ev['summary']}. Defensive action: {ev['defense_action']}.",
             severity="high",
             dedup_key="active-defense-tarpit-activity",
@@ -302,13 +330,14 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
                 "alerts_emitted": len(alerts_emitted),
             },
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[active-defense-monitor] {exc}", file=sys.stderr)
 
     if write_files:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         new_state = {
             "updated_at": now,
+            "external_connections": tarpit["external_connections"] if tarpit["reachable"] else previous,
             "tarpit_connections": tarpit["total_connections"],
             "canary_trips": canary["trips_total"],
             "crowdsec_bans": crowdsec["active_bans"],
@@ -316,16 +345,14 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
         }
         STATE_FILE.write_text(json.dumps(new_state, indent=2) + "\n", encoding="utf-8")
         STATUS_FILE.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-        try:
+        with suppress(OSError):
             os.chmod(STATUS_FILE, 0o644)
-        except OSError:
-            pass
 
     return snapshot
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "Active defense").splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="Read sensors without writing state/status files")
     args = ap.parse_args()
     snap = run_once(write_files=not args.dry_run)
