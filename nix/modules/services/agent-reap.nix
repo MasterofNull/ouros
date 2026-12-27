@@ -9,7 +9,7 @@
 #
 # IMPORTANT: runs as the registry OWNER (primaryUser), not root — the reconcile rewrites
 # the file via os.replace, which would otherwise flip it to root-owned and break the
-# hyperd delegate scripts' `>>` appends.
+# primaryUser delegate scripts' `>>` appends.
 #
 # Usage:
 #   services.agent-reap.enable = true;
@@ -45,7 +45,7 @@ in {
     repoRoot = lib.mkOption {
       type = lib.types.str;
       description = "Absolute path to the repo root (the reaper resolves the registry relative to its own location under here).";
-      example = "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy";
+      example = "/home/user/ouros";
     };
 
     registryAge = lib.mkOption {

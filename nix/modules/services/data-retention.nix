@@ -59,13 +59,13 @@ in {
     scriptsDir = lib.mkOption {
       type = lib.types.path;
       description = "Path to the repo's scripts/ directory (contains data/trim-*.sh).";
-      example = "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy/scripts";
+      example = "/home/user/ouros/scripts";
     };
 
     temporalFactsFile = lib.mkOption {
       type = lib.types.str;
       description = "Absolute path to temporal_facts.json.";
-      example = "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy/.aidb/temporal_facts.json";
+      example = "/home/user/ouros/.aidb/temporal_facts.json";
     };
 
     temporalFactsDays = lib.mkOption {
@@ -77,7 +77,7 @@ in {
     snapshotsDir = lib.mkOption {
       type = lib.types.str;
       description = "Absolute path to the snapshots directory containing *.jsonl files.";
-      example = "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy/ai-stack/snapshots";
+      example = "/home/user/ouros/ai-stack/snapshots";
     };
 
     snapshotsDays = lib.mkOption {
@@ -90,7 +90,7 @@ in {
       type = lib.types.str;
       default = "";
       description = "Absolute path to the repo root (required for aiLogs user-spool and delegation output cleanup).";
-      example = "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy";
+      example = "/home/user/ouros";
     };
 
     aiLogs = {

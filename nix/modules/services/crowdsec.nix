@@ -56,7 +56,7 @@ in {
     services.crowdsec = {
       enable = true;
       # Use a distinct watcher identity so we don't collide with the stale
-      # partially-created "hyperd" machine left behind by earlier failed boots.
+      # partially-created host machine entry left behind by earlier failed boots.
       name = "${cfg.hostName}-watcher";
 
       # Local API server for bouncers to connect to
