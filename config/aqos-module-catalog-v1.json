@@ -391,6 +391,24 @@
       "source": "nix/modules/hardware/network.nix"
     },
     {
+      "id": "hw.platform.peripherals",
+      "category": "platform",
+      "label": "Workstation peripherals",
+      "description": "Desktop-gated baseline for Thunderbolt/USB4 (bolt), DDC/CI & ICC color, FIDO2 smartcards, driverless AirPrint/AirScan, Logitech wireless, QMK/Vial WebHID, Android udev, auto-mount, and high-res Bluetooth audio.",
+      "module_path": "nix/modules/hardware/peripherals.nix",
+      "support_predicate": {
+        "kind": "always"
+      },
+      "resource_cost": {
+        "ram_class": "none",
+        "disk_class": "none"
+      },
+      "deps": [],
+      "conflicts": [],
+      "projected_mysystem_fields": [],
+      "source": "nix/modules/hardware/peripherals.nix"
+    },
+    {
       "id": "hw.platform.ram-tuning",
       "category": "platform",
       "label": "RAM tuning",

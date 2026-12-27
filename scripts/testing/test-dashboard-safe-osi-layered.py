@@ -136,6 +136,24 @@ class DashboardSafeOsiLayeredTests(unittest.TestCase):
         self.assertEqual(results[0].status.value, "PASS")
         self.assertEqual(patched_get.call_count, 2)
 
+    def test_dashboard_apparmor_profile_covers_osi_maintenance_and_quiets_sibling_ptrace(self) -> None:
+        mcp_nix = (ROOT / "nix" / "modules" / "services" / "mcp-servers.nix").read_text(encoding="utf-8")
+        marker = 'security.apparmor.policies."command-center-dashboard-api"'
+        idx = mcp_nix.find(marker)
+        self.assertNotEqual(idx, -1, f"missing {marker}")
+        end = mcp_nix.find("        '';", idx)
+        self.assertNotEqual(end, -1, "missing closing profile delimiter")
+        profile_block = mcp_nix[idx:end]
+        for rule in (
+            "/var/lib/llama-cpp/kv-cache/ r,",
+            "/var/lib/llama-cpp/kv-cache/** r,",
+            "/var/lib/ai-stack/maintenance/ r,",
+            "/var/lib/ai-stack/maintenance/** r,",
+            "deny ptrace (read) peer=mcp-*,",
+            "deny ptrace (read) peer=ai-*,",
+        ):
+            self.assertIn(rule, profile_block, f"missing dashboard AppArmor rule: {rule}")
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DashboardSafeOsiLayeredTests)

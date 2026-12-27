@@ -1,0 +1,65 @@
+<svg width="1200" height="290" viewBox="0 0 1200 290" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ouros Recursive Self-Improvement and Verification Loop">
+  <defs>
+    <linearGradient id="rbg" x1="0" y1="0" x2="1200" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070907"/>
+      <stop offset="100%" stop-color="#0d1510"/>
+    </linearGradient>
+    <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f5c542"/>
+    </marker>
+    <marker id="arrE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="290" rx="22" fill="url(#rbg)"/>
+  <rect x="2" y="2" width="1196" height="286" rx="20" stroke="#10b981" stroke-opacity="0.35" stroke-width="2"/>
+
+  <text x="44" y="48" fill="#f5c542" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="1.5">CLOSED-LOOP VERIFICATION &amp; RECURSIVE SELF-IMPROVEMENT</text>
+  <text x="44" y="72" fill="#9ca3af" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">Every discovered defect becomes a permanent automated regression gate — zero silent workarounds</text>
+
+  <!-- 5 Stage Boxes -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="44" y="106" width="198" height="106" rx="14" fill="#0a0c0a" stroke="#10b981" stroke-width="1.5"/>
+    <text x="62" y="134" fill="#34d399" font-family="ui-monospace, monospace" font-size="12" font-weight="700">01 · DETECT</text>
+    <text x="62" y="160" fill="#f3f4f6" font-size="15" font-weight="700">Live Telemetry</text>
+    <text x="62" y="182" fill="#9ca3af" font-size="12">ouros qa · Z-score drift</text>
+    <text x="62" y="198" fill="#9ca3af" font-size="12">auditd · CrowdSec</text>
+
+    <line x1="242" y1="159" x2="268" y2="159" stroke="#f5c542" stroke-width="2" marker-end="url(#arrG)"/>
+
+    <rect x="272" y="106" width="198" height="106" rx="14" fill="#0a0c0a" stroke="#f5c542" stroke-width="1.5"/>
+    <text x="290" y="134" fill="#f5c542" font-family="ui-monospace, monospace" font-size="12" font-weight="700">02 · ISOLATE</text>
+    <text x="290" y="160" fill="#f3f4f6" font-size="15" font-weight="700">Worktree Slice</text>
+    <text x="290" y="182" fill="#9ca3af" font-size="12">Root-cause fix only</text>
+    <text x="290" y="198" fill="#9ca3af" font-size="12">No silent workarounds</text>
+
+    <line x1="470" y1="159" x2="496" y2="159" stroke="#10b981" stroke-width="2" marker-end="url(#arrE)"/>
+
+    <rect x="500" y="106" width="198" height="106" rx="14" fill="#0a0c0a" stroke="#10b981" stroke-width="1.5"/>
+    <text x="518" y="134" fill="#34d399" font-family="ui-monospace, monospace" font-size="12" font-weight="700">03 · VERIFY</text>
+    <text x="518" y="160" fill="#f3f4f6" font-size="15" font-weight="700">Tier-0 &amp; Peer Review</text>
+    <text x="518" y="182" fill="#9ca3af" font-size="12">88+ gates · OPA · Gitleaks</text>
+    <text x="518" y="198" fill="#9ca3af" font-size="12">Independent model receipt</text>
+
+    <line x1="698" y1="159" x2="724" y2="159" stroke="#f5c542" stroke-width="2" marker-end="url(#arrG)"/>
+
+    <rect x="728" y="106" width="198" height="106" rx="14" fill="#0a0c0a" stroke="#f5c542" stroke-width="1.5"/>
+    <text x="746" y="134" fill="#f5c542" font-family="ui-monospace, monospace" font-size="12" font-weight="700">04 · ACTIVATE</text>
+    <text x="746" y="160" fill="#f3f4f6" font-size="15" font-weight="700">Atomic Rebuild</text>
+    <text x="746" y="182" fill="#9ca3af" font-size="12">nixos-rebuild switch</text>
+    <text x="746" y="198" fill="#9ca3af" font-size="12">1-step boot rollback</text>
+
+    <line x1="926" y1="159" x2="952" y2="159" stroke="#10b981" stroke-width="2" marker-end="url(#arrE)"/>
+
+    <rect x="956" y="106" width="200" height="106" rx="14" fill="#0a0c0a" stroke="#10b981" stroke-width="1.5"/>
+    <text x="974" y="134" fill="#34d399" font-family="ui-monospace, monospace" font-size="12" font-weight="700">05 · REMEMBER</text>
+    <text x="974" y="160" fill="#f3f4f6" font-size="15" font-weight="700">Seed Knowledge</text>
+    <text x="974" y="182" fill="#9ca3af" font-size="12">AIDB RAG + MemoryBroker</text>
+    <text x="974" y="198" fill="#9ca3af" font-size="12">Permanent ratchet guard</text>
+  </g>
+
+  <!-- Return Loop Arrow -->
+  <path d="M 1056 212 L 1056 248 L 143 248 L 143 218" stroke="#10b981" stroke-opacity="0.7" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrE)"/>
+  <text x="600" y="268" text-anchor="middle" fill="#6b7280" font-family="ui-monospace, monospace" font-size="12">Monotonic Quality Ratchet — Every solved failure permanently raises the system floor</text>
+</svg>

@@ -3118,6 +3118,10 @@ in {
             # capability sys_ptrace needed for net_connections() reading other pids' /proc/<pid>/fd/
             capability sys_ptrace,
             ptrace read peer=unconfined,
+            # Quietly deny psutil ptrace-read probes against confined sibling AI/MCP profiles
+            # (e.g. mcp-playwright) so they do not flood kernel AVC logs or ai-oncalld.
+            deny ptrace (read) peer=mcp-*,
+            deny ptrace (read) peer=ai-*,
 
             # Deny writes/exec to home/root; reads allowed for repo above.
             # auto-added by apparmor-fix-agent 2026-05-30
@@ -3127,6 +3131,11 @@ in {
             /proc/sys/kernel/random/boot_id r,  # open
             # auto-added by apparmor-fix-agent 2026-05-30
             /var/lib/llama-cpp/models/ r,  # open
+            # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
+            /var/lib/llama-cpp/kv-cache/ r,
+            /var/lib/llama-cpp/kv-cache/** r,
+            /var/lib/ai-stack/maintenance/ r,
+            /var/lib/ai-stack/maintenance/** r,
             # auto-added by apparmor-fix-agent 2026-05-30
             /etc/machine-id r,  # open
             # journal — wildcard covers all machine-id subdirs, rotated archives, and .journal~ tmps.
