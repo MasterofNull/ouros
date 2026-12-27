@@ -158,17 +158,6 @@
       "note": "slow (90-180s): path-triggered in --changed"
     },
     {
-      "id": "active-defense-monitor-tests",
-      "cmd": "scripts/testing/test-active-defense-monitor.py",
-      "paths": [
-        "scripts/security/aq-active-defense-monitor.py",
-        "nix/modules/hardware/peripherals.nix",
-        "scripts/testing/test-active-defense-monitor.py"
-      ],
-      "needs": ["python3"],
-      "ci_workflow": ".github/workflows/test.yml#syntax"
-    },
-    {
       "id": "ai-stack-health-monitor-tests",
       "cmd": "scripts/testing/test-ai-stack-health-monitor.py",
       "paths": [
@@ -1715,6 +1704,9 @@
         "scripts/testing/test-a2a-compat.py",
         "scripts/testing/test-a2a-guard.py",
         "scripts/testing/test-activation-auto-revert-guard.py",
+        "scripts/testing/test-active-defense-monitor.py",
+        "scripts/security/aq-active-defense-monitor.py",
+        "nix/modules/hardware/peripherals.nix",
         "scripts/testing/test-adk-integration.py",
         "scripts/testing/test-adk-protocol-compliance.py",
         "scripts/testing/test-advanced-features-control-plane.py",
@@ -1850,6 +1842,7 @@
         "scripts/testing/test-a2a-compat.py",
         "scripts/testing/test-a2a-guard.py",
         "scripts/testing/test-activation-auto-revert-guard.py",
+        "scripts/testing/test-active-defense-monitor.py",
         "scripts/testing/test-active-wiring-contract.py",
         "scripts/testing/test-adk-declarative-wiring.sh",
         "scripts/testing/test-adk-integration.py",
