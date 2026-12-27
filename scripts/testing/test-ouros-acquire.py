@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Offline unit tests for ouros-acquire CLI, catalog resolution, integrity, and containment."""
 import hashlib
 import io
 import os
