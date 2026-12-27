@@ -1383,7 +1383,7 @@ in {
 
       systemd.tmpfiles.rules = [
         "d /var/lib/llama-cpp 0750 root llama -"
-        "d /var/lib/llama-cpp/models 0750 root llama -"
+        "d /var/lib/llama-cpp/models 2770 root llama -"
         # Top 10 #7 / FE-9 (SARIA): persistent NVMe KV slot-save cache
         "d /var/lib/llama-cpp/kv-cache 0750 llama llama -"
         # Log directory writable by llama service

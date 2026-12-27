@@ -356,7 +356,7 @@ in {
       # model inventory through the llama supplementary group without write
       # access to model files.
       "z /var/lib/llama-cpp 0750 root llama -"
-      "z /var/lib/llama-cpp/models 0750 root llama -"
+      "z /var/lib/llama-cpp/models 2770 root llama -"
       # Dashboard needs the sudo timestamp hierarchy present, but sudo itself
       # expects /run/sudo/ts to remain root-owned.
       "d /run/sudo 0711 root root -"

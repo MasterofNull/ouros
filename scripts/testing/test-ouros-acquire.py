@@ -1,4 +1,8 @@
 import hashlib
+import io
+import os
+import runpy
+from unittest.mock import patch
 import json
 import subprocess
 import sys
@@ -76,25 +80,76 @@ class Acquisition(unittest.TestCase):
         self.cli(*args, "--id", "model", fail=True)
 
     def watch(self, fail: bool = False):
-        self.cli(
-            "fetch",
-            "model",
-            "--no-open",
-            "--downloads-dir",
-            str(self.root),
-            "--target-root-override",
-            f"models={self.target}",
-            "--timeout",
-            "0.15",
-            "--poll-interval",
-            "0.01",
-            fail=fail,
-        )
+        with patch.object(sys, "argv", [
+            str(CLI), "--catalog", str(self.catalog), "watch", "model",
+            "--no-open", "--downloads-dir", str(self.root),
+            "--target-root-override", f"models={self.target}",
+            "--timeout", "0.15", "--poll-interval", "0.01",
+        ]), patch("os.geteuid", return_value=1000), patch("builtins.print"):
+            if fail:
+                with self.assertRaises(ValueError):
+                    runpy.run_path(str(CLI))["main"]()
+            else:
+                runpy.run_path(str(CLI))["main"]()
+
+    def test_root(self):
+        with patch("os.geteuid", return_value=0), self.assertRaisesRegex(ValueError, "must not run as root"):
+            runpy.run_path(str(CLI))["watch"](None, self.entry)
+
+    def test_catalog(self):
+        shipped = CLI.parents[2] / "config/acquire-catalog.json"
+        catalog = runpy.run_path(str(CLI))["catalog"]
+        self.assertEqual(catalog(shipped)["icons"]["magic_header"], "ZIP")
+        binary = self.root / "bin/ouros-acquire"
+        binary.parent.mkdir()
+        binary.write_bytes(CLI.read_bytes())
+        packaged = self.root / "share/ouros/acquire-catalog.json"
+        packaged.parent.mkdir(parents=True)
+        packaged.write_bytes(self.catalog.read_bytes())
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIn("model", runpy.run_path(str(binary))["catalog"](None))
+        self.entry["sha256"] = 42
+        self.save()
+        with self.assertRaisesRegex(ValueError, "sha256"):
+            catalog(self.catalog)
+
+    def test_zip(self):
+        self.file.write_bytes(b"PK\x03\x04")
+        self.cli("verify", str(self.file), "--magic", "ZIP")
+        self.file.write_bytes(b"<html>")
+        self.cli("verify", str(self.file), "--magic", "ZIP", fail=True)
+
+    def test_stream(self):
+        self.entry.update(auth_mode="public")
+        self.save()
+        module = runpy.run_path(str(CLI))
+        main = module["main"]
+        main.__globals__["LIMIT"] = 8
+        argv = [str(CLI), "--catalog", str(self.catalog), "fetch", "model",
+                "--target-root-override", f"models={self.target}"]
+        for headers, body, error in [
+            ({"Content-Length": "8"}, b"short", "truncated download"),
+            ({"Content-Length": "9"}, b"", "exceeds size limit"),
+            ({}, b"123456789", "exceeds size limit"),
+        ]:
+            response = io.BytesIO(body)
+            response.headers = headers
+            with patch.object(sys, "argv", argv), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.return_value = response
+                with self.assertRaisesRegex(ValueError, error):
+                    main()
 
     def test_watch(self):
-        self.file.rename(self.root / "model.gguf.part")
-        (self.root / "model.gguf.crdownload").write_bytes(self.data)
+        part = self.file.with_name("model.gguf.part")
+        self.file.rename(part)
+        partial = self.root / "model.gguf.crdownload"
+        partial.write_bytes(self.data)
         self.watch(True)
+        self.file.write_bytes(self.data)
+        self.watch(True)
+        partial.rename(self.root / "partial")
+        self.watch(True)
+        part.rename(self.root / "previous")
         self.file.write_bytes(b"GGUFbad")
         self.watch(True)
         self.assertTrue(self.file.exists())

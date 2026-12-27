@@ -2337,6 +2337,7 @@
       "paths": [
         "CITATION.cff",
         "scripts/system/ouros-credits",
+        "config/acquire-catalog.json",
         "scripts/system/ouros-acquire",
         "scripts/testing/test-ouros-credits.py",
         "scripts/testing/test-ouros-acquire.py",

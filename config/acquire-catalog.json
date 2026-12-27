@@ -37,7 +37,7 @@
       "auth_mode": "public",
       "expected_filename": "papirus-icon-theme-master.zip",
       "sha256": null,
-      "magic_header": "NONE",
+      "magic_header": "ZIP",
       "min_ram_gb": 0,
       "min_vram_gb": 0,
       "target_root": "assets",
