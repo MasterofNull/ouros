@@ -387,7 +387,9 @@ class ContextLifecycleManager:
 
         # Remove warm file
         try:
-            warm_path = _warm_path_for_session(session_id)
+            warm_path = _warm_path_for_session(session_id).resolve()
+            if not warm_path.is_relative_to(_WARM_DIR.resolve()):
+                raise ValueError("Warm path escapes base directory")
             if warm_path.exists():
                 warm_path.unlink(missing_ok=True)
         except ValueError:
@@ -411,7 +413,9 @@ class ContextLifecycleManager:
         # Read warm snapshot content (if available)
         context = ""
         try:
-            warm_path = _warm_path_for_session(session_id)
+            warm_path = _warm_path_for_session(session_id).resolve()
+            if not warm_path.is_relative_to(_WARM_DIR.resolve()):
+                raise ValueError("Warm path escapes base directory")
             if warm_path.exists():
                 with gzip.open(str(warm_path), "rt", encoding="utf-8") as fh:
                     payload = json.loads(fh.readline())
