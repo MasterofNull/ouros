@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+ROOTS = {
+    "models": Path("/var/lib/llama-cpp/models"),
+    "assets": Path.home() / ".local/share/ouros/assets",
+    "keyboards": Path.home() / ".config/ouros/keyboards",
+}
+KINDS = ("gguf-model", "firmware", "via-keymap", "pack")
+MAGIC = ("GGUF", "JSON", "NONE")
+LIMIT = 128 * 1024**3
+
+
+def number(value: str) -> float:
+    n = float(value)
+    if not math.isfinite(n) or n < 0:
+        raise ValueError("expected finite nonnegative number")
+    return n
+
+
+def catalog(path: Path | None) -> dict[str, dict[str, Any]]:
+    name = "acquire-catalog.json"
+    repo = Path(__file__).resolve().parents[2] / "config" / name
+    default = (
+        repo if repo.exists() else Path("/run/current-system/sw/share/ouros") / name
+    )
+    data = json.loads(
+        (path or Path(os.getenv("OUROS_ACQUIRE_CATALOG", str(default)))).read_text()
+    )
+    if data["schema_version"] != "1.0":
+        raise ValueError("unsupported catalog")
+    result: dict[str, dict[str, Any]] = {}
+    for e in data["entries"]:
+        for key in ("id", "name", "source_url", "expected_filename", "target_subpath"):
+            if not isinstance(e[key], str) or not e[key]:
+                raise ValueError(f"invalid {key}")
+        if (
+            e["id"] in result
+            or e["kind"] not in KINDS
+            or e["auth_mode"] not in ("public", "browser-guided")
+            or e["magic_header"] not in MAGIC
+            or e["target_root"] not in ROOTS
+        ):
+            raise ValueError("invalid catalog entry")
+        for key in ("min_ram_gb", "min_vram_gb"):
+            if type(e[key]) not in (int, float):
+                raise ValueError(key)
+            number(str(e[key]))
+        filename = e["expected_filename"]
+        sub = Path(e["target_subpath"])
+        if (
+            Path(filename).name != filename
+            or filename in (".", "..")
+            or filename.endswith((".part", ".tmp", ".crdownload"))
+            or sub.is_absolute()
+            or ".." in sub.parts
+            or not sub.name
+        ):
+            raise ValueError("unsafe path")
+        result[e["id"]] = e
+    return result
+
+
+def verify(path: Path, digest: str | None, magic: str, limit: int) -> None:
+    if not path.is_file() or not 0 < path.stat().st_size <= limit:
+        raise ValueError("missing file or invalid size")
+    with path.open("rb") as stream:
+        if magic == "GGUF" and stream.read(4) != b"GGUF":
+            raise ValueError("invalid GGUF header")
+        stream.seek(0)
+        if (
+            digest is not None
+            and hashlib.file_digest(stream, "sha256").hexdigest() != digest.lower()
+        ):
+            raise ValueError("SHA-256 mismatch")
+    if magic == "JSON":
+        json.loads(path.read_text(encoding="utf-8"))
+
+
+def watch(args: argparse.Namespace, entry: dict[str, Any]) -> Path:
+    url = entry["source_url"]
+    print(url, file=sys.stderr, flush=True)
+    if not args.no_open:
+        subprocess.Popen(["xdg-open", url])
+    path = args.downloads_dir / entry["expected_filename"]
+    deadline = time.monotonic() + args.timeout
+    previous = None
+    while time.monotonic() < deadline:
+        try:
+            stat = path.stat()
+            current = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+            if current == previous and stat.st_size:
+                return path
+            previous = current
+        except FileNotFoundError:
+            previous = None
+        time.sleep(args.poll_interval)
+    raise ValueError("download timed out")
+
+
+class HTTPSRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> Any:
+        if urlsplit(newurl).scheme != "https" or urlsplit(newurl).username is not None:
+            raise ValueError("unsafe redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def acquire(args: argparse.Namespace, entry: dict[str, Any]) -> Path:
+    roots = ROOTS.copy()
+    for override in args.target_root_override:
+        key, directory = override.split("=", 1)
+        if key not in roots or not directory:
+            raise ValueError("invalid root override")
+        roots[key] = Path(directory)
+    root = roots[entry["target_root"]].resolve()
+    target = root / entry["target_subpath"]
+    if not target.resolve().is_relative_to(root) or target.is_symlink():
+        raise ValueError("target escapes root")
+    url = entry["source_url"]
+    parsed = urlsplit(url)
+    guided = args.command == "watch" or entry["auth_mode"] == "browser-guided"
+    local = (
+        not guided
+        and args.allow_file_url
+        and parsed.scheme == "file"
+        and not parsed.netloc
+    )
+    if not local and (
+        parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+    ):
+        raise ValueError("expected HTTPS URL")
+    source = watch(args, entry) if guided else None
+    if source and (
+        source.is_symlink()
+        or not source.is_file()
+        or source.resolve() == target.resolve()
+    ):
+        raise ValueError("unsafe download")
+    target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+        stage = Path(temp.name)
+        try:
+            opener = urllib.request.build_opener(HTTPSRedirect())
+            with (
+                source.open("rb") if source else opener.open(url, timeout=60)
+            ) as stream:
+                shutil.copyfileobj(stream, temp)
+            temp.close()
+            verify(stage, entry.get("sha256"), entry["magic_header"], LIMIT)
+            os.chmod(stage, 0o644)
+            os.replace(stage, target)
+        finally:
+            stage.unlink(missing_ok=True)
+    if source:
+        source.unlink()
+    return target
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--catalog", type=Path)
+    commands = parser.add_subparsers(dest="command", required=True)
+    listing = commands.add_parser("list")
+    listing.add_argument("--kind", choices=KINDS)
+    listing.add_argument("--ram-gb", type=number)
+    listing.add_argument("--vram-gb", type=number, default=0)
+    check = commands.add_parser("verify")
+    check.add_argument("file", type=Path)
+    group = check.add_mutually_exclusive_group()
+    group.add_argument("--id")
+    group.add_argument("--sha256")
+    check.add_argument("--magic", choices=MAGIC)
+    check.add_argument("--max-bytes", type=int, default=LIMIT)
+    for name in ("watch", "fetch"):
+        cmd = commands.add_parser(name)
+        cmd.add_argument("id")
+        cmd.add_argument(
+            "--downloads-dir", type=Path, default=Path.home() / "Downloads"
+        )
+        cmd.add_argument("--target-root-override", action="append", default=[])
+        cmd.add_argument("--timeout", type=number, default=600)
+        cmd.add_argument("--poll-interval", type=number, default=1)
+        cmd.add_argument("--no-open", action="store_true")
+        if name == "fetch":
+            cmd.add_argument("--allow-file-url", action="store_true")
+    for cmd in (listing, *[commands.choices[n] for n in ("watch", "fetch")]):
+        cmd.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    if args.command == "verify":
+        entry = catalog(args.catalog)[args.id] if args.id else {}
+        magic = entry.get("magic_header", "NONE")
+        if args.magic and magic != "NONE" and args.magic != magic:
+            raise ValueError("conflicting magic")
+        verify(
+            args.file,
+            entry.get("sha256", args.sha256),
+            args.magic or magic,
+            args.max_bytes,
+        )
+        print("Verified")
+        return
+    entries = catalog(args.catalog)
+    if args.command == "list":
+        ram = args.ram_gb
+        if ram is None:
+            ram = int(Path("/proc/meminfo").read_text().split()[1]) / 1024**2
+        rows = []
+        for e in entries.values():
+            if args.kind and e["kind"] != args.kind:
+                continue
+            fit = (
+                "Exceeds RAM"
+                if ram < e["min_ram_gb"]
+                else "CPU-Only"
+                if args.vram_gb < e["min_vram_gb"]
+                else "Fits"
+            )
+            rows.append(dict(e, fit=fit))
+            if not args.json:
+                print(e["id"], e["kind"], e["auth_mode"], fit)
+        if args.json:
+            print(json.dumps(rows))
+    else:
+        target = acquire(args, entries[args.id])
+        print(json.dumps({"path": str(target)}) if args.json else target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        sys.exit(str(error))

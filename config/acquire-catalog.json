@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "entries": [
+    {
+      "id": "qwen",
+      "name": "Qwen2.5 0.5B",
+      "kind": "gguf-model",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "auth_mode": "public",
+      "expected_filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "sha256": null,
+      "magic_header": "GGUF",
+      "min_ram_gb": 2,
+      "min_vram_gb": 1,
+      "target_root": "models",
+      "target_subpath": "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    },
+    {
+      "id": "sk75",
+      "name": "Womier SK75 VIA",
+      "kind": "via-keymap",
+      "source_url": "https://womierkeyboard.com/pages/download",
+      "auth_mode": "browser-guided",
+      "expected_filename": "SK75.json",
+      "sha256": null,
+      "magic_header": "JSON",
+      "min_ram_gb": 0,
+      "min_vram_gb": 0,
+      "target_root": "keyboards",
+      "target_subpath": "SK75.json"
+    },
+    {
+      "id": "icons",
+      "name": "Papirus icons",
+      "kind": "pack",
+      "source_url": "https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/refs/heads/master.zip",
+      "auth_mode": "public",
+      "expected_filename": "papirus-icon-theme-master.zip",
+      "sha256": null,
+      "magic_header": "NONE",
+      "min_ram_gb": 0,
+      "min_vram_gb": 0,
+      "target_root": "assets",
+      "target_subpath": "papirus-icon-theme-master.zip"
+    }
+  ]
+}

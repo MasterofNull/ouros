@@ -3,7 +3,7 @@ set -euo pipefail
 
 groups=(
   "Start & Learn: setup init host-init doctor vet credits"
-  "Build & AI: workspace bench hints research tracker brief"
+  "Build & AI: acquire workspace bench hints research tracker brief"
   "System & Hardware: update maint firmware power dns menu spinner"
   "Security & Ops: qa redteam sandbox guard autonomy"
 )
