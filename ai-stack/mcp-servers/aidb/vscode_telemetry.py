@@ -314,9 +314,11 @@ async def telemetry_health():
         }
 
     except Exception as e:
+        import logging
+        logging.getLogger(__name__).exception("Telemetry health check failed")
         return {
             "status": "error",
-            "error": str(e)
+            "error": "internal error"
         }
 
 

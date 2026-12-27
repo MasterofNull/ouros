@@ -167,8 +167,8 @@ async def handle_identity_event(request: web.Request) -> web.Response:
     try:
         event_id = _engine.append_event(event_type, payload_data)
     except Exception as exc:
-        logger.warning("identity_handlers: append_event failed: %s", exc)
-        return web.Response(status=500, text=str(exc))
+        logger.exception("Identity event append failed")
+        return web.Response(status=500, text="internal error")
 
     return web.Response(
         content_type="application/json",
