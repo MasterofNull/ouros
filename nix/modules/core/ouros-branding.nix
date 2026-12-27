@@ -118,6 +118,8 @@
       cp -r ${../../../assets/branding/ouros/spinner} "$out/share/ouros/spinner"
       cp ${bannerTxt} "$out/share/ouros/banner.txt"
       cp ${sprite56} "$out/share/ouros/sprite-56.rgb"
+      install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
+      install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
