@@ -40,9 +40,17 @@ def scan_file(path: Path) -> None:
     if pattern.search(str(rel)):
         violations.append(f"{rel}:0: filename contains legacy personal identity")
     try:
-        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        raw = path.read_bytes()
     except OSError as exc:
         print(f"[tier0.d/check-no-hardcoded-identity] FAIL: unreadable file {path}: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if b"\x00" in raw:
+        print(f"[tier0.d/check-no-hardcoded-identity] FAIL: non-UTF-8 / NUL-byte file not permitted in sterile tree: {rel}", file=sys.stderr)
+        sys.exit(1)
+    try:
+        lines = raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        print(f"[tier0.d/check-no-hardcoded-identity] FAIL: invalid UTF-8 encoding in sterile tree {rel}: {exc}", file=sys.stderr)
         sys.exit(1)
     for idx, line in enumerate(lines, 1):
         if pattern.search(line):

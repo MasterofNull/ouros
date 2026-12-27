@@ -108,6 +108,15 @@ def main() -> None:
         (fake / "nix/modules.bak").rename(real_mods)
         decoy.rmdir()
 
+        # 5c. UTF-16LE / NUL-byte and invalid UTF-8 encodings fail closed
+        mod.write_bytes("hyperd".encode("utf-16-le"))
+        bad_utf16 = run_check(fake)
+        assert bad_utf16.returncode != 0 and "NUL-byte" in bad_utf16.stderr, bad_utf16.stderr
+
+        mod.write_bytes(b"\xff\xfe\x80")
+        bad_utf8 = run_check(fake)
+        assert bad_utf8.returncode != 0 and "invalid UTF-8" in bad_utf8.stderr, bad_utf8.stderr
+
         # 6. Clean sterile file passes
         mod.write_text('{ serviceConfig.User = config.mySystem.primaryUser; }\n', encoding="utf-8")
         ok = run_check(fake)
