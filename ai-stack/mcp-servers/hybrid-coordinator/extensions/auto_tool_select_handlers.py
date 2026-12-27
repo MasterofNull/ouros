@@ -207,8 +207,9 @@ async def handle_enrich_plan(request: Any) -> Any:
     repo_root = _find_repo_root()
     base_real = os.path.realpath(repo_root)
     raw_joined = plan_path_rel if os.path.isabs(plan_path_rel) else os.path.join(base_real, plan_path_rel)
-    target_real = Path(raw_joined).resolve()
-    if not target_real.is_relative_to(Path(base_real).resolve()):
+    base_norm = os.path.normpath(os.path.realpath(str(base_real)))
+    target_real = os.path.normpath(os.path.realpath(str(Path(raw_joined))))
+    if not target_real.startswith(base_norm + os.sep):
         return web.Response(
             status=403,
             content_type="application/json",

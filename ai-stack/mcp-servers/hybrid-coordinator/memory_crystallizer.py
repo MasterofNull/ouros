@@ -233,14 +233,18 @@ class MemoryCrystallizer:
         raw_path = os.path.expanduser(str(session_path or "").strip())
         if not raw_path:
             raise ValueError("session_path must not be empty")
-        path = Path(raw_path).resolve()
-        if not any(path.is_relative_to(Path(root).resolve()) for root in self._allowed_session_roots()):
+        path = os.path.normpath(os.path.realpath(str(Path(raw_path))))
+        for root in self._allowed_session_roots():
+            base_norm = os.path.normpath(os.path.realpath(str(root)))
+            if path.startswith(base_norm + os.sep):
+                break
+        else:
             raise ValueError("session_path must be within an allowed session directory")
-        if not path.is_file():
+        if not os.path.isfile(path):
             raise ValueError("session_path must point to an existing file")
 
         try:
-            raw = path.read_bytes()
+            raw = Path(path).read_bytes()
         except (PermissionError, OSError) as exc:
             return {"status": "error", "reason": "unreadable_session_path", "detail": str(exc)}
 

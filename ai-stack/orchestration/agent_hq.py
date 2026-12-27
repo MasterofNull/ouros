@@ -475,15 +475,17 @@ class AgentHQ:
         return target_real
 
     def _persist_checkpoint(self, checkpoint: Checkpoint) -> None:
-        checkpoint_path = Path(self._resolve_checkpoint_path(checkpoint.checkpoint_id)).resolve()
-        if not checkpoint_path.is_relative_to((self.persistence_dir / "checkpoints").resolve()):
+        base_norm = os.path.normpath(os.path.realpath(str(self.persistence_dir / "checkpoints")))
+        checkpoint_path = os.path.normpath(os.path.realpath(str(Path(self._resolve_checkpoint_path(checkpoint.checkpoint_id)))))
+        if not checkpoint_path.startswith(base_norm + os.sep):
             raise ValueError("Checkpoint path escapes checkpoints directory")
         with open(checkpoint_path, "w", encoding="utf-8") as f:
             json.dump(checkpoint.to_dict(), f, indent=2)
 
     def _load_checkpoint(self, checkpoint_id: str) -> Optional[Checkpoint]:
-        checkpoint_path = Path(self._resolve_checkpoint_path(checkpoint_id)).resolve()
-        if not checkpoint_path.is_relative_to((self.persistence_dir / "checkpoints").resolve()):
+        base_norm = os.path.normpath(os.path.realpath(str(self.persistence_dir / "checkpoints")))
+        checkpoint_path = os.path.normpath(os.path.realpath(str(Path(self._resolve_checkpoint_path(checkpoint_id)))))
+        if not checkpoint_path.startswith(base_norm + os.sep):
             raise ValueError("Checkpoint path escapes checkpoints directory")
         if not os.path.exists(checkpoint_path):
             return None

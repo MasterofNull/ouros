@@ -338,7 +338,7 @@ class ContextLifecycleManager:
                 "archived_at": time.time(),
             }
             warm_path = _warm_path_for_session(session_id)
-            with gzip.open(str(warm_path), "wt", encoding="utf-8") as fh:
+            with gzip.open(warm_path, "wt", encoding="utf-8") as fh:
                 fh.write(json.dumps(payload) + "\n")
 
             if self._redis:
@@ -387,11 +387,12 @@ class ContextLifecycleManager:
 
         # Remove warm file
         try:
-            warm_path = _warm_path_for_session(session_id).resolve()
-            if not warm_path.is_relative_to(_WARM_DIR.resolve()):
+            base_norm = os.path.normpath(os.path.realpath(str(_WARM_DIR)))
+            warm_path = os.path.normpath(os.path.realpath(str(_warm_path_for_session(session_id))))
+            if not warm_path.startswith(base_norm + os.sep):
                 raise ValueError("Warm path escapes base directory")
-            if warm_path.exists():
-                warm_path.unlink(missing_ok=True)
+            if os.path.exists(warm_path):
+                Path(warm_path).unlink(missing_ok=True)
         except ValueError:
             logger.warning("clm.demote_to_cold invalid session_id len=%d", len(str(session_id or "")))
 
@@ -413,11 +414,12 @@ class ContextLifecycleManager:
         # Read warm snapshot content (if available)
         context = ""
         try:
-            warm_path = _warm_path_for_session(session_id).resolve()
-            if not warm_path.is_relative_to(_WARM_DIR.resolve()):
+            base_norm = os.path.normpath(os.path.realpath(str(_WARM_DIR)))
+            warm_path = os.path.normpath(os.path.realpath(str(_warm_path_for_session(session_id))))
+            if not warm_path.startswith(base_norm + os.sep):
                 raise ValueError("Warm path escapes base directory")
-            if warm_path.exists():
-                with gzip.open(str(warm_path), "rt", encoding="utf-8") as fh:
+            if os.path.exists(warm_path):
+                with gzip.open(warm_path, "rt", encoding="utf-8") as fh:
                     payload = json.loads(fh.readline())
                 context = f"session_id={session_id}, tokens={payload.get('tokens', 0)}"
         except Exception:
