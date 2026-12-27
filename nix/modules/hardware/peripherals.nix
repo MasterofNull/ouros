@@ -15,9 +15,6 @@
 in {
   config = lib.mkIf isDesktop {
     boot.kernelParams = lib.mkAfter ["usbcore.autosuspend=-1"];
-    services.udev.extraRules = ''
-      SUBSYSTEM=="usb", ATTR{bDeviceClass}=="09", ATTR{power/control}="on"
-    '';
     hardware = {
       # External monitor DDC/CI brightness/input control
       i2c.enable = lib.mkDefault true;
@@ -56,15 +53,20 @@ in {
       # FIDO2 / smartcard + Vial WebHID udev rules.
       # Vial uaccess rule is installed at priority 70 (strictly before 73-seat-late.rules).
       # (Android ADB/Fastboot uaccess rules are built into systemd on NixOS 26.11.)
-      udev.packages = lib.mkAfter (
-        optPkg "yubikey-personalization"
-        ++ optPkg "libu2f-host"
-        ++ [
-          (pkgs.writeTextDir "etc/udev/rules.d/70-vial-webhid.rules" ''
-            KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{serial}=="*vial:f64c2b3c*", MODE="0600", TAG+="uaccess"
-          '')
-        ]
-      );
+      udev = {
+        extraRules = ''
+          SUBSYSTEM=="usb", ATTR{bDeviceClass}=="09", ATTR{power/control}="on"
+        '';
+        packages = lib.mkAfter (
+          optPkg "yubikey-personalization"
+          ++ optPkg "libu2f-host"
+          ++ [
+            (pkgs.writeTextDir "etc/udev/rules.d/70-vial-webhid.rules" ''
+              KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{serial}=="*vial:f64c2b3c*", MODE="0600", TAG+="uaccess"
+            '')
+          ]
+        );
+      };
 
       # Plug-and-play external drives, SD cards, phones (MTP), and cameras (PTP)
       udisks2.enable = lib.mkDefault true;
