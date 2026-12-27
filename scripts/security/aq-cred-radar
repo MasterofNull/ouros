@@ -502,6 +502,37 @@ def run_radar(
     }
 
 
+def _safe_report_payload(report: dict[str, Any]) -> dict[str, Any]:
+    fields = {
+        "check", "status", "detail", "file_present", "expires_at", "remaining_hours",
+        "has_refresh_token", "active_cooldown", "stale_markers", "returncode",
+        "total_files", "readable_count", "restricted_count", "broken_symlinks",
+        "oldest_age_hours", "newest_age_hours",
+    }
+    nested = {
+        "markers": {"marker", "cooldown_until", "remaining_hours"},
+        "entries": {"name", "readable", "broken_symlink", "age_hours", "mtime"},
+    }
+    checks = []
+    for item in report["checks"]:
+        row = {}
+        for key, value in item.items():
+            if key in fields:
+                row[key] = value
+            elif key in nested:
+                row[key] = [{k: v for k, v in record.items() if k in nested[key]}
+                            for record in value]
+        checks.append(row)
+    return {
+        "schema": report["schema"],
+        "checked_at": report["checked_at"],
+        "overall_status": report["overall_status"],
+        "thresholds": {k: report["thresholds"][k] for k in
+                       ("warn_hours", "crit_hours", "secret_max_age_days")},
+        "checks": checks,
+    }
+
+
 def _format_human(report: dict[str, Any]) -> str:
     lines = [
         f"aq-cred-radar [{report['overall_status']}] @ {report['checked_at']}",
@@ -571,9 +602,9 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if args.json:
-        print(json.dumps(report, indent=2, sort_keys=False))
+        print(json.dumps(_safe_report_payload(report), indent=2, sort_keys=False))
     else:
-        print(_format_human(report))
+        print(_format_human(_safe_report_payload(report)))
 
     return 0 if report["overall_status"] == "OK" else 1
 

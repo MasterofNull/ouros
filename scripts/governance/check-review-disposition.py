@@ -344,7 +344,8 @@ def evaluate(event, get=None, remote="origin", fetch_head=True):
 def _sanitize_error_message(message):
     text = str(message).replace("\r", " ").replace("\n", " ")
     text = re.sub(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|bearer\s+\S+|https?://[^/\s@]+@)", "[REDACTED]", text)
-    return text
+    text = re.sub(r"(?i)(?:token|password|secret|api[_-]?key)\s*[:=]\s*\S+|github_pat_\w+", "[REDACTED]", text)
+    return re.sub(r"[^ -~]", "?", text)
 
 
 def main():
@@ -358,7 +359,8 @@ def main():
     if errors:
         print("review-disposition FAILED:", file=sys.stderr)
         for err in errors:
-            sys.stderr.write(f"  - {_sanitize_error_message(err)}\n")
+            summary = _sanitize_error_message(err)
+            sys.stderr.write(f"  - {summary}\n")
         print("See .github/pull_request_template.md for the required PR body fields.", file=sys.stderr)
         return 1
     print("review-disposition OK")

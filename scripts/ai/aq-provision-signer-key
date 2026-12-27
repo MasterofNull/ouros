@@ -221,12 +221,15 @@ def main(argv=None) -> int:
 
     os.chdir(REPO)
     sops_file = resolve_sops_file(a.sops_file)
-    sops_entry = a.secret_name; allowlist = a.allowlist; prefix = None
+    import re
+    entry_label = a.secret_name; allowlist = a.allowlist; prefix = None
     if a.service:
         p_entry, p_allow, prefix = PRESETS[a.service]
-        sops_entry = sops_entry or p_entry; allowlist = allowlist or p_allow
-    if not sops_entry or not allowlist:
+        entry_label = entry_label or p_entry; allowlist = allowlist or p_allow
+    if not entry_label or not allowlist:
         _die("need --service, or both --secret-name and --allowlist")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", entry_label):
+        _die("invalid YAML key identifier")
     if not os.path.exists(allowlist):
         _die(f"allowlist not found: {allowlist}")
     if not os.path.exists(sops_file):
@@ -242,24 +245,24 @@ def main(argv=None) -> int:
 
     if a.dry_run:
         print(f"[dry-run] active sops file: {sops_file}")
-        print(f"[dry-run] would generate an Ed25519 keypair, set SOPS['{sops_entry}'] in it,")
+        print(f"[dry-run] would generate an Ed25519 keypair, set SOPS['{entry_label}'] in it,")
         print(f"[dry-run] {'rotate: deprecate active keys + append' if a.rotate else 'set'} key_id "
               f"'{key_id}' in {allowlist} (public only), and print the public key.")
         return 0
 
     priv, pub = gen_keypair()
-    ok = sops_set_private(sops_file, sops_entry, priv)
+    ok = sops_set_private(sops_file, entry_label, priv)
     del priv  # drop from this process asap
     if not ok:
         _die("sops set failed — SOPS unchanged. Ensure your age/gpg key is available and sops runs.")
-    got = sops_verify_present(sops_file, sops_entry)
+    got = sops_verify_present(sops_file, entry_label)
     if got != 64:
-        _die(f"post-write verify: SOPS['{sops_entry}'] length={got}, expected 64 — aborting before allowlist. "
+        _die(f"post-write verify: SOPS['{entry_label}'] length={got}, expected 64 — aborting before allowlist. "
              f"Re-run; do not rebuild.")
     update_allowlist(allowlist, key_id, pub, a.rotate)
 
     print("aq-provision-signer-key: provisioned.")
-    print(f"  sops_entry (private, never shown):   {sops_entry}  [verified present, 64 hex]")
+    print(f"  sops_entry (private, never shown):   {entry_label}  [verified present, 64 hex]")
     print(f"  allowlist (public):                  {allowlist}")
     print(f"  key_id:                              {key_id}")
     print(f"  public_key:                          {pub}")
