@@ -233,13 +233,23 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
     alerts_emitted: list[str] = []
 
     previous = prev.get("external_connections")
+    prev_ips = prev.get("external_ips") if isinstance(prev.get("external_ips"), dict) else {}
     if previous is not None and tarpit["external_connections"] > previous:
         delta = tarpit["external_connections"] - previous
         counts = tarpit["external_ips"]
         seconds = tarpit["external_trapped_seconds"]
-        sources = sorted(counts, key=counts.get, reverse=True)
+        ip_deltas = {
+            ip: cnt - int(prev_ips.get(ip, 0))
+            for ip, cnt in counts.items()
+            if cnt > int(prev_ips.get(ip, 0))
+        }
+        active_deltas = ip_deltas or counts
+        sources = sorted(active_deltas, key=lambda ip: (active_deltas[ip], counts.get(ip, 0)), reverse=True)
         top = sources[0]
-        details = ", ".join(f"{ip} ({counts[ip]}, {seconds.get(ip, 0):g}s)" for ip in sources)
+        details = ", ".join(
+            f"{ip} (+{active_deltas[ip]}, total {counts[ip]}, {seconds.get(ip, 0):g}s)"
+            for ip in sources
+        )
         ev = {
             "ts": now,
             "kind": "ssh_tarpit_trap",
@@ -248,10 +258,9 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
             "defense_action": "Stalled attacker in infinite slow-drip SSH banner loop (endlessh-go :2222)",
         }
         events.insert(0, ev)
-        # Q-09: Stable dedup_key coalesces repeat tarpit probes into one updated alert
-        # instead of stacking duplicate alerts in aq-alerts on every loopback oracle check.
+        # Stable dedup_key coalesces repeat external tarpit alerts into one updated alert.
         aid = _push_alert(
-            title=f"SSH Tarpit +{delta} {top} ({counts[top]})",
+            title=f"SSH Tarpit +{delta} {top} (+{active_deltas[top]})",
             detail=f"{ev['summary']}. Defensive action: {ev['defense_action']}.",
             severity="high",
             dedup_key="active-defense-tarpit-activity",
@@ -338,6 +347,7 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
         new_state = {
             "updated_at": now,
             "external_connections": tarpit["external_connections"] if tarpit["reachable"] else previous,
+            "external_ips": tarpit["external_ips"] if tarpit["reachable"] else prev_ips,
             "tarpit_connections": tarpit["total_connections"],
             "canary_trips": canary["trips_total"],
             "crowdsec_bans": crowdsec["active_bans"],

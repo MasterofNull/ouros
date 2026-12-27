@@ -46,6 +46,21 @@ class Defense(unittest.TestCase):
             self.assertIn("7.5", alert.call_args.kwargs["detail"])
             run()
             alert.assert_called_once()
+            # A new low-count IP must be named instead of an older higher-count IP.
+            new_ip = "198.51.100.7"
+            response.read.return_value = (
+                probes
+                + f'endlessh_client_open_count{{ip="{ip}"}} 3\n'
+                + f'endlessh_client_trapped_time_seconds{{ip="{ip}"}} 7.5\n'
+                + f'endlessh_client_open_count{{ip="{new_ip}"}} 1\n'
+                + f'endlessh_client_trapped_time_seconds{{ip="{new_ip}"}} 2.0\n'
+            ).encode()
+            run()
+            self.assertEqual(alert.call_count, 2)
+            self.assertIn(new_ip, alert.call_args.kwargs["title"])
+            self.assertNotIn(ip, alert.call_args.kwargs["title"])
+            self.assertIn(new_ip, alert.call_args.kwargs["detail"])
+            self.assertNotIn(ip, alert.call_args.kwargs["detail"])
 
     def test_usb(self):
         policy = (ROOT / "nix/modules/hardware/peripherals.nix").read_text()
