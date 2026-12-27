@@ -570,8 +570,9 @@ def _iter_jsonl_records(paths: List[Path]) -> List[Dict[str, Any]]:
     for path in paths:
         raw_path = os.fspath(path)
         candidate = raw_path if os.path.isabs(raw_path) else os.path.join(base_real, raw_path)
-        target_real = os.path.realpath(candidate)
-        if os.path.commonpath([base_real, target_real]) != base_real:
+        base_norm = os.path.normpath(os.path.realpath(str(base_real)))
+        target_real = os.path.normpath(os.path.realpath(str(Path(candidate))))
+        if not target_real.startswith(base_norm + os.sep):
             logger.warning(
                 "Skipping jsonl path outside model optimization state dir: %s",
                 os.path.basename(target_real),
