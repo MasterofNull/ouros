@@ -784,15 +784,21 @@ def get_pending(source_filter: Optional[str] = None, include_snoozed: bool = Tru
     if not _QUEUE_FILE.exists():
         return []
     try:
-        with _QUEUE_FILE.open("r+", encoding="utf-8") as fh:
-            locked = _acquire_lock(fh, operation="get_pending")
-            data = _load_queue(fh)
-            active, expired = _gc_expired(data.get("alerts", []))
-            data["alerts"] = active
-            if locked and expired:
-                for item in expired:
-                    _append_archive(item)
-                _save_queue(fh, data)
+        try:
+            queue = _QUEUE_FILE.open("r+", encoding="utf-8")
+        except OSError:
+            data = json.loads(_QUEUE_FILE.read_text(encoding="utf-8"))
+            data["alerts"], _ = _gc_expired(data.get("alerts", []))
+        else:
+            with queue as fh:
+                locked = _acquire_lock(fh, operation="get_pending")
+                data = _load_queue(fh)
+                active, expired = _gc_expired(data.get("alerts", []))
+                data["alerts"] = active
+                if locked and expired:
+                    for item in expired:
+                        _append_archive(item)
+                    _save_queue(fh, data)
     except (json.JSONDecodeError, OSError):
         return []
     alerts = [a for a in data.get("alerts", []) if a.get("status") == "pending"]

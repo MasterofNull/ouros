@@ -124,11 +124,12 @@ def is_benign_noise(source: str, title: str, body: str) -> bool:
     combined = f"{title}\n{body}".strip()
     if not combined:
         return True
-    if re.search(
-        r"(?<![\w-])(?:sudo|bluetoothd|cosmic-(?:greeter|launcher|session)|gilrs::gamepad|"
-        r"xdg-desktop-portal-gtk|org\.gnome\.FileRoller|gnome-keyring-daemon)(?![\w-])",
-        f"{src} {combined}", re.I,
-    ):
+    if re.search(r"pam_unix\(sudo:session\): session (?:opened|closed)\b", combined, re.I):
+        return True
+    message = f"{src} {combined}"
+    if re.search(r"\bbluetoothd\b.*(?:\bdisconnected\b|SDP.*(?:disconnect|connection reset))", message, re.I):
+        return True
+    if re.search(r"\bcosmic-(?:greeter|launcher)\b.*theme watcher", message, re.I):
         return True
     if re.search(r"bwrap|aq-confine-cgmem", combined, re.I) and re.search(
         r"oom|out of memory|memory cgroup", combined, re.I
@@ -528,7 +529,7 @@ def run_watch(
     actionable: list[SignalEvent] = []
 
     for event in candidates:
-        if event.origin == "alerts" or is_benign_noise(event.source, event.title, event.body) or (
+        if (event.origin != "alerts" and is_benign_noise(event.source, event.title, event.body)) or (
             grace and event.origin == "journal" and "critical" != event.severity
             and re.search(r"\b(?:ai|aq|ouros)-[\w-]+\.service", event.title)
         ):

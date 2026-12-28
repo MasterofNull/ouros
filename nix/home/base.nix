@@ -3669,7 +3669,6 @@ in {
 
   # ---- Session variables --------------------------------------------------
   home.sessionVariables = {
-    OUROS_REPO_ROOT = repoPath;
     EDITOR = "micro";
     VISUAL = "micro";
     PAGER = "less";
