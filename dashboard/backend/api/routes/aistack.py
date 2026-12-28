@@ -4361,7 +4361,7 @@ async def get_local_insights_latest() -> Dict[str, Any]:
     Qwen-branded files (qwen-insights-*.md) for backward compatibility.
     Returns the most recent harness analysis produced by `aq-insights`.
     """
-    memory_dir = _repo_root() / ".agent" / "memory"
+    memory_dir = _live_repo_root() / ".agent" / "memory"
     empty: Dict[str, Any] = {
         "available": False,
         "date_tag": None,
@@ -4370,7 +4370,7 @@ async def get_local_insights_latest() -> Dict[str, Any]:
         "content": None,
     }
     if not memory_dir.is_dir():
-        return {**empty, "available": True, "traffic_state": "IDLE_HEARTBEAT"}
+        return {**empty, "available": False, "traffic_state": "IDLE_HEARTBEAT"}
     try:
         files = sorted(
             list(memory_dir.glob("local-insights-*.md")) + list(memory_dir.glob("qwen-insights-*.md")),
@@ -4380,7 +4380,7 @@ async def get_local_insights_latest() -> Dict[str, Any]:
     except Exception:
         return empty
     if not files:
-        return {**empty, "available": True, "traffic_state": "IDLE_HEARTBEAT"}
+        return {**empty, "available": False, "traffic_state": "IDLE_HEARTBEAT"}
     latest = files[0]
     try:
         text = latest.read_text(encoding="utf-8")
@@ -7495,8 +7495,8 @@ def _capability_outcome_catalog_summary(path: Optional[Path] = None) -> Dict[str
 
 
 def _resolve_repo_file(*parts: str) -> Path:
-    live = _live_repo_root().joinpath(*parts)
-    return live if live.is_file() else _repo_root().joinpath(*parts)
+    store = _repo_root().joinpath(*parts)
+    return store if store.is_file() else _live_repo_root().joinpath(*parts)
 
 
 def _ci_pack_health_summary() -> Dict[str, Any]:
