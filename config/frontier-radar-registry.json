@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "sources": [
     {
       "id": "cisa-kev",
@@ -665,6 +665,102 @@
       "url": "https://export.arxiv.org/rss/econ.TH",
       "type": "rss",
       "trust_tier": "tier2_peer_reviewed",
+      "active": true
+    },
+    {
+      "id": "nixos-discourse",
+      "name": "NixOS Discourse",
+      "category": "community_discussions",
+      "url": "https://discourse.nixos.org/latest.rss",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "lobsters-systems",
+      "name": "Lobste.rs Systems & Security",
+      "category": "community_discussions",
+      "url": "https://lobste.rs/t/linux,nix,rust,security.rss",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "llamacpp-discussions",
+      "name": "llama.cpp GitHub Discussions",
+      "category": "community_discussions",
+      "url": "https://github.com/ggml-org/llama.cpp/discussions.atom",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "reddit-localllama",
+      "name": "r/LocalLLaMA",
+      "category": "community_discussions",
+      "url": "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=week",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "reddit-localllm",
+      "name": "r/LocalLLM",
+      "category": "community_discussions",
+      "url": "https://www.reddit.com/r/LocalLLM/top/.rss?t=week",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "reddit-nixos",
+      "name": "r/NixOS",
+      "category": "community_discussions",
+      "url": "https://www.reddit.com/r/NixOS/top/.rss?t=week",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "reddit-netsec",
+      "name": "r/netsec",
+      "category": "community_discussions",
+      "url": "https://www.reddit.com/r/netsec/top/.rss?t=week",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "reddit-claude",
+      "name": "r/claude",
+      "category": "community_discussions",
+      "url": "https://www.reddit.com/r/claude/top/.rss?t=week",
+      "type": "rss",
+      "trust_tier": "tier3_community_signal",
+      "corroboration_required": true,
+      "auto_promote": false,
+      "min_corroborating_sources": 2,
       "active": true
     }
   ]

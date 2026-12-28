@@ -14,6 +14,7 @@ except Exception:
     pass
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -67,7 +68,7 @@ ALL_KEYWORDS = [kw for kws in DOMAIN_KEYWORDS.values() for kw in kws]
 
 def load_registry() -> dict:
     if not REGISTRY_PATH.is_file():
-        data = {"version": "2.1.0", "sources": []}
+        data = {"version": "2.2.0", "sources": []}
     else:
         data = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
     try:  # state wins; an in-file updated_at is a legacy value
@@ -88,6 +89,18 @@ def save_registry(data: dict) -> None:
     rendered = json.dumps(data, indent=2) + "\n"
     if not REGISTRY_PATH.is_file() or REGISTRY_PATH.read_text(encoding="utf-8") != rendered:
         REGISTRY_PATH.write_text(rendered, encoding="utf-8")
+
+
+def apply_trust(item, tier, score):
+    weights = {"tier1_authoritative": 1.0, "tier2_peer_reviewed": 0.8,
+               "tier3_community_signal": 0.4}
+    if tier in {"tier3_community", "tier3_community_signal"}:
+        if len(re.findall(r"\w+", item["title"])) < 3 or score < 0.5:
+            return False
+        item.update(corroboration_required=True, auto_promote=False, min_corroborating_sources=2)
+    item.update(trust_tier=tier, trust_weight=weights.get(tier, 0.4))
+    item["weighted_score"] = score * item["trust_weight"]
+    return True
 
 
 def score_text_relevance(title: str, summary: str) -> tuple[float, list[str], list[str]]:
@@ -155,15 +168,28 @@ def fetch_arxiv_papers(feed_url: str, limit: int = 5) -> list[dict]:
             data = resp.read()
         root = ET.fromstring(data)
         ns = {"atom": "http://www.w3.org/2005/Atom"}
-        for entry in root.findall("atom:entry", ns):
-            title = entry.find("atom:title", ns).text.strip().replace("\n", " ")
-            id_val = entry.find("atom:id", ns).text.strip()
-            summary = entry.find("atom:summary", ns).text.strip().replace("\n", " ")
+        entries = root.findall("atom:entry", ns) or root.findall("channel/item")
+        for entry in entries[:limit]:
+            title = (entry.findtext("atom:title", "", ns) or entry.findtext("title", "")).strip()
+            links = entry.findall("atom:link", ns)
+            hrefs = [(link.get("rel", "alternate"), link.get("href", "").strip()) for link in links]
+            hrefs = [(rel, href) for rel, href in hrefs if href]
+            preferred = next((href for rel, href in hrefs if rel == "alternate"), "")
+            id_val = preferred or (hrefs[0][1] if hrefs else "")
+            if not id_val:
+                id_val = (entry.findtext("link", "") or entry.findtext("atom:id", "", ns)).strip()
+            if not title or not id_val:
+                continue
+            summary = entry.findtext("atom:summary", "", ns) or entry.findtext("atom:content", "", ns) or entry.findtext("description", "")
             authors = [a.find("atom:name", ns).text for a in entry.findall("atom:author", ns) if a.find("atom:name", ns) is not None]
-            published = entry.find("atom:published", ns).text.strip() if entry.find("atom:published", ns) is not None else ""
-            arxiv_id = id_val.split("/")[-1]
+            published = (entry.findtext("atom:published", "", ns) or entry.findtext("pubDate", "")).strip()
+            paper = re.fullmatch(
+                r"https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/"
+                r"((?:\d{4}\.\d{4,5}|[a-zA-Z.-]+/\d{7})(?:v\d+)?)(?:\.pdf)?/?(?:[?#].*)?",
+                id_val,
+            )
             papers.append({
-                "arxiv_id": arxiv_id,
+                "arxiv_id": paper.group(1) if paper else hashlib.sha256(id_val.encode()).hexdigest()[:16],
                 "title": title,
                 "url": id_val,
                 "summary": summary,
@@ -224,10 +250,14 @@ def auto_embed_findings(new_papers: list[Path]) -> None:
     if seed_script.is_file():
         try:
             import subprocess
-            subprocess.run([sys.executable, str(seed_script), "--from-papers", str(RESEARCH_DIR)],
+            result = subprocess.run([sys.executable, str(seed_script), "--from-papers", str(RESEARCH_DIR)],
                            capture_output=True, timeout=60)
-        except Exception:
-            pass
+            if result.returncode:
+                print(f"Warning: auto-embedding exited with {result.returncode}", file=sys.stderr)
+            else:
+                print("Auto-embedding complete.")
+        except Exception as exc:
+            print(f"Warning: auto-embedding failed: {exc}", file=sys.stderr)
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
@@ -267,10 +297,15 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 continue
 
             if score >= 0.25:  # Matches at least one domain keyword
+                if not apply_trust(item, s.get("trust_tier"), score):
+                    continue
                 matched_for_source += 1
-                doc_id = item.get("arxiv_id") or item.get("id") or "UNKNOWN"
+                doc_id = item.get("arxiv_id") or hashlib.sha256(item["url"].encode()).hexdigest()[:16]
                 clean_id = re.sub(r"[^a-zA-Z0-9_\.-]", "_", doc_id)
-                doc_path = RESEARCH_DIR / f"{clean_id}.json"
+                review = item.get("auto_promote") is False or item.get("corroboration_required")
+                directory = RESEARCH_DIR.parent / "community-signals" if review else RESEARCH_DIR
+                directory.mkdir(parents=True, exist_ok=True)
+                doc_path = directory / f"{clean_id}.json"
                 if not doc_path.exists():
                     item["relevance_score"] = score
                     item["matched_keywords"] = matches
@@ -279,13 +314,14 @@ def cmd_scan(args: argparse.Namespace) -> int:
                     item["ingested_at"] = datetime.now(timezone.utc).isoformat()
                     doc_path.write_text(json.dumps(item, indent=2) + "\n", encoding="utf-8")
                     ingested_count += 1
-                    new_paper_paths.append(doc_path)
+                    if not review:
+                        new_paper_paths.append(doc_path)
                     high_signal_found.append((doc_id, item["title"], domains, matches))
 
         print(f"  • {s_id}: scanned {len(raw_items)} items (found {matched_for_source} high-signal)")
 
     if deep:
-        print(f"\nDeep sweep finished: {ingested_count} newly ingested items into .agent/research/papers/.")
+        print(f"\nDeep sweep finished: {ingested_count} newly ingested items.")
         for aid, title, domains, matches in high_signal_found[:8]:
             d_str = ", ".join(domains) if domains else "general"
             print(f"    - [{aid}] [{d_str}] {title[:60]}... (signals: {', '.join(matches[:3])})")
@@ -293,7 +329,6 @@ def cmd_scan(args: argparse.Namespace) -> int:
         if getattr(args, "auto_embed", False) and new_paper_paths:
             print(f"Auto-embedding {len(new_paper_paths)} newly discovered items into AIDB & Qdrant...")
             auto_embed_findings(new_paper_paths)
-            print("Auto-embedding complete.")
     else:
         print("Scan complete: 0 anomalies, all radar endpoints verified.")
     return 0
@@ -312,11 +347,11 @@ def main() -> int:
     p_disc.add_argument("--name", required=True, help="Display name")
     p_disc.add_argument("--category", required=True, choices=[
         "research_preprints", "frontier_labs", "cve_national_authorities",
-        "runtime_systems", "formal_verification", "design_ui_ux", "discovered_targets"
+        "runtime_systems", "formal_verification", "design_ui_ux", "community_discussions", "discovered_targets"
     ])
     p_disc.add_argument("--url", required=True, help="URL or endpoint")
     p_disc.add_argument("--type", default="rss", choices=["rss", "api", "git", "web_json"])
-    p_disc.add_argument("--trust-tier", default="tier2_peer_reviewed", choices=["tier1_authoritative", "tier2_peer_reviewed", "tier3_community"])
+    p_disc.add_argument("--trust-tier", default="tier2_peer_reviewed", choices=["tier1_authoritative", "tier2_peer_reviewed", "tier3_community", "tier3_community_signal"])
     p_disc.add_argument("--discovered-by", default="antigravity", help="Agent or model identifier")
     p_disc.add_argument("--context", default="", help="Context of discovery")
 
