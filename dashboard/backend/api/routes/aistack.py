@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -7595,37 +7595,87 @@ def _durable_runtime_health_summary() -> Dict[str, Any]:
                 "reason": f"durable_runtime_unavailable:{type(exc).__name__}"}
 
 
-def _advisory_catalog_summary() -> dict[str, Any]:
-    """Bounded, fail-open CycloneDX VEX + origins visibility summary (SAC-S3)."""
+def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
+    """Filter VEX vulnerabilities by origin and count lessons across the ledger."""
+    root = _live_repo_root()
+    result: dict[str, Any] = {"origin_filter": origin, "ledger_available": False, "vex_available": False}
+    lessons = dict.fromkeys(("promoted", "revoked", "draft"), 0)
     try:
-        script_path = _resolve_repo_file("scripts", "security", "aq-advisory-sync")
-        loader = importlib.machinery.SourceFileLoader("aq_advisory_sync_vis", str(script_path))
-        spec = importlib.util.spec_from_loader("aq_advisory_sync_vis", loader)
-        if spec is None or spec.loader is None:
-            raise ImportError("aq-advisory-sync loader unavailable")
-        module = importlib.util.module_from_spec(spec)
-        script_dir = str(script_path.parent)
-        sys.path.insert(0, script_dir)
-        try:
-            spec.loader.exec_module(module)
-        finally:
-            sys.path.remove(script_dir)
-        summary_fn = getattr(module, "summarize_advisory_catalog", None)
-        if not callable(summary_fn):
-            raise AttributeError("summarize_advisory_catalog missing")
-        result = summary_fn(repo_root=script_path.parents[2])
-        return result if isinstance(result, dict) else {"available": False, "status": "unverified"}
-    except Exception as exc:
-        return {
-            "available": False,
-            "status": "unavailable",
-            "reason": f"advisory_catalog_error:{type(exc).__name__}",
-        }
+        ledger = root / ".agent/state/advisory-promotions.json"
+        raw = json.loads(ledger.read_text(encoding="utf-8"))
+        for entry in raw.get("entries", raw).values():
+            state = entry["state"]
+            lessons.setdefault(state, 0)
+            lessons[state] += 1
+        result["ledger_available"] = True
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        result["ledger_error"] = type(exc).__name__
+        lessons = dict.fromkeys(("promoted", "revoked", "draft"), 0)
+    result["lesson_states"] = lessons
+    override = os.environ.get("AQ_ADVISORY_VEX_PATH")
+    candidates = [Path(override)] if override else []
+    candidates.extend(directory / "latest.vex.json" for directory in (
+        root / ".agent/state", Path("/var/lib/aq-advisory"),
+        Path.home() / ".local/share/aq-advisory", root / ".reports/advisory",
+    ))
+    try:
+        vex = next((path for path in candidates if path.is_file()), candidates[0])
+        doc = json.loads(vex.read_text(encoding="utf-8"))
+        if (doc["bomFormat"] != "CycloneDX" or doc["specVersion"] != "1.5"
+                or not isinstance(doc["vulnerabilities"], list)):
+            raise ValueError("invalid VEX snapshot")
+        now = datetime.now(UTC)
+        stamp = doc.get("metadata", {}).get("timestamp")
+        ages: dict[str, int] = {}
+        untriaged = exploitable = total = covered = overdue = disputed = 0
+        has_deadline = has_dispute = False
+        for vuln in doc["vulnerabilities"]:
+            props = {item["name"]: item["value"] for item in vuln["properties"]}
+            source = props["aq:origin"]
+            if origin and origin != source:
+                continue
+            if stamp:
+                ages[source] = max(0, int((now - datetime.fromisoformat(stamp)).total_seconds()))
+            state = vuln["analysis"]["state"]
+            total += 1
+            covered += state in {"resolved", "not_affected", "false_positive"}
+            untriaged += state == "in_triage"
+            exploitable += state == "exploitable"
+            analysis = vuln["analysis"]
+            has_dispute |= (state == "disputed" or "status" in vuln or "disputed" in vuln
+                            or "disputed" in analysis or "aq:disputed" in props)
+            disputed += (state == "disputed" or vuln.get("status") == "disputed"
+                         or vuln.get("disputed") is True or analysis.get("disputed") is True
+                         or props.get("aq:disputed") == "true")
+            for fields in (vuln, analysis, props):
+                deadline = fields.get("deadline") or fields.get("expiry") or fields.get("aq:deadline") or fields.get("aq:expiry")
+                if isinstance(deadline, str):
+                    try:
+                        expires = datetime.fromisoformat(deadline)
+                    except ValueError:
+                        continue
+                    if expires.tzinfo is None:
+                        expires = expires.replace(tzinfo=UTC)
+                    has_deadline = True
+                    if expires < now:
+                        overdue += 1
+                        break
+        result.update({
+            "vex_available": True, "per_source_age_seconds": ages,
+            "closure_coverage": {"covered": covered, "total": total},
+            "untriaged_exposures": untriaged, "exploitable_exposures": exploitable,
+            "overdue_exposures": overdue if has_deadline else None,
+            "disputed_exposures": disputed if has_dispute else None,
+        })
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        result["error"] = type(exc).__name__
+    result["available"] = result["vex_available"] or result["ledger_available"]
+    return result
 
 
-def _durable_sweeper_health_summary() -> dict[str, Any]:
+def _durable_sweeper_health_summary(origin: str | None = None) -> dict[str, Any]:
     """Bounded, read-only health summary of Durable Agent Sweeper & Signal Classifier."""
-    advisory_catalog = _advisory_catalog_summary()
+    advisory_catalog = _advisory_catalog_summary(origin)
     try:
         candidates = [
             Path("/var/lib/aq-durable-agent/sweeper-state.json"),
@@ -10244,9 +10294,9 @@ async def get_oncall_claims() -> list[dict[str, Any]]:
 
 
 @router.get("/durable/sweeper")
-async def get_durable_sweeper() -> Dict[str, Any]:
+async def get_durable_sweeper(origin: str | None = None) -> Dict[str, Any]:
     """Return health and taxonomy metrics of Durable Agent Sweeper & Classifier."""
-    return await asyncio.to_thread(_durable_sweeper_health_summary)
+    return await asyncio.to_thread(_durable_sweeper_health_summary, origin)
 
 
 _MONITORED_SUBSYSTEMS = [
