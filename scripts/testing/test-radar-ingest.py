@@ -132,6 +132,17 @@ def test_feeds():
             assert not list(papers.iterdir())
             embed.assert_not_called()
 
+            source["trust_tier"] = "tier2_peer_reviewed"
+            versioned = "2610.22043v1"
+            links = [url, f"https://arxiv.org/abs/{versioned}"]
+            items = "".join(rss.split("<channel>")[1].split("</channel>")[0].replace(url, link) for link in links)
+            fetch.return_value = BytesIO(f"<rss><channel>{items}</channel></rss>".encode())
+            assert scan(argparse.Namespace(deep=True, auto_embed=False)) == 0
+            for doc_id in (hashlib.sha256(url.encode()).hexdigest()[:16], versioned):
+                record = json.loads((papers / f"{doc_id}.json").read_text())
+                assert isinstance(record["arxiv_id"], str) and record["arxiv_id"]
+                assert record.get("arxiv_id", "unknown").lower() == doc_id
+
 
 def main():
     test_feeds()

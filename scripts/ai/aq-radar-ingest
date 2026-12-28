@@ -185,11 +185,11 @@ def fetch_arxiv_papers(feed_url: str, limit: int = 5) -> list[dict]:
             published = (entry.findtext("atom:published", "", ns) or entry.findtext("pubDate", "")).strip()
             paper = re.fullmatch(
                 r"https?://(?:www\.|export\.)?arxiv\.org/(?:abs|pdf)/"
-                r"(\d{4}\.\d{4,5}|[a-zA-Z.-]+/\d{7})(?:v\d+)?(?:\.pdf)?/?(?:[?#].*)?",
+                r"((?:\d{4}\.\d{4,5}|[a-zA-Z.-]+/\d{7})(?:v\d+)?)(?:\.pdf)?/?(?:[?#].*)?",
                 id_val,
             )
             papers.append({
-                "arxiv_id": paper.group(1) if paper else None,
+                "arxiv_id": paper.group(1) if paper else hashlib.sha256(id_val.encode()).hexdigest()[:16],
                 "title": title,
                 "url": id_val,
                 "summary": summary,
@@ -250,10 +250,14 @@ def auto_embed_findings(new_papers: list[Path]) -> None:
     if seed_script.is_file():
         try:
             import subprocess
-            subprocess.run([sys.executable, str(seed_script), "--from-papers", str(RESEARCH_DIR)],
+            result = subprocess.run([sys.executable, str(seed_script), "--from-papers", str(RESEARCH_DIR)],
                            capture_output=True, timeout=60)
-        except Exception:
-            pass
+            if result.returncode:
+                print(f"Warning: auto-embedding exited with {result.returncode}", file=sys.stderr)
+            else:
+                print("Auto-embedding complete.")
+        except Exception as exc:
+            print(f"Warning: auto-embedding failed: {exc}", file=sys.stderr)
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
@@ -325,7 +329,6 @@ def cmd_scan(args: argparse.Namespace) -> int:
         if getattr(args, "auto_embed", False) and new_paper_paths:
             print(f"Auto-embedding {len(new_paper_paths)} newly discovered items into AIDB & Qdrant...")
             auto_embed_findings(new_paper_paths)
-            print("Auto-embedding complete.")
     else:
         print("Scan complete: 0 anomalies, all radar endpoints verified.")
     return 0
