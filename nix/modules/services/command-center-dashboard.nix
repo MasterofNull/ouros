@@ -212,9 +212,7 @@
     pkgs.findutils
     pkgs.gawk
     pkgs.git
-    pkgs.gitleaks
     dashboardPython
-    pkgs.ripgrep
     pkgs.gnugrep
     pkgs.iproute2
     pkgs.iptables
@@ -353,7 +351,6 @@ in {
 
     systemd.tmpfiles.rules = [
         "d ${dashboardRoot}/.agents/attention 2775 ${svcUser} ai-stack -"
-        "d /var/lib/ai-stack/acquire 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir} 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir}/cache 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir}/telemetry 0750 ${svcUser} ${svcGroup} -"
@@ -488,7 +485,6 @@ in {
         ReadOnlyPaths = [dashboardRoot "-/var/lib/aq-auto-update" "-/var/lib/aq-active-defense"];
         ReadWritePaths = [
           "${dashboardRoot}/.agents/attention"
-          "/var/lib/ai-stack/acquire"
           cc.dataDir
           mutableOptimizerDir
           "/tmp"
@@ -509,9 +505,6 @@ in {
           DASHBOARD_API_BIND_ADDRESS = cc.bindAddress;
           DASHBOARD_API_PORT = toString cc.apiPort;
           ATTENTION_QUEUE_DIR = "${dashboardRoot}/.agents/attention";
-          OUROS_MODEL_DIR = "/var/lib/ai-stack/acquire/models";
-          OUROS_ACQUIRE_DATA_DIR = "/var/lib/ai-stack/acquire";
-          OUROS_ACQUIRE_CONFIG_DIR = "/var/lib/ai-stack/acquire/config";
           DASHBOARD_MODE = "systemd";
           DASHBOARD_EXPOSE_HOSTNAME = "false";
           DASHBOARD_HOSTNAME_ALIAS = "local-node";

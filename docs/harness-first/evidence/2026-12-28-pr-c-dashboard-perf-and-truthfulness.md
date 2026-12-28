@@ -29,7 +29,7 @@ Preserve awaited `/api/pm/progress` caching with mtime/HEAD fingerprint invalida
 - `scripts/testing/test-pm-mtime-cache-and-per-model-avail.py`: PASS (4/4 tests)
 - `scripts/testing/test-pm-tracker-owner-acceptance.py`: PASS (66/66 tests)
 - `ruff check --select ASYNC240,UP041,S101`: PASS (`All checks passed!`)
-- `py_compile` & `nix-instantiate --parse`: PASS on all 6 code/Nix files
+- `nix-instantiate --parse nix/modules/services/command-center-dashboard.nix` & `nix eval --no-update-lock-file --raw .#nixosConfigurations.hyperd-ai-dev.config.system.build.toplevel.drvPath`: PASS (`/nix/store/70az28wpag6q6hlqfd5r78m4mr173pgg-nixos-system-hyperd-26.11.20261220.1fbe61b.drv`)
 
 ## Rollback Plan
 - Revert this squash commit on `main` via `git revert <merge-sha>`; all API route TTL caches, polling defaults, and Nix PATH changes revert cleanly without schema migrations.
