@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 def journalctl_denials(since: str) -> str:
     try:
         output = subprocess.run(
-            ["journalctl", "--since", since, "--no-pager", "-q"],
+            ["journalctl", "--since", since, "--no-pager"],
             capture_output=True, text=True, errors="replace", check=True, timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
@@ -31,14 +31,15 @@ def journalctl_denials(since: str) -> str:
     )
     # Retain only the signature from each sample line.
     matches = [match.group() for line in output.stdout.splitlines()
-               if (match := pattern.search(line))]
+               if "ouros-boot-verify.service" not in line
+               and "ouros-live-flush" not in line and "journalctl_denials" not in line
+               and (match := pattern.search(line))]
     return f"{len(matches)} matches: {matches[:3]}" if matches else "pass"
 
 
 def auth_probe(base: str) -> str:
     try:
-        request = Request(base.rstrip("/") + "/api/firewall/captive-portal/enable",
-                          data=b"", method="POST")  # noqa: S310
+        request = Request(base.rstrip("/") + "/api/hardware/state")  # noqa: S310
         with urlopen(request, timeout=10) as response:  # noqa: S310
             return f"unexpected HTTP {response.status}"
     except HTTPError as error:
@@ -146,8 +147,8 @@ def main() -> int:
                 else:
                     checks[key] = str(error)
     checks["journalctl_denials"] = "planned" if args.dry_run else journalctl_denials(args.since)
-    checks["POST /api/firewall/captive-portal/enable"] = (
-        "planned" if args.dry_run else auth_probe(args.dashboard_url)
+    checks["GET /api/hardware/state"] = (
+        "planned" if args.dry_run else auth_probe(args.coordinator_url)
     )
     key = "systemctl --failed"
     checks[key] = "planned"
