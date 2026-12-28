@@ -41,6 +41,7 @@ class TestAgenticWorkspace(unittest.TestCase):
         self.env = os.environ.copy()
         self.env.update({
             "HOME": str(home),
+            "OUROS_REPO_ROOT": str(REPO_ROOT),
             "XDG_CONFIG_HOME": str(home / ".config"),
             "XDG_CACHE_HOME": str(home / ".cache"),
             "XDG_DATA_HOME": str(home / ".local" / "share"),
@@ -52,6 +53,9 @@ class TestAgenticWorkspace(unittest.TestCase):
 
     def workspace_fixture(self, root):
         fixture = Path(root)
+        layout = fixture / "config" / "zellij" / "aq-agentic-workspace.kdl"
+        layout.parent.mkdir(parents=True)
+        layout.write_text("layout { pane; }\n", encoding="utf-8")
         script_dir = fixture / "scripts" / "ai"
         fake_bin = fixture / "bin"
         script_dir.mkdir(parents=True)
@@ -72,7 +76,8 @@ class TestAgenticWorkspace(unittest.TestCase):
         env = self.env.copy()
         env.pop("ZELLIJ", None)
         env.update({
-            "AQ_REPO_ROOT": str(REPO_ROOT),
+            "HOME": str(fixture),
+            "OUROS_REPO_ROOT": str(fixture),
             "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
             "ZELLIJ_LOG": str(fixture / "zellij.log"),
             "REAPER_LOG": str(fixture / "reaper.log"),
