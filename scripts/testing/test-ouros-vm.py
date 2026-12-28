@@ -171,5 +171,132 @@ class VMTest(unittest.TestCase):
         self.assertFalse(disk.exists())
 
 
+class WarmTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, OUROS_VM_STATE_DIR=temp.name)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def output(self, *args):
+        with patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(cli["main"](args), 0)
+            return json.loads(out.getvalue())
+
+    def test_start(self):
+        (self.root / "flake.nix").touch()
+        with patch("subprocess.check_output", return_value=json.dumps(config)):
+            spec = self.output("start", "--worktree", str(self.root), "--dry-run")
+        self.assertEqual(cli["parse"](["start"]).port_offset, 11000)
+        self.assertEqual(cli["parse"](["verify"]).port_offset, 10000)
+        self.assertIn("13222", spec["ssh"])
+        self.assertFalse((self.root / "ouros-vm-ai-dev").exists())
+
+    def running_vm(self):
+        folder = self.root / "ouros-vm-ai-dev"
+        folder.mkdir()
+        (folder / "state.json").write_text(json.dumps({"target": "custom", "ssh": ["ssh"], "worktree": str(self.root)}))
+        return patch.dict(cli["main"].__globals__, alive=Mock(return_value=True))
+
+    def test_failed_start(self):
+        (self.root / "flake.nix").touch()
+
+        def generate(args, **kwargs):
+            if args[0] == "ssh-keygen":
+                key = Path(args[-1])
+                key.touch()
+                key.with_suffix(".pub").touch()
+
+        with patch("subprocess.check_output", return_value=json.dumps(config)), \
+                patch("subprocess.run", side_effect=generate), \
+                patch("subprocess.Popen", side_effect=OSError), self.assertRaises(OSError):
+            cli["main"](["start", "--worktree", str(self.root)])
+        self.assertFalse((self.root / ".ouros-vm-authorized-key").exists())
+        for name in ("identity", "identity.pub", "state.json"):
+            self.assertFalse((self.root / "ouros-vm-ai-dev" / name).exists())
+
+    def test_key_lifecycle(self):
+        public = self.root / ".ouros-vm-authorized-key"
+        folder = self.root / "ouros-vm-ai-dev"
+        spec = {"env": {}, "ssh": ["ssh", "user", "host"], "build": ["nix"], "launch": []}
+
+        def generate(args, **kwargs):
+            if args[0] == "ssh-keygen":
+                key = Path(args[-1])
+                key.touch()
+                key.with_suffix(".pub").write_text("public")
+
+        for failure in (None, RuntimeError, KeyboardInterrupt):
+            vm = Mock(pid=os.getpid())
+            with patch.dict(cli["main"].__globals__, prepare=Mock(return_value=(spec, self.root)),
+                            verify=Mock(side_effect=failure), alive=Mock(return_value=False)), \
+                    patch("subprocess.run", side_effect=generate), patch("subprocess.Popen", return_value=vm):
+                if failure:
+                    with self.assertRaises(failure):
+                        self.output("start")
+                    vm.kill.assert_called_once()
+                    vm.wait.assert_called_once()
+                else:
+                    self.output("start")
+                    self.assertEqual(public.read_text(), "public")
+                    self.output("stop")
+                self.assertFalse(public.exists())
+                for name in ("identity", "identity.pub", "state.json"):
+                    self.assertFalse((folder / name).exists())
+
+    def test_snapshots(self):
+        for mode, flag in (("snapshot", "-c"), ("restore", "-a")):
+            with patch("subprocess.run") as run:
+                cli["main"]([mode, "base"])
+                run.assert_called_once_with(["qemu-img", "snapshot", flag, "base",
+                                             str(self.root / "ouros-vm-ai-dev/disk.qcow2")], check=True)
+        with self.running_vm(), patch("subprocess.run") as run:
+            for mode in ("snapshot", "restore"):
+                with self.assertRaisesRegex(ValueError, "stop the VM"):
+                    cli["main"]([mode, "base"])
+            run.assert_not_called()
+
+    def test_switch(self):
+        path = "/nix/store/" + "a" * 32 + "-system"
+        with self.running_vm(), patch("subprocess.check_output", return_value=path + "\n") as build, \
+                patch("subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "differs"):
+                cli["main"](["switch", "--worktree", str(self.root.parent)])
+            cli["main"](["switch"])
+            self.assertEqual(build.call_args.kwargs["cwd"], self.root)
+            self.assertTrue(build.call_args.args[0][-1].endswith(".vmVariant.system.build.toplevel"))
+            run.assert_called_once_with(["ssh", f"sudo -n {path}/bin/switch-to-configuration test"
+                                         " && ouros-live-flush --json"], timeout=1800, check=False)
+
+    def test_status_switch(self):
+        self.assertFalse(self.output("status")["running"])
+        with self.running_vm():
+            self.assertIn("ouros-live-flush", self.output("switch", "--dry-run")["command"])
+
+    def test_switch_sync_plan(self):
+        with self.running_vm():
+            plan = self.output("switch", "--sync", "--dry-run", "--worktree", str(self.root))
+        self.assertEqual(plan["sync"], [
+            str(Path(__file__).resolve().parents[1] / "system/ouros-proto-sync"), "--worktree", str(self.root.resolve()), "--json",
+        ])
+
+    def test_names(self):
+        for mode in ("snapshot", "restore"):
+            for name in ("bad;cmd", "bad\ncmd", "x"*49):
+                with self.assertRaises(ValueError):
+                    cli["main"]([mode, name, "--dry-run"])
+
+    def test_exec(self):
+        folder = self.root / "ouros-vm-ai-dev"
+        folder.mkdir()
+        (folder / "state.json").write_text(json.dumps({"ssh": ["ssh", "-i", "identity"]}))
+        with patch.dict(cli["main"].__globals__, alive=Mock(return_value=True)), patch("subprocess.run") as run:
+            cli["main"](["exec", "--", "sudo", "-n", "echo", "a;b"])
+            run.assert_called_once_with(["ssh", "-i", "identity", "sudo -n echo 'a;b'"],
+                                        timeout=120, check=False)
+
+
 if __name__ == "__main__":
     unittest.main()

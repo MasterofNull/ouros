@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import subprocess
+import sys
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--worktree", default=".")
+    parser.add_argument("--base", default="origin/main")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+
+    def git(*command, check=True):
+        return subprocess.run(["git", *command], cwd=args.worktree, capture_output=True,
+                              text=True, check=check)
+
+    def result(**data):
+        print(json.dumps(data))
+        return int(not data["synced"])
+
+    remote, branch = args.base.split("/", 1)
+    if remote != "origin":
+        raise ValueError("expected origin/<branch>")
+    git("check-ref-format", "refs/heads/" + branch)
+    git("rev-parse", "--show-toplevel")
+    current = git("branch", "--show-current").stdout.strip()
+    if not current or current == "main":
+        return result(synced=False, error="sync requires a non-main branch")
+    if git("status", "--porcelain", "--untracked-files=all").stdout or git(
+            "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
+        return result(synced=False, error="dirty worktree or active merge")
+    git("fetch", "--no-tags", "origin", "refs/heads/" + branch)
+    base = git("rev-parse", "FETCH_HEAD^{commit}").stdout.strip()
+    status = git("merge-base", "--is-ancestor", base, "HEAD", check=False).returncode
+    if status == 0:
+        return result(synced=True, already_up_to_date=True)
+    if status != 1:
+        raise ValueError("ancestry check failed")
+    if args.dry_run:
+        result(synced=False, dry_run=True, would_merge=base)
+        return 0
+    merge = git("merge", "--no-edit", "--ff", base, check=False)
+    if merge.returncode:
+        conflicts = git("diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0")[:-1]
+        if git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
+            git("merge", "--abort")
+        return result(synced=False, conflicts=conflicts, error=merge.stderr.strip())
+    return result(synced=True, already_up_to_date=False)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        print(json.dumps({"synced": False, "error": str(error)}))
+        sys.exit(1)
