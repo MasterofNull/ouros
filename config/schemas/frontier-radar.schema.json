@@ -23,14 +23,17 @@
               "runtime_systems",
               "formal_verification",
               "design_ui_ux",
-              "discovered_targets"
+              "discovered_targets", "community_discussions"
             ]
           },
           "url": { "type": "string", "format": "uri" },
           "type": { "type": "string", "enum": ["rss", "api", "git", "web_json"] },
-          "trust_tier": { "type": "string", "enum": ["tier1_authoritative", "tier2_peer_reviewed", "tier3_community"] },
+          "trust_tier": { "type": "string", "enum": ["tier1_authoritative", "tier2_peer_reviewed", "tier3_community", "tier3_community_signal"] },
           "discovered_by": { "type": "string" },
           "discovered_context": { "type": "string" },
+          "corroboration_required": { "type": "boolean" },
+          "auto_promote": { "type": "boolean" },
+          "min_corroborating_sources": { "type": "integer", "minimum": 1 },
           "active": { "type": "boolean", "default": true }
         }
       }

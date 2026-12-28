@@ -67,7 +67,7 @@ ALL_KEYWORDS = [kw for kws in DOMAIN_KEYWORDS.values() for kw in kws]
 
 def load_registry() -> dict:
     if not REGISTRY_PATH.is_file():
-        data = {"version": "2.1.0", "sources": []}
+        data = {"version": "2.2.0", "sources": []}
     else:
         data = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
     try:  # state wins; an in-file updated_at is a legacy value
@@ -88,6 +88,18 @@ def save_registry(data: dict) -> None:
     rendered = json.dumps(data, indent=2) + "\n"
     if not REGISTRY_PATH.is_file() or REGISTRY_PATH.read_text(encoding="utf-8") != rendered:
         REGISTRY_PATH.write_text(rendered, encoding="utf-8")
+
+
+def apply_trust(item, tier, score):
+    weights = {"tier1_authoritative": 1.0, "tier2_peer_reviewed": 0.8,
+               "tier3_community_signal": 0.4}
+    if tier == "tier3_community_signal":
+        if len(re.findall(r"\w+", item["title"])) < 3 or score < 0.5:
+            return False
+        item.update(corroboration_required=True, auto_promote=False, min_corroborating_sources=2)
+    item.update(trust_tier=tier, trust_weight=weights.get(tier, 0.4))
+    item["weighted_score"] = score * item["trust_weight"]
+    return True
 
 
 def score_text_relevance(title: str, summary: str) -> tuple[float, list[str], list[str]]:
@@ -155,10 +167,13 @@ def fetch_arxiv_papers(feed_url: str, limit: int = 5) -> list[dict]:
             data = resp.read()
         root = ET.fromstring(data)
         ns = {"atom": "http://www.w3.org/2005/Atom"}
-        for entry in root.findall("atom:entry", ns):
-            title = entry.find("atom:title", ns).text.strip().replace("\n", " ")
-            id_val = entry.find("atom:id", ns).text.strip()
-            summary = entry.find("atom:summary", ns).text.strip().replace("\n", " ")
+        entries = root.findall("atom:entry", ns) or root.findall("channel/item")
+        for entry in entries[:limit]:
+            title = (entry.findtext("atom:title", "", ns) or entry.findtext("title", "")).strip()
+            id_val = (entry.findtext("atom:id", "", ns) or entry.findtext("link", "")).strip()
+            if not title or not id_val:
+                continue
+            summary = entry.findtext("atom:summary", "", ns) or entry.findtext("atom:content", "", ns) or entry.findtext("description", "")
             authors = [a.find("atom:name", ns).text for a in entry.findall("atom:author", ns) if a.find("atom:name", ns) is not None]
             published = entry.find("atom:published", ns).text.strip() if entry.find("atom:published", ns) is not None else ""
             arxiv_id = id_val.split("/")[-1]
@@ -267,8 +282,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 continue
 
             if score >= 0.25:  # Matches at least one domain keyword
+                if not apply_trust(item, s.get("trust_tier"), score):
+                    continue
                 matched_for_source += 1
                 doc_id = item.get("arxiv_id") or item.get("id") or "UNKNOWN"
+                if item["trust_tier"] == "tier3_community_signal":
+                    import hashlib
+                    doc_id = hashlib.sha256(item["url"].encode()).hexdigest()
                 clean_id = re.sub(r"[^a-zA-Z0-9_\.-]", "_", doc_id)
                 doc_path = RESEARCH_DIR / f"{clean_id}.json"
                 if not doc_path.exists():
@@ -316,7 +336,7 @@ def main() -> int:
     ])
     p_disc.add_argument("--url", required=True, help="URL or endpoint")
     p_disc.add_argument("--type", default="rss", choices=["rss", "api", "git", "web_json"])
-    p_disc.add_argument("--trust-tier", default="tier2_peer_reviewed", choices=["tier1_authoritative", "tier2_peer_reviewed", "tier3_community"])
+    p_disc.add_argument("--trust-tier", default="tier2_peer_reviewed", choices=["tier1_authoritative", "tier2_peer_reviewed", "tier3_community", "tier3_community_signal"])
     p_disc.add_argument("--discovered-by", default="antigravity", help="Agent or model identifier")
     p_disc.add_argument("--context", default="", help="Context of discovery")
 
