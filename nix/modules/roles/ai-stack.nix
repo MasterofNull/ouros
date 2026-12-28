@@ -1556,7 +1556,7 @@ in {
       # persists slot 0 to /var/lib/llama-cpp/kv-cache/ouros-system-prefix-<sha8>.bin
       # without contending with interactive workloads.
       systemd.services.llama-cpp-kv-warm = {
-        unitConfig.ConditionPathExists = "/var/lib/llama-cpp/models/active.gguf";
+        unitConfig.ConditionPathExists = llama.model;
         description = "Idle-priority KV-cache prefix warmup and slot persistence for llama.cpp";
         after = ["llama-cpp.service"];
         wants = ["llama-cpp.service"];

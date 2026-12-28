@@ -62,6 +62,17 @@ class VMTest(unittest.TestCase):
             self.assertEqual(spec["host_tests"], expected)
             self.assertEqual([cmd.removeprefix("cd /mnt/worktree && ").split()[1] for cmd in spec["checks"][-len(expected):]], expected)
 
+    def test_verify_health_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for flags in ([], ["--stub-llm"]):
+                with self.subTest(flags=flags):
+                    args = cli["parse"](["verify", *flags])
+                    spec = cli["plan"](args, Path(directory), config)
+                    self.assertEqual(
+                        spec["checks"][1],
+                        "cd /mnt/worktree && scripts/health/system-health-check.sh --profile vm-clean",
+                    )
+
     def test_verify_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             spec = cli["plan"](cli["parse"](["verify"]), Path(directory), config)

@@ -27,7 +27,7 @@ Ship the clean-user Ouros VM verification gate (`scripts/system/ouros-vm`), reti
 - `./scripts/system/ouros-vm verify --worktree /home/hyperd/Documents/ouros/.agents/delegation/worktrees/land-pr-a --json`
 
 ## Validation Evidence
-- `scripts/testing/test-ouros-vm.py`: PASS (10/10 tests: clean-by-default `verify`, separate `dev`/`verify` caches, conditional `ouros grade` check, explicit 8-unit `vm-clean` allowlist, boot-settle wait)
+- `scripts/testing/test-ouros-vm.py`: PASS (13/13 tests: clean-by-default `verify`, separate `dev`/`verify` caches, conditional `ouros grade` check, explicit 8-unit `vm-clean` allowlist, explicit `--profile vm-clean` opt-in for both `verify` and `verify --stub-llm`, boot-settle wait)
 - `scripts/testing/test-dr-drill.py`: PASS (3/3 tests)
 - `scripts/testing/test-security-nix-closure-scan.py`: PASS (7/7 tests)
 - `scripts/testing/test-ci-test-coverage-gate.py`: PASS

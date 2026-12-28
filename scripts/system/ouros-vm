@@ -97,8 +97,7 @@ def plan(args, root, config):
         result["checks"].append("cd /mnt/worktree && ouros grade")
     if args.mode == "verify":
         result["receipt"] = f"{tempfile.gettempdir()}/ouros-vm-verify-{slug}.json"
-        if not args.stub_llm:
-            result["checks"][1] += " --profile vm-clean"
+        result["checks"][1] += " --profile vm-clean"
         if args.include_host_tests:
             result["host_tests"] = host_tests(root)
             for script in result["host_tests"]:
