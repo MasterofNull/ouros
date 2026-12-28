@@ -33,11 +33,11 @@ Cherry-picked Slice S1 into a bounded 5-file PR off `origin/main` so all 7 remai
 
 ## Residual Risk
 
-Low — static constant log messages preserve exit codes and JSON status fields while eliminating all 7 CodeQL alerts.
+Low — static constant log messages preserve exit codes and JSON status fields with GitHub verification pending.
 
 ## Hint Feedback
 
-Bounded 4–5 file security PRs avoid multi-round review bottlenecks and clear GitHub Code Scanning alerts immediately.
+Bounded 4–5 file security PRs avoid multi-round review bottlenecks and allow GitHub Code Scanning to verify the fixes after merge.
 
 ## S1 review follow-up
 
@@ -65,3 +65,13 @@ $ python3 scripts/ai/aq-provision-signer-key --secret-name fixture --allowlist d
 ```
 
 Python compilation passed. Ruff reported 34 findings with identical counts per file and rule on HEAD. Basedpyright reported four errors in the signer usage hook and optional key ID handling.
+
+## Review corrections
+
+CodeQL verification completes on GitHub after merge. No local CodeQL run was performed.
+
+The radar reports fixed reasons with numeric and UTC metadata. The review gate reports specific failures and uses a validated SHA prefix for intermediate revocations. The VS Code template no longer loads the noscript tracking image.
+
+- `python3 scripts/testing/test-kernel-containment-and-cred-radar.py` passed 5/5.
+- `python3 scripts/testing/test-cred-radar.py` passed 5/5.
+- `python3 scripts/testing/test-review-disposition-check.py` passed 55/55 after correcting three diagnostic regressions. Python emitted HTTP cleanup and socket ResourceWarnings.

@@ -118,11 +118,11 @@ def check_offbranch_receipt(r, repo, pr_number, rhead, reviewer, author, disp):
     if errs:
         return errs
     if r["repo"] != repo:
-        errs.append(f"receipt repo {r['repo']!r} != {repo!r} (replay)")
+        errs.append("receipt repo mismatch (replay)")
     if r["pr"] != pr_number:
-        errs.append(f"receipt pr {r['pr']} != {pr_number} (replay)")
+        errs.append("receipt pr mismatch (replay)")
     if r["policy_version"] != POLICY_VERSION:
-        errs.append(f"receipt policy_version {r['policy_version']!r} != {POLICY_VERSION!r}")
+        errs.append("receipt policy_version mismatch")
     for k in ("reviewed_head_sha", "tree", "base_commit"):
         if not HEX40.fullmatch(r[k]):
             errs.append(f"receipt {k} must be 40 lowercase hex")
@@ -165,7 +165,7 @@ def load_offbranch_receipt(remote, pr_number, rhead, target_head=None):
         listing = subprocess.run(["git", "ls-remote", remote, f"refs/heads/{RECEIPT_BRANCH}"],
                                  capture_output=True, text=True, timeout=120)
         if listing.returncode != 0:
-            return None, f"cannot reach {RECEIPT_BRANCH} on {remote} (exit {listing.returncode})"
+            return None, "cannot reach review-receipts"
         if not listing.stdout.strip():
             return None, None
         tmp = f"refs/aq-receipt-tmp/{os.getpid()}-{uuid.uuid4().hex[:12]}"
@@ -180,23 +180,20 @@ def load_offbranch_receipt(remote, pr_number, rhead, target_head=None):
         except IndexError:
             return None, None
         if mode != "100644":
-            return None, f"{path} on {RECEIPT_BRANCH} must be a regular file (mode {mode})"
+            return None, "receipt must be a regular file"
         for revoked_head in (rhead, *first_parent_updates(rhead, target_head or rhead)):
             rpath = f"{REVOCATION_DIR}/pr{pr_number}-{revoked_head[:12]}.json"
             if not _git("ls-tree", tip, "--", rpath):
                 continue
-            try:
-                revocation = json.loads(_git("show", f"{tip}:{rpath}"))
-                reason = str(revocation.get("reason", ""))[:200] if isinstance(revocation, dict) else "unreadable revocation record"
-            except (ValueError, subprocess.SubprocessError):
-                reason = "unreadable revocation record"
-            return None, f"receipt for PR {pr_number} head {revoked_head[:12]} was REVOKED: {reason}"
+            if revoked_head != rhead and HEX40.fullmatch(revoked_head):
+                return None, f"intermediate commit {revoked_head[:12]} was REVOKED"
+            return None, "receipt was REVOKED; check for a hand-minted or invalid receipt"
         data = json.loads(_git("show", f"{tip}:{path}"))
         if not isinstance(data, dict):
-            return None, f"{path} on {RECEIPT_BRANCH} is not a JSON object"
+            return None, "receipt is not a JSON object"
         return data, None
-    except (subprocess.SubprocessError, OSError, ValueError) as exc:
-        return None, f"cannot read {RECEIPT_BRANCH}: {exc.__class__.__name__}"
+    except (subprocess.SubprocessError, OSError, ValueError):
+        return None, "cannot read review-receipts"
 
 
 def check(event, receipt_loader, *, remote="origin"):
@@ -212,7 +209,7 @@ def check(event, receipt_loader, *, remote="origin"):
     if not disp:
         errors.append("missing Review-Disposition")
     elif disp not in DISPOSITIONS:
-        errors.append(f"Review-Disposition must be PASS or PASS_WITH_FOLLOWUPS (got {disp!r})")
+        errors.append("Review-Disposition must be PASS or PASS_WITH_FOLLOWUPS")
     subj = field(body, "Reviewed-subject-sha256")
     if not subj:
         errors.append("missing Reviewed-subject-sha256")
@@ -226,7 +223,16 @@ def check(event, receipt_loader, *, remote="origin"):
     elif rhead != head:
         ok, detail = merge_only_update(rhead, head, base, remote=remote) if head else (False, "no PR head")
         if not ok:
-            errors.append(f"stale review: Reviewed-head-sha {rhead[:12]} != PR head {head[:12]} ({detail})")
+            if "net change differs" in detail:
+                errors.append("stale review: net change differs")
+            elif "not an ancestor" in detail:
+                errors.append("stale review: reviewed head is not an ancestor")
+            elif "not in the base branch" in detail:
+                errors.append("stale review: merge commit is not in the base branch")
+            elif "unavailable" in detail:
+                errors.append("stale review: commit history unavailable")
+            else:
+                errors.append("stale review: Reviewed-head-sha differs from PR head")
     reviewer = field(body, "Reviewed-by")
     author = field(body, "Author-lane")
     if not reviewer:
@@ -234,7 +240,7 @@ def check(event, receipt_loader, *, remote="origin"):
     if not author:
         errors.append("missing Author-lane")
     if reviewer and author and norm(reviewer) == norm(author):
-        errors.append(f"Reviewed-by ({reviewer}) must differ from Author-lane ({author})")
+        errors.append("Reviewed-by must differ from Author-lane (self-review)")
     r, rerr = (None, None)
     if HEX40.fullmatch(rhead or ""):
         if type(pr_number) is not int or not repo:
@@ -245,15 +251,15 @@ def check(event, receipt_loader, *, remote="origin"):
         errors += check_offbranch_receipt(r, repo, pr_number, rhead, reviewer, author, disp)
         if not errors and rhead != head:
             if not subject_reuse(r, head, base, remote=remote):
-                errors.append(f"stale review: cannot reuse receipt from {rhead[:12]} for {head[:12]}")
+                errors.append("stale review: cannot reuse receipt for changed PR diff")
             else:
-                print(f"review rebound: {rhead[:12]} to {head[:12]} (PR diff unchanged)")
+                print("review rebound: PR diff unchanged")
         elif not errors and "subject_diff_sha256" in r and not subject_matches(r):
             errors.append("receipt subject_diff_sha256 does not match the reviewed diff")
     elif rerr:
         errors.append(rerr)
     else:
-        errors.append(f"missing receipt: none on {RECEIPT_BRANCH} for PR {pr_number} head {(rhead or '')[:12]}")
+        errors.append("missing receipt on review-receipts for reviewed head")
     return errors
 
 
@@ -282,7 +288,7 @@ def _read_live(get, url, repo):
 
 def _base_problem(state, repo):
     if state[3] != TRUSTED_BASE_REF or state[4].lower() != repo.lower():
-        return (f"PR targets {state[4]}:{state[3]}; only {repo}:{TRUSTED_BASE_REF} is accepted "
+        return ("PR must target the repository main branch "
                 "(a merge-only update is judged against that branch alone)")
     return None
 
@@ -302,10 +308,10 @@ def evaluate(event, get=None, remote="origin", fetch_head=True):
     try:
         state = _read_live(get, url, repo)
         head, base, body = state[:3]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        return [f"cannot read live PR state from the GitHub API ({exc.__class__.__name__}); failing closed, re-run when the API is reachable"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ["cannot read live PR state from the GitHub API; failing closed, re-run when the API is reachable"]
     if head != event_head:
-        return [f"stale run: this event is for head {event_head[:12]} but the PR head is now {head[:12]}; "
+        return ["stale run: PR head changed; "
                 "the run for the new head decides (a result for an old head is never reused)"]
     problem = _base_problem(state, repo)
     if problem:
@@ -315,15 +321,15 @@ def evaluate(event, get=None, remote="origin", fetch_head=True):
                        capture_output=True, text=True, check=True, timeout=180)
         trusted_tip = _git("rev-parse", "FETCH_HEAD")
     except (subprocess.SubprocessError, OSError):
-        return [f"cannot fetch {TRUSTED_BASE_REF} from {remote}; failing closed"]
+        return ["cannot fetch main; failing closed"]
     if fetch_head:
         try:
             subprocess.run(["git", "fetch", "--no-tags", "-q", remote, f"+refs/pull/{number}/head"],
                            capture_output=True, text=True, check=True, timeout=180)
             if _git("rev-parse", "FETCH_HEAD") != head:
-                return [f"PR head moved while checking (API {head[:12]}); re-run the check"]
+                return ["PR head moved while checking; re-run the check"]
         except (subprocess.SubprocessError, OSError):
-            return [f"cannot fetch live PR head {head[:12]}; failing closed"]
+            return ["cannot fetch live PR head; failing closed"]
     live_event = {"repository": {"full_name": repo},
                   "pull_request": {"number": number, "body": body, "head": {"sha": head}, "base": {"sha": trusted_tip}}}
     errors = check(live_event, lambda n, rh: load_offbranch_receipt(remote, n, rh, head), remote=remote)
@@ -336,8 +342,8 @@ def evaluate(event, get=None, remote="origin", fetch_head=True):
         problem = _base_problem(final, repo)
         if problem:
             return [problem]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        return [f"cannot re-read live PR state ({exc.__class__.__name__}); failing closed"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ["cannot re-read live PR state; failing closed"]
     return []
 
 
@@ -352,20 +358,7 @@ def main():
     if errors:
         print("review-disposition FAILED:", file=sys.stderr)
         for error in errors:
-            if "receipt" in error.lower():
-                sys.stderr.write("  - Verify the review receipt.\n")
-            elif "head" in error.lower():
-                sys.stderr.write("  - Check the PR head commit.\n")
-            elif "disposition" in error.lower():
-                sys.stderr.write("  - Correct the review disposition.\n")
-            elif "section" in error.lower():
-                sys.stderr.write("  - Include the required review section.\n")
-            elif "verdict" in error.lower():
-                sys.stderr.write("  - Check the reviewer verdict.\n")
-            elif "sha" in error.lower():
-                sys.stderr.write("  - Verify the commit SHA.\n")
-            else:
-                sys.stderr.write("  - Review disposition validation failed.\n")
+            print("  -", error, file=sys.stderr)
         print("See .github/pull_request_template.md for the required PR body fields.", file=sys.stderr)
         return 1
     print("review-disposition OK")

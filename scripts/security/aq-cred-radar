@@ -518,18 +518,8 @@ def _safe_report_payload(report: dict[str, Any]) -> dict[str, Any]:
         row = {}
         for key, value in item.items():
             if key == "detail":
-                hours = item.get("remaining_hours")
-                code = item.get("returncode")
-                if isinstance(hours, (int, float)) and hours <= 0:
-                    row["detail"] = f"expired {abs(hours):.2f}h ago"
-                elif isinstance(hours, (int, float)) and item.get("has_refresh_token"):
-                    row["detail"] = f"auto-refresh active ({hours:.2f}h remaining)"
-                elif isinstance(hours, (int, float)):
-                    row["detail"] = f"{hours:.2f}h remaining"
-                elif isinstance(code, int):
-                    row["detail"] = f"gh auth status (exit {code})"
-                else:
-                    row["detail"] = "See check status."
+                # Check producers format only fixed labels and numeric or UTC metadata.
+                row[key] = value
             elif key == "stale_markers":
                 row[key] = [label for label in value
                             if label in ("codex_quota_cooldown", "payload_audit_cooldown")]
