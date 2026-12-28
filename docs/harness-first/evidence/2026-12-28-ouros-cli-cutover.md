@@ -1,5 +1,9 @@
-# Ouros CLI cutover
+# Evidence: `ouros-workspace --help` Branding Polish
 
-The installed workspace launcher uses the checkout's aq-workspace help. The installed land launcher retains its environment and checkout checks before executing the shared wrapper.
+## Objective
+Update `scripts/ai/aq-workspace --help` output from legacy `AQ-OS SOTA Agentic Workspace` / `aq-workspace` to `Ouros Agentic Workspace` / `ouros-workspace` and align `scripts/testing/test-aq-workspace.py` + `scripts/testing/test-ouros-cli-cutover.py`.
 
-Run `python3 scripts/testing/test-ouros-cli-cutover.py` to check workspace branding and direct land help without a system switch.
+## Verification
+- `python3 scripts/testing/test-aq-workspace.py`: PASS
+- `python3 scripts/testing/test-ouros-cli-cutover.py`: PASS (1/1 OK; asserts `Ouros`, `ouros-workspace`, and absence of `AQ-OS SOTA Agentic Workspace`)
+- `bash -n scripts/ai/aq-workspace`: exit 0
