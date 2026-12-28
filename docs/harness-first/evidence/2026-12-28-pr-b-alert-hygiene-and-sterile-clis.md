@@ -5,7 +5,7 @@
 - Slices: F6 + F9 + F13 + F16 + F21 + VM4 path cleanup + Sonnet Round 1 & Round 2 fixes
 
 ## Objective
-Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship store-pinned release-sterile `ouros-*` CLI wrappers (honoring explicit `OUROS_REPO_ROOT` override only, never arbitrary CWD repos) plus `scripts/system/ouros-live-flush` and `scripts/system/ouros-review-escape`, harden `ouros-boot-verify.service`, and replace 4 legacy hardcoded repo paths.
+Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship release-sterile `ouros-*` CLI wrappers (non-root users execute `$HOME/Documents/ouros` or explicit `OUROS_REPO_ROOT`, never arbitrary CWD repos; root is blocked from checkout execution and only queue-only commands fall back to the immutable store copy) plus `scripts/system/ouros-live-flush` and `scripts/system/ouros-review-escape`, privilege-separate `ouros-boot-verify.service` under `config.mySystem.primaryUser`, and replace 4 legacy hardcoded repo paths.
 
 ## Workflow/Session IDs
 - Orchestrator: `Simurg@gemini/neon-medium#29ad4a36`
@@ -40,4 +40,4 @@ Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship store-p
 - `nix/modules/services/oncalld.nix` hardening was reverted from this PR after live `systemd-run` probing showed `ProtectKernelTunables=yes` + `NoNewPrivileges=yes` breaks `bwrap --proc /proc`.
 
 ## Hint Feedback
-- Store-pinning `ouros-*` wrappers by default (and requiring an explicit `OUROS_REPO_ROOT` override rather than probing CWD git repos) prevents untrusted-repo execution while keeping worktree overrides explicit.
+- Resolving non-root `ouros-*` wrappers against `$HOME/Documents/ouros` (or explicit `OUROS_REPO_ROOT`), blocking root checkout execution, and removing CWD git probing prevents untrusted-repo execution while keeping repo-resident tools working without empty store-state lies.

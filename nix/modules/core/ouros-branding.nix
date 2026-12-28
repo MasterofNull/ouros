@@ -296,9 +296,6 @@ in {
     environment.etc."ouros/emblem.png".source = emblem256;
     environment.etc."ouros/sprite-56.rgb".source = sprite56;
 
-    xdg.mime.defaultApplications."x-scheme-handler/ouros" =
-      lib.mkIf config.services.xserver.enable "ouros-acquire.desktop";
-
     environment.systemPackages = [
       ourosAssetsPkg
       pkgs.adwaita-icon-theme
