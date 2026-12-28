@@ -341,12 +341,6 @@ def evaluate(event, get=None, remote="origin", fetch_head=True):
     return []
 
 
-def _sanitize_error_message(message):
-    text = str(message).replace("\r", " ").replace("\n", " ")
-    text = re.sub(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|bearer\s+\S+|https?://[^/\s@]+@)", "[REDACTED]", text)
-    return text
-
-
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("GITHUB_EVENT_PATH", "")
     if not path:
@@ -357,8 +351,7 @@ def main():
     errors = evaluate(event)
     if errors:
         print("review-disposition FAILED:", file=sys.stderr)
-        for err in errors:
-            sys.stderr.write(f"  - {_sanitize_error_message(err)}\n")
+        sys.stderr.write("  - Review disposition validation failed.\n")
         print("See .github/pull_request_template.md for the required PR body fields.", file=sys.stderr)
         return 1
     print("review-disposition OK")
