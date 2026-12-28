@@ -5,11 +5,12 @@ way so any other lane can resume, finish, review, or hand off a slice when a ses
 token limit is hit, or a lane is unavailable. These steps were previously held only in one lane's private
 memory; that is why another lane committed straight into the main checkout. They are canon now.
 
-- **Owner Prototype-First SOP (2026-12-21)** — Prototype freely across slices in isolated `proto/*` worktrees. After the owner switches locally, validate live and run Tier-0 and CI. Land cohesive PRs of 15–30 files into `main` via `ouros-land` in 1–2 review rounds.
+- **Owner Prototype-First SOP (2026-12-21)** — Prototype freely across slices in isolated `proto/*` worktrees. After the owner switches locally, validate live and run Tier-0 and CI. Land cohesive PRs of 15–30 files into `main` via `aq-land` in 1–2 review rounds.
 
-- **Two-Lane Verification Split** — Iterate and land `vm-verifiable` changes autonomously via `ouros-vm verify` and `ouros-land --auto-merge` without host sudo rebuilds.
-  Batch `host-hardware` changes (GPU/Vulkan, Home Manager/HUD, full host package suite) on `proto/*` for owner switch.
-- **Concurrency Cap** — At most one `ouros-land`/tier0, one `ouros-vm`/nix build and two Codex workers. Keep host load < 10.
+- **Two-Lane Verification Split** — Iterate and land `vm-verifiable` changes autonomously via `scripts/system/ouros-vm verify` and `aq-land --auto-merge` without host sudo rebuilds.
+  Classify as `vm-verifiable` only when the full runtime surface executes in the ephemeral QEMU/KVM guest without host GPU/APU, real local LLM inference, kernel or hardware drivers, or host-only desktop services.
+  Changes requiring any of these, including real `llama.cpp` inference, are `host-hardware`. Batch them on `proto/*` for owner switch and live flush.
+- **Concurrency Cap** — At most one `aq-land`/tier0, one `scripts/system/ouros-vm`/nix build and two Codex workers. Keep host load < 10.
 - **Frontier-First SOTA** — Check `frontier-radar-registry.json`, aq-hints and AIDB for hardened patterns before features, upgrades and fixes. Explore simpler novel advances.
 
 ### 1. Isolate every slice
@@ -29,21 +30,21 @@ memory; that is why another lane committed straight into the main checkout. They
   do not commit regenerated copies.
 
 ### 3. Land by pull request only
-- Land through `ouros-land` (gate, merge main, independent review of that exact head, push, PR, off-branch
+- Land through `aq-land` (gate, merge main, independent review of that exact head, push, PR, off-branch
   receipt, wait for checks, merge). One landing at a time; a re-run resumes after a kill without a second PR,
   review or receipt; a stalled or quota-limited review lane falls through to the next eligible independent lane
   and the substitution is recorded in the PR body. Never push to `main`.
 - Documentation ships inside the code PR it describes (owner 2026-11-06). No documentation-only PRs or commits;
-  `ouros-land` refuses them unless `--allow-docs-only` is given.
+  `aq-land` refuses them unless `--allow-docs-only` is given.
 - Each PR carries an evidence doc `docs/harness-first/evidence/<YYYY-MM-DD>-<slug>.md`
   (what changed, why, test output, what is still not done).
 - The required `review-disposition` check (`.github/workflows/review-disposition.yml`) needs the PR body to
   carry `Author-lane`, `Review-Disposition: PASS|PASS_WITH_FOLLOWUPS`, `Reviewed-subject-sha256`,
   `Reviewed-head-sha` (== current PR head, or a clean automatic merge of main onto it) and `Reviewed-by` (lane != Author-lane). The receipt is
-  not in the PR: `ouros-land` publishes it to the `review-receipts` branch (`scripts/ai/aq-review-receipt mint` + `publish`), so the head never moves.
+  not in the PR: `aq-land` publishes it to the `review-receipts` branch (`scripts/ai/aq-review-receipt mint` + `publish`), so the head never moves.
   Template: `.github/pull_request_template.md`. Identity is declarative until signed receipts exist.
-- Severity-gated review dispositions (owner 2026-12-04, standard SOP): reviewers answer `REQUEST_CHANGES` only for High/Medium correctness, security, data-loss, broken-behavior or failing-check findings, or evidence materially false about what was verified (a false pass/test claim is correctness). Low, wording, style and non-material evidence precision are `PASS_WITH_FOLLOWUPS` with every finding still listed; `ouros-land` records them in `<state dir>/<branch>/followups.md`. Kill switch `AQ_REVIEW_SEVERITY_GATED=0`. Pair: the escaped-defect metric watches for real defects passed as Low.
-- A review receipt is minted only by `ouros-land` or the reviewer wrapper from a recorded, wrapper-hashed review run, never by hand or a helper script; minting one without a recorded review is faking a gate signal (Rule 19). `aq-review-receipt revoke` voids a bad one.
+- Severity-gated review dispositions (owner 2026-12-04, standard SOP): reviewers answer `REQUEST_CHANGES` only for High/Medium correctness, security, data-loss, broken-behavior or failing-check findings, or evidence materially false about what was verified (a false pass/test claim is correctness). Low, wording, style and non-material evidence precision are `PASS_WITH_FOLLOWUPS` with every finding still listed; `aq-land` records them in `<state dir>/<branch>/followups.md`. Kill switch `AQ_REVIEW_SEVERITY_GATED=0`. Pair: the escaped-defect metric watches for real defects passed as Low.
+- A review receipt is minted only by `aq-land` or the reviewer wrapper from a recorded, wrapper-hashed review run, never by hand or a helper script; minting one without a recorded review is faking a gate signal (Rule 19). `aq-review-receipt revoke` voids a bad one.
 - PR body layout (CI-enforced by `scripts/governance/check-pr-body-format.py` in the `review-disposition` workflow): `## Details` first (scope, merge order, tests with results, risk, then `### Review record`), followed by plain-language `## What`, `## How`, `## Why`, each non-empty.
 
 ### 4. Leave a resumable trail
@@ -62,26 +63,27 @@ memory; that is why another lane committed straight into the main checkout. They
 Owner directive 2026-10-29: the dev loop is prompt -> PRD -> plan -> code -> review -> implement -> enable ->
 rebuild -> validate -> review, with commit, review and improvement loops throughout. Code review before merge
 checks the diff; it cannot show that a feature works, because a feature that was never turned on was never
-tested. A host-hardware slice is finished only after these four steps, in this order:
+tested. A slice is finished only after these four steps, in this order:
 1. Enable: the slice (or an immediate follow-up PR) turns the feature on for its target host in tracked Nix.
    A feature merged default-off is not finished until its enable lands. A feature that stays off by design
    (opt-in) needs a recorded owner decision with the reason, e.g. `enable: null` in
    `config/activation-manifest.json`.
-2. Rebuild: the owner runs `scripts/maintenance/aq-update` (on demand): it syncs the checkout and stops there when no
+2. Validate: rebuild the guest for VM verification. For host deployment, the owner runs `scripts/maintenance/aq-update` (on demand): it syncs the checkout and stops there when no
    Nix-affecting file changed since the deployed revision; otherwise it refreshes every flake input in a worktree, verifies
-   with CI's commands, lands the lock through `ouros-land`, then runs `scripts/maintenance/aq-deploy-current`
+   with CI's commands, lands the lock through `aq-land`, then runs `scripts/maintenance/aq-deploy-current`
    (fetch, ff-only pull, deploy guard, system and home-manager switch, then verifies the running revision equals
    `origin/main`), refreshes the MCP baseline and validates, recording a ledger outside the checkout. `aq-update
    --dry-run` changes nothing; `--resume` continues after an interruption. Flake lock refreshes
    arrive only as flake-refresh PRs; never run `nix flake update` in the main checkout. Runtime jobs never
    write tracked files.
-- After every `nixos-rebuild switch`, run `ouros-live-flush --json` from `/tmp` using installed `/run/current-system/sw/bin/ouros-*` binaries. Require successful checks against real HTTP routes, zero failed units and a passing `ouros-boot-verify.service` receipt for that switch.
-- Ingest every `REQUEST_CHANGES` escape via `ouros-review-escape` and add a live flush guard that catches the defect.
-3. Validate: on the enabled, rebuilt system, record a Definition-of-Done attestation with real commands and
+   After every `nixos-rebuild switch`, run `ouros-live-flush --json` from `/tmp` using installed `/run/current-system/sw/bin/ouros-*` binaries. Require successful checks against real HTTP routes, zero failed units and a passing `ouros-boot-verify.service` receipt for that switch.
+   Ingest every `REQUEST_CHANGES` escape via `ouros-review-escape record` and add a live flush guard that catches the defect.
+   On the enabled, rebuilt system, record a Definition-of-Done attestation with real commands and
    output for "turned on" and "validated", plus the observable and intervenable surfaces. A dimension without
    evidence is `MISSING:` or a dated deferral, never a pass.
-4. Review: a lane other than the author reviews the attestation against the live system, not the diff, and its
-   verdict is stored with the attestation. Then only the owner grants activation (owner-signed grant,
+3. Review: a lane other than the author reviews the attestation against the live system, not the diff, and its
+   verdict is stored with the attestation.
+4. Only the owner grants activation (owner-signed grant,
    `.agents/plans/system-integrity-recovery/ACTIVATION-PIPELINE.md`); agents never write grants.
 - Run tools and delegations from code at `origin/main`. A stale checkout silently runs old code and old
   guards (2026-10-29: the main checkout was 16 merged PRs behind and enforced an older Codex budget).
