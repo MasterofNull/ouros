@@ -40,4 +40,4 @@ Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship release
 - `nix/modules/services/oncalld.nix` hardening was reverted from this PR after live `systemd-run` probing showed `ProtectKernelTunables=yes` + `NoNewPrivileges=yes` breaks `bwrap --proc /proc`.
 
 ## Hint Feedback
-- Resolving non-root `ouros-*` wrappers against `$HOME/Documents/ouros` (or explicit `OUROS_REPO_ROOT`), blocking root checkout execution, and removing CWD git probing prevents untrusted-repo execution while keeping repo-resident tools working without empty store-state lies.
+- Resolving non-root `ouros-*` wrappers against `${config.mySystem.mcpServers.repoPath}` (or explicit `OUROS_REPO_ROOT`), blocking root checkout execution, and removing CWD git probing prevents untrusted-repo execution while keeping wrapper and `ouros-boot-verify` attention queues aligned.

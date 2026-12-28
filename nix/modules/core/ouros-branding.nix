@@ -179,7 +179,7 @@
         fi
         cat > "$out/bin/ouros-$cmd" <<EOF
       #!/usr/bin/env bash
-      repo="\''${OUROS_REPO_ROOT:-\$HOME/Documents/ouros}"
+      repo="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
       if [[ -z \''${ATTENTION_QUEUE_DIR:-} ]]; then
         export ATTENTION_QUEUE_DIR="\$repo/.agents/attention"
       fi
@@ -347,7 +347,7 @@ in {
           "-/var/lib/ouros"
           "/var/lib/ai-stack/flush"
           "/var/lib/ouros-boot-verify"
-          attentionDir
+          "-${attentionDir}"
         ];
       };
     };
