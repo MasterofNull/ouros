@@ -28,6 +28,7 @@
       lib.fileset.difference
       (lib.fileset.unions (
         [
+          (repoRoot + "/nix")
           (repoRoot + "/dashboard")
           (repoRoot + "/dashboard.html")
           (repoRoot + "/assets")
@@ -35,6 +36,8 @@
           (repoRoot + "/lib")
           (repoRoot + "/scripts")
           (repoRoot + "/config")
+          (repoRoot + "/.grype.yaml")
+          (repoRoot + "/.gitleaks.toml")
         ]
         ++ lib.optional (builtins.pathExists (repoRoot + "/contracts")) (repoRoot + "/contracts")
       ))
@@ -48,6 +51,8 @@
     cp -r ${dashboardSrc}/assets "$out/assets"
     ln -s ${dashboardSrc}/ai-stack "$out/ai-stack"
     ln -s ${dashboardSrc}/lib "$out/lib"
+    cp ${dashboardSrc}/.grype.yaml ${dashboardSrc}/.gitleaks.toml "$out/"
+    ln -s ${dashboardSrc}/nix "$out/nix"
     ln -s ${dashboardSrc}/scripts "$out/scripts"
     ln -s ${dashboardSrc}/config "$out/config"
     if [ -d ${dashboardSrc}/contracts ]; then
@@ -206,6 +211,10 @@
     pkgs.curl
     pkgs.findutils
     pkgs.gawk
+    pkgs.git
+    pkgs.gitleaks
+    dashboardPython
+    pkgs.ripgrep
     pkgs.gnugrep
     pkgs.iproute2
     pkgs.iptables
@@ -343,6 +352,8 @@ in {
     ];
 
     systemd.tmpfiles.rules = [
+        "d ${dashboardRoot}/.agents/attention 2775 ${svcUser} ai-stack -"
+        "d /var/lib/ai-stack/acquire 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir} 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir}/cache 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir}/telemetry 0750 ${svcUser} ${svcGroup} -"
@@ -474,8 +485,10 @@ in {
         NoNewPrivileges = false;
         ProtectSystem = "strict";
         ProtectHome = "read-only";
-        ReadOnlyPaths = [dashboardRoot "-/var/lib/aq-active-defense"];
+        ReadOnlyPaths = [dashboardRoot "-/var/lib/aq-auto-update" "-/var/lib/aq-active-defense"];
         ReadWritePaths = [
+          "${dashboardRoot}/.agents/attention"
+          "/var/lib/ai-stack/acquire"
           cc.dataDir
           mutableOptimizerDir
           "/tmp"
@@ -495,6 +508,10 @@ in {
           OTEL_COLLECTOR_HEALTH_PORT = toString ports.otelCollectorHealth;
           DASHBOARD_API_BIND_ADDRESS = cc.bindAddress;
           DASHBOARD_API_PORT = toString cc.apiPort;
+          ATTENTION_QUEUE_DIR = "${dashboardRoot}/.agents/attention";
+          OUROS_MODEL_DIR = "/var/lib/ai-stack/acquire/models";
+          OUROS_ACQUIRE_DATA_DIR = "/var/lib/ai-stack/acquire";
+          OUROS_ACQUIRE_CONFIG_DIR = "/var/lib/ai-stack/acquire/config";
           DASHBOARD_MODE = "systemd";
           DASHBOARD_EXPOSE_HOSTNAME = "false";
           DASHBOARD_HOSTNAME_ALIAS = "local-node";

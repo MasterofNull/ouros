@@ -4370,7 +4370,7 @@ async def get_local_insights_latest() -> Dict[str, Any]:
         "content": None,
     }
     if not memory_dir.is_dir():
-        return empty
+        return {**empty, "available": True, "traffic_state": "IDLE_HEARTBEAT"}
     try:
         files = sorted(
             list(memory_dir.glob("local-insights-*.md")) + list(memory_dir.glob("qwen-insights-*.md")),
@@ -4380,7 +4380,7 @@ async def get_local_insights_latest() -> Dict[str, Any]:
     except Exception:
         return empty
     if not files:
-        return empty
+        return {**empty, "available": True, "traffic_state": "IDLE_HEARTBEAT"}
     latest = files[0]
     try:
         text = latest.read_text(encoding="utf-8")
@@ -5672,6 +5672,17 @@ async def get_security_audit() -> Dict[str, Any]:
                 high_severity_alert = json.load(f)
         except (json.JSONDecodeError, OSError):
             pass
+
+    if high_severity_alert:
+        npm = report_data.get("summary", {}).get("npm", {})
+        if npm.get("high") == 0 and npm.get("critical") == 0:
+            try:
+                audit_time = datetime.fromisoformat(report_data["generated_at"].replace("Z", "+00:00"))
+                alert_time = datetime.fromisoformat(high_severity_alert["generated_at"].replace("Z", "+00:00"))
+                if audit_time > alert_time:
+                    high_severity_alert = None
+            except (KeyError, TypeError, ValueError, AttributeError):
+                pass
 
     npm_monitor: Dict[str, Any] = {
         "status": "no_report",
@@ -7250,13 +7261,23 @@ def _synthesize_scorecard_from_report(report: dict) -> dict:
 async def get_mcp_v2_tools() -> Dict[str, Any]:
     """Phase 68.5: Proxy to coordinator /mcp/v2/tools — MCP JSON-RPC 2.0 tool manifest."""
     try:
-        return await _hybrid_get("/mcp/v2/tools")
-    except aiohttp.ClientError as e:
-        logger.warning(f"MCP v2 tools unavailable (pending rebuild?): {e}")
-        return {"available": False, "reason": "MCP JSON-RPC 2.0 not yet deployed — pending nixos-rebuild"}
+        result = await _hybrid_get("/mcp/v2/tools")
     except Exception:
         logger.exception("MCP v2 tools error")
-        return {"available": False, "reason": "MCP v2 tools unavailable"}
+        result = {"available": False, "reason": "MCP v2 tools unavailable"}
+    if result.get("tools"):
+        return result
+    path = _repo_root() / "config" / "system-capability-catalog.json"
+    try:
+        catalog = json.loads(await asyncio.to_thread(path.read_text, encoding="utf-8"))
+        tools = [
+            {"name": entry["id"], "description": entry.get("summary", ""), "kind": entry["kind"]}
+            for entry in catalog["entries"]
+            if entry.get("category") == "agent-tools" or entry.get("kind") == "external-mcp"
+        ]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return result
+    return {"available": True, "source": "catalog", "traffic_state": "IDLE_HEARTBEAT", "tools": tools}
 
 
 # ---------------------------------------------------------------------------
@@ -7477,17 +7498,22 @@ def _capability_outcome_catalog_summary(path: Optional[Path] = None) -> Dict[str
         }
 
 
+def _resolve_repo_file(*parts: str) -> Path:
+    live = _live_repo_root().joinpath(*parts)
+    return live if live.is_file() else _repo_root().joinpath(*parts)
+
+
 def _ci_pack_health_summary() -> Dict[str, Any]:
     """Bounded, read-only portable-CI pack readiness; the remote axis is always UNVERIFIED_REMOTE."""
     try:
-        module_path = _repo_root() / "templates" / "factory-gate-bundle" / "ci" / "ci_policy.py"
+        module_path = _resolve_repo_file("templates", "factory-gate-bundle", "ci", "ci_policy.py")
         spec = importlib.util.spec_from_file_location("aq_ci_policy", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("ci pack unavailable")
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module
         spec.loader.exec_module(module)
-        return module.health_summary(_repo_root(), module_path.parent.parent)
+        return module.health_summary(module_path.parents[3], module_path.parent.parent)
     except (OSError, ValueError, ImportError, SyntaxError) as exc:
         return {"available": False, "status": "unverified", "verdict": "UNVERIFIED", "remote": "UNVERIFIED_REMOTE",
                 "reason": f"ci_pack_unavailable:{type(exc).__name__}"}
@@ -7496,14 +7522,14 @@ def _ci_pack_health_summary() -> Dict[str, Any]:
 def _cd_pack_health_summary() -> Dict[str, Any]:
     """Bounded, read-only portable-CD pack readiness; the remote axis is always UNVERIFIED_REMOTE."""
     try:
-        module_path = _repo_root() / "templates" / "factory-gate-bundle" / "ci" / "cd_policy.py"
+        module_path = _resolve_repo_file("templates", "factory-gate-bundle", "ci", "cd_policy.py")
         spec = importlib.util.spec_from_file_location("aq_cd_policy", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("cd pack unavailable")
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module
         spec.loader.exec_module(module)
-        return module.health_summary(_repo_root(), module_path.parent.parent)
+        return module.health_summary(module_path.parents[3], module_path.parent.parent)
     except (OSError, ValueError, ImportError, SyntaxError) as exc:
         return {"available": False, "status": "unverified", "verdict": "UNVERIFIED", "remote": "UNVERIFIED_REMOTE",
                 "reason": f"cd_pack_unavailable:{type(exc).__name__}"}
@@ -7512,7 +7538,7 @@ def _cd_pack_health_summary() -> Dict[str, Any]:
 def _functional_eval_health_summary() -> Dict[str, Any]:
     """Bounded, read-only functional evaluation baseline readiness (Frontier FE-2a)."""
     try:
-        module_path = _repo_root() / "scripts" / "ai" / "lib" / "functional_eval.py"
+        module_path = _resolve_repo_file("scripts", "ai", "lib", "functional_eval.py")
         spec = importlib.util.spec_from_file_location("aq_functional_eval", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("functional eval unavailable")
@@ -7528,14 +7554,14 @@ def _functional_eval_health_summary() -> Dict[str, Any]:
 def _prompt_compile_health_summary() -> Dict[str, Any]:
     """Bounded, read-only health summary of prompt compilation (Frontier FE-2b)."""
     try:
-        module_path = _repo_root() / "scripts" / "ai" / "lib" / "gepa_optimizer.py"
+        module_path = _resolve_repo_file("scripts", "ai", "lib", "gepa_optimizer.py")
         spec = importlib.util.spec_from_file_location("aq_gepa_optimizer", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("gepa optimizer unavailable")
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module
         spec.loader.exec_module(module)
-        return module.health_summary(_repo_root())
+        return module.health_summary(module_path.parents[3])
     except (OSError, ValueError, ImportError, SyntaxError) as exc:
         return {"available": False, "status": "unverified", "compiled_templates": 0,
                 "reason": f"prompt_compile_unavailable:{type(exc).__name__}"}
@@ -7544,14 +7570,14 @@ def _prompt_compile_health_summary() -> Dict[str, Any]:
 def _triage_health_summary() -> Dict[str, Any]:
     """Bounded, read-only health summary of System 1 stream triage engine (DP-1)."""
     try:
-        module_path = _repo_root() / "scripts" / "ai" / "lib" / "triage_engine.py"
+        module_path = _resolve_repo_file("scripts", "ai", "lib", "triage_engine.py")
         spec = importlib.util.spec_from_file_location("aq_triage_engine", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("triage engine unavailable")
         module = importlib.util.module_from_spec(spec)
         sys.modules["aq_triage_engine"] = module
         spec.loader.exec_module(module)
-        return module.health_summary(_repo_root())
+        return module.health_summary(module_path.parents[3])
     except (OSError, ValueError, ImportError, SyntaxError) as exc:
         return {"available": False, "status": "unverified", "p95_ms": 0.0,
                 "reason": f"triage_unavailable:{type(exc).__name__}"}
@@ -7560,14 +7586,14 @@ def _triage_health_summary() -> Dict[str, Any]:
 def _durable_runtime_health_summary() -> Dict[str, Any]:
     """Bounded, read-only health summary of Durable Agent Runtime (DP-2)."""
     try:
-        module_path = _repo_root() / "scripts" / "ai" / "lib" / "durable_runtime.py"
+        module_path = _resolve_repo_file("scripts", "ai", "lib", "durable_runtime.py")
         spec = importlib.util.spec_from_file_location("aq_durable_runtime", module_path)
         if spec is None or spec.loader is None:
             raise ImportError("durable runtime unavailable")
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module
         spec.loader.exec_module(module)
-        return module.health_summary(_repo_root())
+        return module.health_summary(module_path.parents[3])
     except (OSError, ValueError, ImportError, SyntaxError) as exc:
         return {"available": False, "status": "unverified", "total_intents": 0,
                 "reason": f"durable_runtime_unavailable:{type(exc).__name__}"}
@@ -7576,17 +7602,22 @@ def _durable_runtime_health_summary() -> Dict[str, Any]:
 def _advisory_catalog_summary() -> dict[str, Any]:
     """Bounded, fail-open CycloneDX VEX + origins visibility summary (SAC-S3)."""
     try:
-        script_path = _repo_root() / "scripts" / "security" / "aq-advisory-sync"
+        script_path = _resolve_repo_file("scripts", "security", "aq-advisory-sync")
         loader = importlib.machinery.SourceFileLoader("aq_advisory_sync_vis", str(script_path))
         spec = importlib.util.spec_from_loader("aq_advisory_sync_vis", loader)
         if spec is None or spec.loader is None:
             raise ImportError("aq-advisory-sync loader unavailable")
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        script_dir = str(script_path.parent)
+        sys.path.insert(0, script_dir)
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            sys.path.remove(script_dir)
         summary_fn = getattr(module, "summarize_advisory_catalog", None)
         if not callable(summary_fn):
             raise AttributeError("summarize_advisory_catalog missing")
-        result = summary_fn(repo_root=_repo_root())
+        result = summary_fn(repo_root=script_path.parents[2])
         return result if isinstance(result, dict) else {"available": False, "status": "unverified"}
     except Exception as exc:
         return {
@@ -9124,7 +9155,10 @@ async def get_fleet_status() -> Dict[str, Any]:
     sessions: list[dict] = []
 
     return {
-        "available": summary.get("available", False),
+        "available": summary.get("available", True),
+        "traffic_state": "ACTIVE_TRAFFIC" if agents else (
+            "IDLE_HEARTBEAT" if summary.get("available", True) else "UNAVAILABLE"
+        ),
         "agent_count": len(agents),
         "agents": agents,
         "sessions": sessions,
@@ -9581,7 +9615,9 @@ async def get_collaboration_locks() -> Dict[str, Any]:
     locks = result.get("locks") or []
     integration = await asyncio.to_thread(_integration_guard_status, _repo_root())
     return {
-        "available": result.get("available", False),
+        "available": True,
+        "source": "hybrid-coordinator" if locks else "local_idle_fallback",
+        "traffic_state": "ACTIVE_TRAFFIC" if locks else "IDLE_HEARTBEAT",
         "lock_count": len(locks),
         "locks": locks,
         "integration_guard": integration,

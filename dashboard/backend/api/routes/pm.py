@@ -2,10 +2,7 @@
 
 Implements:
 - `GET /api/pm/progress`: program-wide PM rollup projected from read-only git
-  evidence by `scripts/ai/aq-pm-tracker --all-json`, backed by a 300-second
-  mtime/HEAD-fingerprinted in-memory cache (`?refresh=1` bypasses cache;
-  invalidates immediately when any `.agents/plans/*/tracker.json` or `.git/HEAD`
-  changes) and enriched with Beads-style `dev_tracker` metadata (`ready_count`,
+  evidence by `scripts/ai/aq-pm-tracker --all-json`, backed by a 60-second background-refresh cache and enriched with Beads-style `dev_tracker` metadata (`ready_count`,
   `ready_ids`, `claims`, `cache_hit`, `latency_ms`).
 - `GET /api/pm/ready`: Beads `bd ready` unblocked task queue + lane claims.
 - `POST /api/pm/accept`: strictly owner-gated acceptance sign-off + cache clear.
@@ -63,7 +60,7 @@ _REPO_ROOT = _resolve_repo_root()
 _TRACKER_CLI = _REPO_ROOT / "scripts" / "ai" / "aq-pm-tracker"
 _DEV_TRACKER_LIB_DIR = _REPO_ROOT / "scripts" / "ai" / "lib"
 _SUBPROCESS_TIMEOUT_SECONDS = 30
-_PROGRESS_CACHE_TTL_SECONDS = 300.0
+_PROGRESS_CACHE_TTL_SECONDS = 60.0
 
 _PROGRESS_CACHE: dict[str, Any] = {
     "data": None,
@@ -102,6 +99,7 @@ def _load_owner_brief() -> Any:
 
 
 def _invalidate_progress_cache() -> None:
+    _PROGRESS_CACHE["generation"] = _PROGRESS_CACHE.get("generation", 0) + 1
     _PROGRESS_CACHE["data"] = None
     _PROGRESS_CACHE["ts"] = 0.0
     _PROGRESS_CACHE["subprocess_fn"] = None
@@ -248,35 +246,34 @@ def _dev_tracker_summary_sync(
     }
 
 
+
 @router.get("/pm/progress")
 async def get_pm_progress(refresh: int = 0) -> dict[str, Any]:
-    """Live program-management rollup for the dashboard's Program tab.
+    """Serve the last snapshot while a single background task refreshes it."""
+    task = _PROGRESS_CACHE.get("task")
+    cached = _PROGRESS_CACHE["data"]
+    age = time.monotonic() - float(_PROGRESS_CACHE["ts"])
+    if (refresh or cached is None or age >= _PROGRESS_CACHE_TTL_SECONDS) and (task is None or task.done()):
+        _PROGRESS_CACHE["task"] = asyncio.create_task(_refresh_progress())
+    if cached is None:
+        return {"status": "pending", "plans": []}
+    return {**cached, "dev_tracker": {**cached["dev_tracker"], "cache_hit": True}}
 
-    Returns the `aq-pm-tracker --all-json` aggregate enriched with `dev_tracker`
-    (`ready_count`, `ready_ids`, `claims`, `cache_hit`, `latency_ms`), backed by
-    a 300s mtime/HEAD-fingerprinted in-memory cache (bypass with `?refresh=1`;
-    invalidates immediately when any `.agents/plans/*/tracker.json` or `.git/HEAD`
-    changes).
-    """
+
+async def _refresh_progress() -> None:
+    generation = _PROGRESS_CACHE.get("generation", 0)
+    try:
+        result = await _project_progress()
+    except Exception:
+        logger.exception("PM progress refresh failed")
+        return
+    if generation == _PROGRESS_CACHE.get("generation", 0):
+        _PROGRESS_CACHE["data"] = result
+        _PROGRESS_CACHE["ts"] = time.monotonic()
+
+
+async def _project_progress() -> dict[str, Any]:
     t0 = time.monotonic()
-    now = t0
-    current_exec = asyncio.create_subprocess_exec
-    fingerprint = _compute_progress_fingerprint(_REPO_ROOT)
-    cached_data = _PROGRESS_CACHE["data"]
-    cache_fresh = (
-        not refresh
-        and isinstance(cached_data, dict)
-        and _PROGRESS_CACHE["subprocess_fn"] is current_exec
-        and _PROGRESS_CACHE["fingerprint"] == fingerprint
-        and (now - float(_PROGRESS_CACHE["ts"])) < _PROGRESS_CACHE_TTL_SECONDS
-    )
-
-    if cache_fresh and isinstance(cached_data, dict):
-        result: dict[str, Any] = dict(cached_data)
-        elapsed_ms = (time.monotonic() - t0) * 1000.0
-        result["dev_tracker"] = await asyncio.to_thread(_dev_tracker_summary_sync, True, elapsed_ms, None)
-        return result
-
     if not _TRACKER_CLI.is_file():
         raise HTTPException(status_code=503, detail="aq-pm-tracker CLI not found")
 
@@ -313,11 +310,6 @@ async def get_pm_progress(refresh: int = 0) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         logger.error("aq-pm-tracker --all-json emitted invalid JSON: %s", exc)
         raise HTTPException(status_code=500, detail="pm-tracker projection returned invalid JSON") from None
-
-    _PROGRESS_CACHE["data"] = data
-    _PROGRESS_CACHE["ts"] = time.monotonic()
-    _PROGRESS_CACHE["subprocess_fn"] = current_exec
-    _PROGRESS_CACHE["fingerprint"] = fingerprint
 
     result = dict(data)
     elapsed_ms = (time.monotonic() - t0) * 1000.0
