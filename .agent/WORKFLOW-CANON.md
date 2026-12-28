@@ -1054,6 +1054,10 @@ memory; that is why another lane committed straight into the main checkout. They
 - Generated artifacts (knowledge graph, wiki) are gitignored and rebuilt by `.githooks/post-merge`;
   do not commit regenerated copies.
 
+#### Validate before review
+
+Apply the [SOTA contract](../../.agent/DEFINITION-OF-DONE.md). Require baseline failure, activated packaged-runtime parity and fail-closed proof. Run ouros-vm switch and the work-order probe before review for VM slices. Require a zero-denial journal audit and clean soak. Isolate flake.lock updates in dedicated flake-review PRs.
+
 ### 3. Land by pull request only
 - Land through `aq-land` (gate, merge main, independent review of that exact head, push, PR, off-branch
   receipt, wait for checks, merge). One landing at a time; a re-run resumes after a kill without a second PR,
