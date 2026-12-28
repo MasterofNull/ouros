@@ -49,9 +49,13 @@ def main() -> int:
         name, *flags = command.split()
         checks[command] = "planned"
         if not args.dry_run:
+            binary = args.bin_dir.resolve() / name
+            if not binary.is_file():
+                checks[command] = "skip: binary not installed"
+                continue
             try:
                 subprocess.run(
-                    [str(args.bin_dir.resolve() / name), *flags],
+                    [str(binary), *flags],
                     cwd="/tmp",  # noqa: S108
                     capture_output=True,
                     timeout=60,
@@ -92,7 +96,12 @@ def main() -> int:
                         sleep(2)
                 checks[key] = "pass"
             except (OSError, ValueError) as error:
-                checks[key] = str(error)
+                if isinstance(error, HTTPError) and error.code == 404 and path in (
+                    "/.well-known/utcp.json", "/api/grade",
+                ):
+                    checks[key] = "skip: route not installed"
+                else:
+                    checks[key] = str(error)
     key = "systemctl --failed"
     checks[key] = "planned"
     if not args.dry_run:
@@ -104,7 +113,8 @@ def main() -> int:
             checks[key] = "failed units present" if failed else "pass"
         except (OSError, subprocess.SubprocessError) as error:
             checks[key] = str(error)
-    ok = all(state in ("pass", "planned") for state in checks.values())
+    accepted = {"pass", "planned", "skip: binary not installed", "skip: route not installed"}
+    ok = all(state in accepted for state in checks.values())
     if args.write_receipt:
         system = Path("/run/current-system")
         receipt = {

@@ -167,6 +167,7 @@
       scripts="$out/share/ouros/scripts/ai"
       mkdir -p "$scripts"
       cp -R ${../../../scripts/ai/lib} "$scripts/lib"
+      install -m 0755 ${../../../scripts/ai/_aq-qa-bash} "$out/share/ouros/_aq-qa-bash"
       for cmd in workspace land alerts approve review reject defer rsi qa report hints resume session-start tracker; do
         command="aq-$cmd"
         if [ "$cmd" = tracker ]; then
@@ -174,27 +175,19 @@
         fi
         source="${../../../scripts/ai}/$command"
         if [ -f "$source" ]; then
-          install -m 0755 "$source" "$scripts/$command"
+          install -m 0755 "$source" "$out/share/ouros/$command"
         fi
         cat > "$out/bin/ouros-$cmd" <<EOF
       #!/usr/bin/env bash
-      if [[ -z \$OUROS_REPO_ROOT ]]; then
-        OUROS_REPO_ROOT=\$(git rev-parse --show-toplevel 2>/dev/null) || OUROS_REPO_ROOT=
-        if [[ -z \$OUROS_REPO_ROOT && -d "\$HOME/Documents/ouros" ]]; then
-          OUROS_REPO_ROOT="\$HOME/Documents/ouros"
-        fi
+      repo="\''${OUROS_REPO_ROOT:-\$HOME/Documents/ouros}"
+      executable="$out/share/ouros/$command"
+      if [[ -n \$OUROS_REPO_ROOT && -x "\$repo/scripts/ai/$command" ]]; then
+        executable="\$repo/scripts/ai/$command"
       fi
-      export OUROS_REPO_ROOT
-      export ATTENTION_QUEUE_DIR="\''${ATTENTION_QUEUE_DIR:-\$OUROS_REPO_ROOT/.agents/attention}"
-      if [[ -n \$OUROS_REPO_ROOT && -x "\$OUROS_REPO_ROOT/scripts/ai/$command" ]]; then
-        exec "\$OUROS_REPO_ROOT/scripts/ai/$command" "\$@"
-      fi
-      if [[ -f "$scripts/$command" ]]; then
-        export PYTHONPATH="$scripts/lib\''${PYTHONPATH:+:\$PYTHONPATH}"
-        exec "$scripts/$command" "\$@"
-      fi
-      command -v $command >/dev/null || exit 127
-      exec $command "\$@"
+      export OUROS_REPO_ROOT="\$repo"
+      export ATTENTION_QUEUE_DIR="\''${ATTENTION_QUEUE_DIR:-\$repo/.agents/attention}"
+      export PYTHONPATH="$scripts/lib\''${PYTHONPATH:+:\$PYTHONPATH}"
+      exec "\$executable" "\$@"
       EOF
         chmod 0755 "$out/bin/ouros-$cmd"
       done

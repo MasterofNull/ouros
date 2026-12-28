@@ -38,7 +38,7 @@ in {
 
     repoDir = mkOption {
       type = types.str;
-      default = config.mySystem.mcpServers.repoPath;
+      default = "/home/${config.mySystem.primaryUser}/Documents/NixOS-Dev-Quick-Deploy";
       description = "Owner checkout the daemon runs from. Read-only to the unit; used only as the clone source.";
     };
 
@@ -181,15 +181,6 @@ in {
         # Resource limits & isolation (Rule 14 & Rule 13)
         MemoryMax = "2G";
         CPUQuota = "100%";
-        PrivateTmp = true;
-        ProtectSystem = "strict";
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        LockPersonality = true;
-        RestrictRealtime = true;
-        RestrictSUIDSGID = true;
-        NoNewPrivileges = true;
         ProtectHome = "read-only";
         ReadWritePaths = [
           cfg.stateDir
