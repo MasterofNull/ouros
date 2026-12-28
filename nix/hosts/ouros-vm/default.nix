@@ -5,7 +5,7 @@
   ...
 }: let
   aqosVmTestSecrets =
-    pkgs.runCommand "aqos-vm-ai-dev-test-secrets" {
+    pkgs.runCommand "ouros-vm-ai-dev-test-secrets" {
       nativeBuildInputs = [pkgs.sops pkgs.age];
     } ''
       mkdir -p "$out"
@@ -37,9 +37,9 @@
     '';
 in
   # ---------------------------------------------------------------------------
-  # aqos-vm — disposable dogfood host for the golden aqos-workstation profile.
+  # ouros-vm — disposable dogfood host for the golden aqos-workstation profile.
   #
-  # Built ONLY via `nixos-rebuild build-vm --flake .#aqos-vm` (see
+  # Built ONLY via `nixos-rebuild build-vm --flake .#ouros-vm` (see
   # scripts/testing/aqos-vm-dogfood.sh). Never deployed to real hardware, never
   # switched with sudo. VM-safe overrides only; all golden-profile behavior
   # (roles/packages/hardening) is inherited unmodified from
@@ -62,6 +62,8 @@ in
     # conflict rather than one silently winning.
     networking.firewall.enable = lib.mkForce false;
 
+    environment.systemPackages = [pkgs.gitleaks pkgs.ripgrep];
+
     # Wire test secrets when the ai-dev profile is evaluated on this VM target.
     mySystem.secrets = lib.mkIf config.mySystem.roles.aiStack.enable {
       enable = true;
@@ -80,13 +82,45 @@ in
       '')
     );
 
+    # Ephemeral QEMU/KVM test VMs have no physical Logitech wireless receivers;
+    # disabling prevents pulling in pkgs.solaar (which requires host hid-parser overlay).
+    hardware.logitech.wireless.enable = lib.mkForce false;
+
+    programs.git.enable = true;
+    environment.etc."gitconfig".text = "[safe]\n\tdirectory = *\n";
+
+    # Ouros Command Center (:8889) is the primary UI; open-webui fails upstream on
+    # nixpkgs 27.05 sqlalchemy 2.1.10 (opentelemetry-instrumentation-sqlalchemy <2.1).
+    mySystem.aiStack.ui.enable = lib.mkForce false;
+
     # Step B (scripts/testing/aqos-vm-dogfood.sh --full) boots this VM headless
     # (-nographic) with no way to script a login over the serial console. This
     # oneshot prints a single, greppable line to /dev/console once multi-user
     # boot is reached, proving (a) the golden profile actually boots and (b) a
     # golden-profile package (hyperfine) is really installed and on PATH — not
     # just present in the evaluated config (which Step A already checks).
-    systemd.services.aqos-vm-dogfood-marker = {
+    virtualisation.vmVariant = {
+      security.sudo.wheelNeedsPassword = false;
+      virtualisation.memorySize = lib.mkDefault 4096;
+      virtualisation.cores = lib.mkDefault 4;
+      virtualisation.sharedDirectories.worktree = {
+        source = "$OUROS_VM_WORKTREE";
+        target = "/mnt/worktree";
+      };
+    };
+    services.openssh.enable = lib.mkForce true;
+    environment.etc."ssh/ouros-vm-auth-keys" = {
+      mode = "0755";
+      text = ''#!${pkgs.bash}/bin/bash
+        if [ "$1" = "${config.mySystem.primaryUser}" ] && [ -f /mnt/worktree/.ouros-vm-authorized-key ]; then
+          ${pkgs.coreutils}/bin/cat /mnt/worktree/.ouros-vm-authorized-key
+        fi
+      '';
+    };
+    services.openssh.authorizedKeysCommand = "/etc/ssh/ouros-vm-auth-keys %u";
+    services.openssh.authorizedKeysCommandUser = "nobody";
+
+    systemd.services.ouros-vm-dogfood-marker = {
       description = "AQOS VM dogfood boot marker (scripts/testing/aqos-vm-dogfood.sh)";
       wantedBy = ["multi-user.target"];
       after = ["multi-user.target"];

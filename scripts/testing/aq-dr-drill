@@ -5,7 +5,7 @@ Verifies that this NixOS + AI factory can be cleanly re-bootstrapped from Git
 and degrades gracefully under faults without mutating host state.
 
 Checks:
-  1. bare_metal_vm_eval        — flake.nix evaluates aqos-install-vm-luks (disko + LUKS)
+  1. bare_metal_vm_eval        — flake.nix evaluates ouros-install-vm-luks (disko + LUKS)
   2. boot_rollback_readiness   — >= 2 system boot generations + ouros-boot-verify.service
   3. state_backup_inventory    — /var/lib/ai-stack, .beads/issues.jsonl, config/model-coordinator.json
   4. circuit_breaker_and_health — coordinator /health (qdrant CB closed) + dashboard /api/health
@@ -41,7 +41,7 @@ DEFAULT_AI_STACK_DIR = Path("/var/lib/ai-stack")
 DEFAULT_PROFILES_DIR = Path("/nix/var/nix/profiles")
 DEFAULT_HTTP_TIMEOUT = 5.0
 BOOT_VERIFY_UNIT = "ouros-boot-verify.service"
-VM_LUKS_TARGET = "aqos-install-vm-luks"
+VM_LUKS_TARGET = "ouros-install-vm-luks"
 
 
 def _utc_now() -> str:
@@ -485,7 +485,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--json", action="store_true", help="emit machine-readable JSON report")
     ap.add_argument("--offline", action="store_true", help="skip live HTTP health probes")
-    ap.add_argument("--skip-nix-eval", action="store_true", help="skip Nix flake evaluation of aqos-install-vm-luks")
+    ap.add_argument("--skip-nix-eval", action="store_true", help="skip Nix flake evaluation of ouros-install-vm-luks")
     ap.add_argument("--repo-root", default=None, metavar="DIR", help="override repository root")
     ap.add_argument(
         "--ai-stack-dir",

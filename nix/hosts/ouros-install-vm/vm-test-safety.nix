@@ -6,7 +6,7 @@
 }:
 # ---------------------------------------------------------------------------
 # extraSystemConfig for inputs.disko.lib.testLib.makeDiskoTest (see
-# flake.nix checks.x86_64-linux.aqos-install-vm-disko-{plain,luks}).
+# flake.nix checks.x86_64-linux.ouros-install-vm-disko-{plain,luks}).
 #
 # disko's OWN default settings for the "installed" test system
 # (documentation off, forced console log level, the LUKS test-keyfile
