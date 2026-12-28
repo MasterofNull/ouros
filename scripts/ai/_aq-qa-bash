@@ -2140,7 +2140,7 @@ sys.exit(0 if not ok else 1)
     local _ga_ok
     _ga_ok=$(python3 -c "
 import sys
-sys.path.insert(0, '${REPO_ROOT:-/home/hyperd/Documents/NixOS-Dev-Quick-Deploy}/ai-stack/mcp-servers/hybrid-coordinator')
+sys.path.insert(0, '${REPO_ROOT}/ai-stack/mcp-servers/hybrid-coordinator')
 try:
     from knowledge.gap_analyzer import _is_curated_stale_gap, _is_synthetic_gap
     should_suppress = [
@@ -2173,7 +2173,7 @@ except Exception as e:
     local _vcb_ok
     _vcb_ok=$(python3 -c "
 import sys
-sys.path.insert(0, '${SCRIPTS_DIR:-/home/hyperd/Documents/NixOS-Dev-Quick-Deploy/scripts/ai}/lib')
+sys.path.insert(0, '${SCRIPTS_DIR:-$SCRIPT_DIR}/lib')
 try:
     from dispatch import _validate_code_blocks
     # Bad Python should surface an error report

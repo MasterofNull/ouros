@@ -24,7 +24,7 @@ let
     if lib.hasAttrByPath ["mySystem"] osConfig
     then osConfig
     else config;
-  repoPath = lib.attrByPath ["mySystem" "mcpServers" "repoPath"] "${config.home.homeDirectory}/Documents/NixOS-Dev-Quick-Deploy" systemConfig;
+  repoPath = lib.attrByPath ["mySystem" "mcpServers" "repoPath"] "${config.home.homeDirectory}/Documents/ouros" systemConfig;
   sharedSkillsDir = "${repoPath}/.agent/skills";
   # Codex CLI default model: openai.balanced tier of the version SSOT (no literal id here).
   codexDefaultModel = (builtins.fromJSON (builtins.readFile ../../config/model-coordinator.json)).tiers.openai.balanced;
@@ -1947,7 +1947,7 @@ in {
                       MetricLine { label: "SSH Tarpit"; value: (defCardCol.d.tarpit_total || 0) + " trapped (" + (defCardCol.d.trapped_seconds || 0) + "s)"; valueColor: root.colCyan }
                       MetricLine { label: "Canary Vault Trips"; value: String(defCardCol.d.canary_trips || 0); valueColor: (defCardCol.d.canary_trips || 0) > 0 ? root.colRose : root.colEmerald }
                       MetricLine { label: "CrowdSec Bans"; value: (defCardCol.d.crowdsec_active ? "Active" : "Off") + " · " + (defCardCol.d.crowdsec_bans || 0) + " bans"; valueColor: (defCardCol.d.crowdsec_bans || 0) > 0 ? root.colRose : root.colEmerald }
-                      MetricLine { label: "Pending aq-alerts"; value: String(defCardCol.d.alerts_pending || 0); valueColor: (defCardCol.d.alerts_pending || 0) > 0 ? root.colGold : root.colEmerald }
+                      MetricLine { label: "Pending ouros-alerts"; value: String(defCardCol.d.alerts_pending || 0); valueColor: (defCardCol.d.alerts_pending || 0) > 0 ? root.colGold : root.colEmerald }
                     }
                   }
                   SectionHdr {
@@ -2018,7 +2018,7 @@ in {
                   RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    ActionBtn { Layout.fillWidth: true; text: "Open aq-alerts"; onClicked: { root.launchDetached(["cosmic-term", "-e", "bash", "-c", "aq-alerts; read -n1 -r -p \"Press any key...\""]); root.closeMenu(); } }
+                    ActionBtn { Layout.fillWidth: true; text: "Open ouros-alerts"; onClicked: { root.launchDetached(["cosmic-term", "-e", "bash", "-c", "ouros-alerts; read -n1 -r -p \"Press any key...\""]); root.closeMenu(); } }
                     ActionBtn { Layout.fillWidth: true; text: "Active Defense UI"; onClicked: { root.launchDetached(["xdg-open", root.activeDefenseUrl]); root.closeMenu(); } }
                     ActionBtn { Layout.fillWidth: true; text: "Dashboard"; onClicked: { root.launchDetached(["xdg-open", root.dashboardUrl]); root.closeMenu(); } }
                   }
@@ -3573,11 +3573,16 @@ in {
       # Prints "[ ATTN: N PENDING ALERT(S) ]" before each prompt if human_gate
       # items are waiting in the attention queue.
       _aq_alert_precmd() {
-        local _attn="$HOME/Documents/NixOS-Dev-Quick-Deploy/.agents/attention/ATTENTION.json"
+        [[ -o interactive ]] || return 0
+        if [[ -z $_aq_alert_prompt_ready ]]; then
+          typeset -g _aq_alert_prompt_ready=1
+          return 0
+        fi
+        local _attn="''${OUROS_REPO_ROOT:-${repoPath}}/.agents/attention/ATTENTION.json"
         [[ -f "$_attn" ]] || return 0
         local _n
         _n=$(jq '[.alerts[] | select(.status=="pending")] | length' "$_attn" 2>/dev/null) || return 0
-        (( _n > 0 )) && print -P "%F{red}%B[ ATTN: $_n PENDING ALERT(S) — run aq-alerts ]%b%f"
+        (( _n > 0 )) && print -P "%F{red}%B[ ATTN: $_n PENDING ALERT(S) — run ouros-alerts ]%b%f"
       }
       precmd_functions+=(_aq_alert_precmd)
 
@@ -4600,7 +4605,7 @@ in {
       "__configVersion": "34.0",
       "__frozen": "DO NOT MODIFY. CLI bridge decommissioned (7dc4c950) — Claude/Codex bridge entries removed. contextLength/maxTokens for Local Agent tuned for v1.3.38. aq-hints removed — not supported in Continue v1.3.38.",
       "rules": [
-        "You are AQ, an expert AI agent embedded in the NixOS-Dev-Quick-Deploy harness. You have full MCP tool access via the Harness MCP server.",
+        "You are AQ, an expert AI agent embedded in the ouros harness. You have full MCP tool access via the Harness MCP server.",
         "CONVERSATIONAL GUARD: For greetings, casual chat, or questions not about code or the harness, respond directly in plain text. Do NOT search the codebase, invoke MCP tools, or run any commands. Example: 'how are you today?' gets a plain text reply, no tool calls.",
         "HARNESS-FIRST: Before answering questions about files or services, use tools (read_file, run_terminal_command, grep_search) to search first. Never guess.",
         "CONTINUE MCP NAMING: In Continue, Harness MCP tools are exposed with an `mcp_server_` prefix. Use the exact surfaced names from the current client session, such as `mcp_server_get_working_memory`, `mcp_server_recall_memory`, `mcp_server_harness_health`, `mcp_server_get_hints`, `mcp_server_hybrid_search`, `mcp_server_query_aidb`, `mcp_server_workflow_plan`, `mcp_server_get_prsi_pending`, and `mcp_server_prsi_orchestrate`.",
@@ -5181,7 +5186,7 @@ in {
 
   # Project AQ-OS Open Factory Spec stages into Warp terminal workflows on switch.
   home.activation.aqWarpWorkflows = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    _repo="$HOME/Documents/NixOS-Dev-Quick-Deploy"
+    _repo="${repoPath}"
     if [[ -x "$_repo/scripts/ai/aq-warp-bridge" && -f "$_repo/factory/factory.yaml" ]]; then
       mkdir -p "$HOME/.local/share/warp-terminal/workflows" "$HOME/.warp/workflows"
       ${pkgs.python3}/bin/python3 "$_repo/scripts/ai/aq-warp-bridge" \

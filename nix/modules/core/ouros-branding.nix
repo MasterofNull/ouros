@@ -119,8 +119,12 @@
       cp ${bannerTxt} "$out/share/ouros/banner.txt"
       cp ${sprite56} "$out/share/ouros/sprite-56.rgb"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
+      patchShebangs "$out/bin/ouros-acquire"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
+      install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
+      install -m 0755 ${../../../scripts/system/ouros-live-flush} "$out/bin/ouros-live-flush"
+      patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
       install -m 0755 ${../../../scripts/system/ouros-update-available} "$out/bin/ouros-update-available"
@@ -148,6 +152,52 @@
       install -m 0755 ${../../../scripts/system/ouros-quickshell-telemetry} "$out/bin/ouros-quickshell-telemetry"
       install -m 0755 ${../../../scripts/system/ouros-notification-tap} "$out/bin/ouros-notification-tap"
       install -m 0755 ${../../../scripts/system/ouros-hud-switch} "$out/bin/ouros-hud-switch"
+      ln -sf aq-research "$out/bin/ouros-research"
+      ln -sf aq-guard-fast "$out/bin/ouros-guard"
+      ln -sf aq-bwrap-sandbox "$out/bin/ouros-sandbox"
+      ln -sf aq-live-oracle "$out/bin/ouros-oracle"
+      ln -sf aq-owner-brief "$out/bin/ouros-brief"
+      ln -sf aq-worktree-gc "$out/bin/ouros-worktree-gc"
+      ln -sf aq-model-bench "$out/bin/ouros-bench"
+      ln -sf aq-cred-radar "$out/bin/ouros-cred-radar"
+      ln -sf aq-advisory-sync "$out/bin/ouros-advisory-sync"
+      ln -sf aq-backup-verify "$out/bin/ouros-backup-verify"
+      ln -sf aq-battery-mode "$out/bin/ouros-battery-mode"
+
+      scripts="$out/share/ouros/scripts/ai"
+      mkdir -p "$scripts"
+      cp -R ${../../../scripts/ai/lib} "$scripts/lib"
+      install -m 0755 ${../../../scripts/ai/_aq-qa-bash} "$scripts/_aq-qa-bash"
+      for cmd in workspace land alerts approve review reject defer rsi qa report hints resume session-start tracker; do
+        command="aq-$cmd"
+        if [ "$cmd" = tracker ]; then
+          command=aq-pm-tracker
+        fi
+        source="${../../../scripts/ai}/$command"
+        if [ -f "$source" ]; then
+          install -m 0755 "$source" "$scripts/$command"
+        fi
+        cat > "$out/bin/ouros-$cmd" <<EOF
+      #!/usr/bin/env bash
+      repo="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      if [[ -z \''${ATTENTION_QUEUE_DIR:-} ]]; then
+        export ATTENTION_QUEUE_DIR="\$repo/.agents/attention"
+      fi
+      export PYTHONPATH="$scripts/lib\''${PYTHONPATH:+:\$PYTHONPATH}"
+      if [[ \$(id -u) -ne 0 && -x "\$repo/scripts/ai/$command" ]]; then
+        exec "\$repo/scripts/ai/$command" "\$@"
+      fi
+      case "$cmd" in
+        alerts|reject|defer)
+          exec "$scripts/$command" "\$@"
+          ;;
+      esac
+      echo "ouros-$cmd: Ouros checkout not found at \$repo (set OUROS_REPO_ROOT or run as non-root user)" >&2
+      exit 2
+      EOF
+        chmod 0755 "$out/bin/ouros-$cmd"
+      done
+
       install -m 0755 ${../../../scripts/ai/aq-research} "$out/bin/aq-research"
       install -m 0755 ${../../../scripts/ai/aq-skill-audit} "$out/bin/aq-skill-audit"
       install -m 0755 ${../../../scripts/security/aq-bwrap-sandbox} "$out/bin/aq-bwrap-sandbox"
@@ -221,6 +271,7 @@
           ln -s "$(basename "$bin")" "$alias"
         fi
       done
+      patchShebangs "$out/bin" "$out/share/ouros/scripts"
     '';
   };
 in {
@@ -256,7 +307,8 @@ in {
     ];
 
     systemd.tmpfiles.rules = [
-      "d /var/lib/ouros-boot-verify 0755 root root -"
+      "d /var/lib/ai-stack/flush 0750 ${config.mySystem.primaryUser} root -"
+      "d /var/lib/ouros-boot-verify 0750 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ai-stack/autonomy 0755 root root -"
       "d /var/lib/ai-stack/races 0755 root root -"
     ];
@@ -277,14 +329,25 @@ in {
       serviceConfig = {
         Type = "oneshot";
         Restart = "no";
+        User = config.mySystem.primaryUser;
         StateDirectory = "ouros-boot-verify";
         ExecStart = "${ourosAssetsPkg}/bin/ouros-boot-verify --state-dir /var/lib/ouros-boot-verify";
+        ExecStartPost = "-${pkgs.coreutils}/bin/timeout --kill-after=2s 120s ${ourosAssetsPkg}/bin/ouros-live-flush --json --write-receipt /var/lib/ai-stack/flush/latest.json";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectSystem = "strict";
+        ProtectHome = "read-only";
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
         ReadWritePaths = [
+          "-/var/lib/ouros"
+          "/var/lib/ai-stack/flush"
           "/var/lib/ouros-boot-verify"
-          attentionDir
+          "-${attentionDir}"
         ];
       };
     };

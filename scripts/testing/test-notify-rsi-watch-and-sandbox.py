@@ -67,6 +67,15 @@ def test_benign_noise_filtering() -> None:
     assert not is_benign("health-spider", "Service ai-hybrid-coordinator failed health probe on :8003", "")
     assert not is_benign("postgres", "could not write /tmp/pgsql.sock: No space left on device", "")
     assert not is_benign("ai-coordinator", "failed: OSError writing /tmp/model-cache/x.bin", "")
+    for name in ("sudo", "bluetoothd", "cosmic-greeter", "cosmic-launcher", "cosmic-session",
+                 "gilrs::gamepad", "xdg-desktop-portal-gtk", "org.gnome.FileRoller"):
+        assert not is_benign("journal", f"{name}: failed", "")
+    assert is_benign("sudo", "pam_unix(sudo:session): session closed for user root", "")
+    assert is_benign("bluetoothd", "Device disconnected", "")
+    assert is_benign("cosmic-launcher", "theme watcher started", "")
+    assert is_benign("kernel", "Memory cgroup OOM killed bwrap in aq-confine-cgmem", "")
+    for prefix in ("ai", "aq", "ouros"):
+        assert not is_benign("systemd", f"{prefix}-worker.service failed", "")
     print("PASS: test_benign_noise_filtering")
 
 
@@ -135,7 +144,7 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
                             "id": "alrt-1",
                             "status": "pending",
                             "severity": "critical",
-                            "source": "ai-stack-health-monitor",
+                            "source": "human_gate",
                             "title": "llama-cpp service down",
                             "detail": "Connection refused on :8080",
                         },
