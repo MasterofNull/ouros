@@ -174,8 +174,10 @@ async def run_command(cmd: List[str], timeout: int = 10) -> tuple[int, str, str]
             process.communicate(),
             timeout=timeout
         )
+        if process.returncode is None:
+            raise RuntimeError("Subprocess exited without return code")
         return process.returncode, stdout.decode(), stderr.decode()
-    except asyncio.TimeoutError:
+    except TimeoutError:
         if process is not None:
             process.kill()
         return -1, "", "Command timed out"
@@ -605,12 +607,16 @@ async def get_crowdsec_bouncer_status():
 @router.get("/crowdsec/decisions")
 async def get_crowdsec_decisions():
     """Get current CrowdSec decisions (blocked IPs)"""
+    restricted = {"decisions": [], "count": 0, "status": "unavailable",
+                  "reason": "cscli_sandbox_restricted"}
     try:
         code, stdout, stderr = await run_privileged_read_command([
             "cscli", "decisions", "list", "-o", "json"
         ])
 
         if code != 0:
+            if "[Errno 13]" in stderr or "Permission denied" in stderr:
+                return restricted
             return {"decisions": [], "error": stderr}
 
         try:
@@ -623,6 +629,8 @@ async def get_crowdsec_decisions():
             "count": len(decisions),
         }
 
+    except PermissionError:
+        return restricted
     except Exception as e:
         logger.error(f"Failed to get CrowdSec decisions: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -795,21 +803,27 @@ async def firewall_quick_action(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _read_audit_log_entries() -> list:
+    log_path = Path(AUDIT_LOG_PATH)
+    if not log_path.exists():
+        return []
+    entries = []
+    with open(log_path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                entries.append(json.loads(line.strip()))
+            except json.JSONDecodeError:
+                continue
+    return entries
+
+
 @router.get("/audit-log")
 async def get_firewall_audit_log(limit: int = 100):
     """Get recent firewall audit log entries (last N entries)"""
     try:
-        log_path = Path(AUDIT_LOG_PATH)
-        if not log_path.exists():
+        entries = await asyncio.to_thread(_read_audit_log_entries)
+        if not entries:
             return {"entries": [], "count": 0}
-
-        entries = []
-        with open(log_path, "r") as f:
-            for line in f:
-                try:
-                    entries.append(json.loads(line.strip()))
-                except json.JSONDecodeError:
-                    continue
 
         # Return most recent entries
         recent = entries[-limit:] if len(entries) > limit else entries
