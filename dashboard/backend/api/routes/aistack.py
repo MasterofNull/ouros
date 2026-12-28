@@ -7273,24 +7273,7 @@ async def get_mcp_v2_tools() -> Dict[str, Any]:
     except Exception:
         logger.exception("MCP v2 tools error")
         result = {"available": False, "reason": "MCP v2 tools unavailable"}
-    rpc_result = result.get("result")
-    if (
-        result.get("available") is False
-        or result.get("tools")
-        or (isinstance(rpc_result, dict) and rpc_result.get("tools"))
-    ):
-        return result
-    path = _repo_root() / "config" / "system-capability-catalog.json"
-    try:
-        catalog = json.loads(await asyncio.to_thread(path.read_text, encoding="utf-8"))
-        tools = [
-            {"name": entry["id"], "description": entry.get("summary", ""), "kind": entry["kind"]}
-            for entry in catalog["entries"]
-            if entry.get("category") == "agent-tools" or entry.get("kind") == "external-mcp"
-        ]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return result
-    return {"available": True, "source": "catalog", "traffic_state": "IDLE_HEARTBEAT", "tools": tools}
+    return result
 
 
 # ---------------------------------------------------------------------------
