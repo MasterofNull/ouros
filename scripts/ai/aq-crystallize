@@ -100,7 +100,7 @@ for _, path in candidates[:max_sessions]:
 PYEOF
 
 export SINCE_MINUTES=$(( SINCE_HOURS * 60 ))
-export MAX_SESSIONS
+export MAX_SESSIONS REPO_ROOT
 
 declare -a sorted_sessions=()
 while IFS= read -r session_path; do
@@ -110,12 +110,13 @@ done < <(python3 -c "${_PYTHON_DISCOVERY}" "${SESSION_DIRS[@]}")
 # Process each session (client-side extraction + server-side redaction)
 read -r -d '' _PYTHON_EXTRACT << 'PYEOF' || true
 import hashlib
+import os
 import json
 import sys
 from pathlib import Path
 
 # Add module path for session_transcripts
-sys.path.insert(0, "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy/ai-stack/mcp-servers/hybrid-coordinator")
+sys.path.insert(0, str(Path(os.environ["REPO_ROOT"]) / "ai-stack/mcp-servers/hybrid-coordinator"))
 
 from session_transcripts import extract_history
 

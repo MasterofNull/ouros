@@ -92,10 +92,10 @@ def _print_table(alerts: list) -> None:
         )
         print(_col(row, color))
     print()
-    print(f"  Review:  aq-review <id>")
-    print(f"  Approve: aq-approve <id>")
-    print(f"  Reject:  aq-reject <id> --reason \"...\"")
-    print(f"  Defer:   aq-defer <id> --hours 4")
+    print(f"  Review:  ouros-review <id>")
+    print(f"  Approve: ouros-approve <id>")
+    print(f"  Reject:  ouros-reject <id> --reason \"...\"")
+    print(f"  Defer:   ouros-defer <id> --hours 4")
 
 
 def main() -> int:

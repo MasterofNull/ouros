@@ -473,12 +473,13 @@ def _desktop_notify_suppressed() -> bool:
     """Suppress desktop notify-send when running tests or using a temp queue dir."""
     if os.environ.get("AQ_NO_DESKTOP_NOTIFY") == "1" or os.environ.get("PYTEST_CURRENT_TEST"):
         return True
+    temp_prefixes = (os.path.join(os.sep, "tmp", ""), os.path.join(os.sep, "var", "tmp", ""))
     for candidate in (
         str(_ATTENTION_DIR),
         str(_QUEUE_FILE),
         os.environ.get("ATTENTION_QUEUE_DIR", ""),
     ):
-        if candidate.startswith(("/tmp/", "/var/tmp/")):
+        if candidate.startswith(temp_prefixes):
             return True
     return False
 
@@ -635,6 +636,13 @@ def _notify_critical_desktop(alert: dict) -> None:
         return
 
 
+def is_rebuild_grace_active(seconds: float = 90, system: Path = Path("/run/current-system")) -> bool:
+    try:
+        return 0 <= time.time() - system.lstat().st_mtime < seconds
+    except OSError:
+        return False
+
+
 def push(
     source: str,
     severity: str,
@@ -769,14 +777,22 @@ def push(
 
 
 def get_pending(source_filter: Optional[str] = None, include_snoozed: bool = True) -> List[dict]:
-    """Return all pending alerts, optionally filtered by source. Read-only, no lock needed.
+    """Return all pending alerts, optionally filtered by source. Archive expired alerts under the queue lock.
 
     include_snoozed=False drops alerts whose identity is snoozed (callers that notify).
     """
     if not _QUEUE_FILE.exists():
         return []
     try:
-        data = json.loads(_QUEUE_FILE.read_text())
+        with _QUEUE_FILE.open("r+", encoding="utf-8") as fh:
+            locked = _acquire_lock(fh, operation="get_pending")
+            data = _load_queue(fh)
+            active, expired = _gc_expired(data.get("alerts", []))
+            data["alerts"] = active
+            if locked and expired:
+                for item in expired:
+                    _append_archive(item)
+                _save_queue(fh, data)
     except (json.JSONDecodeError, OSError):
         return []
     alerts = [a for a in data.get("alerts", []) if a.get("status") == "pending"]

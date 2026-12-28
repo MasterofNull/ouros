@@ -119,8 +119,34 @@
       cp ${bannerTxt} "$out/share/ouros/banner.txt"
       cp ${sprite56} "$out/share/ouros/sprite-56.rgb"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
+      install -m 0755 ${../../../scripts/system/ouros-acquire-uri} "$out/bin/ouros-acquire-uri"
+      patchShebangs "$out/bin/ouros-acquire-uri" "$out/bin/ouros-acquire"
+      mkdir -p "$out/share/applications"
+      cat > "$out/share/applications/ouros-acquire.desktop" <<EOF
+      [Desktop Entry]
+      Type=Application
+      Name=Ouros Acquire
+      Exec=$out/bin/ouros-acquire-uri %u
+      Terminal=true
+      NoDisplay=true
+      MimeType=x-scheme-handler/ouros;
+      EOF
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
+      install -m 0755 ${../../../scripts/system/ouros-vm} "$out/bin/ouros-vm"
+      install -m 0755 ${../../../scripts/system/ouros-provision} "$out/bin/ouros-provision"
+      install -m 0755 ${../../../scripts/ai/aq-pivot-brief} "$out/bin/aq-pivot-brief"
+      ln -sf aq-pivot-brief "$out/bin/ouros-pivot-brief"
+      install -m 0755 ${../../../scripts/system/ouros-utcp-export} "$out/bin/ouros-utcp-export"
+          install -Dm644 ${../../../dashboard/backend/api/routes/utcp.py} "$out/dashboard/backend/api/routes/utcp.py"
+          patchShebangs "$out/bin/ouros-utcp-export" "$out/bin/ouros-vm" "$out/bin/ouros-provision" "$out/bin/aq-pivot-brief"
+      install -m 0755 ${../../../scripts/system/ouros-hardware-refresh} "$out/bin/ouros-hardware-refresh"
+      install -m 0755 ${../../../scripts/system/ouros-grade} "$out/bin/ouros-grade"
+      install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
+      install -m 0755 ${../../../scripts/system/ouros-live-flush} "$out/bin/ouros-live-flush"
+      patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush"
+      install -m 0755 ${../../../scripts/system/ouros-release-attest} "$out/bin/ouros-release-attest"
+      patchShebangs "$out/bin/ouros-release-attest"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
       install -m 0755 ${../../../scripts/system/ouros-update-available} "$out/bin/ouros-update-available"
@@ -148,6 +174,53 @@
       install -m 0755 ${../../../scripts/system/ouros-quickshell-telemetry} "$out/bin/ouros-quickshell-telemetry"
       install -m 0755 ${../../../scripts/system/ouros-notification-tap} "$out/bin/ouros-notification-tap"
       install -m 0755 ${../../../scripts/system/ouros-hud-switch} "$out/bin/ouros-hud-switch"
+      ln -sf aq-research "$out/bin/ouros-research"
+      ln -sf aq-guard-fast "$out/bin/ouros-guard"
+      ln -sf aq-bwrap-sandbox "$out/bin/ouros-sandbox"
+      ln -sf aq-live-oracle "$out/bin/ouros-oracle"
+      ln -sf aq-owner-brief "$out/bin/ouros-brief"
+      ln -sf aq-worktree-gc "$out/bin/ouros-worktree-gc"
+      ln -sf aq-model-bench "$out/bin/ouros-bench"
+      ln -sf aq-cred-radar "$out/bin/ouros-cred-radar"
+      ln -sf aq-advisory-sync "$out/bin/ouros-advisory-sync"
+      ln -sf aq-backup-verify "$out/bin/ouros-backup-verify"
+      ln -sf aq-battery-mode "$out/bin/ouros-battery-mode"
+
+      scripts="$out/share/ouros/scripts/ai"
+      mkdir -p "$scripts"
+      cp -R ${../../../scripts/ai/lib} "$scripts/lib"
+      for cmd in workspace land alerts approve review reject defer rsi qa report hints resume session-start tracker; do
+        command="aq-$cmd"
+        if [ "$cmd" = tracker ]; then
+          command=aq-pm-tracker
+        fi
+        source="${../../../scripts/ai}/$command"
+        if [ -f "$source" ]; then
+          install -m 0755 "$source" "$scripts/$command"
+        fi
+        cat > "$out/bin/ouros-$cmd" <<EOF
+      #!/usr/bin/env bash
+      if [[ -z \$OUROS_REPO_ROOT ]]; then
+        OUROS_REPO_ROOT=\$(git rev-parse --show-toplevel 2>/dev/null) || OUROS_REPO_ROOT=
+        if [[ -z \$OUROS_REPO_ROOT && -d "\$HOME/Documents/ouros" ]]; then
+          OUROS_REPO_ROOT="\$HOME/Documents/ouros"
+        fi
+      fi
+      export OUROS_REPO_ROOT
+      export ATTENTION_QUEUE_DIR="\''${ATTENTION_QUEUE_DIR:-\$OUROS_REPO_ROOT/.agents/attention}"
+      if [[ $cmd == land && -n \$OUROS_REPO_ROOT && -x "\$OUROS_REPO_ROOT/scripts/ai/$command" ]]; then
+        exec "\$OUROS_REPO_ROOT/scripts/ai/$command" "\$@"
+      fi
+      if [[ -f "$scripts/$command" ]]; then
+        export PYTHONPATH="$scripts/lib\''${PYTHONPATH:+:\$PYTHONPATH}"
+        exec "$scripts/$command" "\$@"
+      fi
+      command -v $command >/dev/null || exit 127
+      exec $command "\$@"
+      EOF
+        chmod 0755 "$out/bin/ouros-$cmd"
+      done
+
       install -m 0755 ${../../../scripts/ai/aq-research} "$out/bin/aq-research"
       install -m 0755 ${../../../scripts/ai/aq-skill-audit} "$out/bin/aq-skill-audit"
       install -m 0755 ${../../../scripts/security/aq-bwrap-sandbox} "$out/bin/aq-bwrap-sandbox"
@@ -245,6 +318,9 @@ in {
     environment.etc."ouros/emblem.png".source = emblem256;
     environment.etc."ouros/sprite-56.rgb".source = sprite56;
 
+    xdg.mime.defaultApplications."x-scheme-handler/ouros" =
+      lib.mkIf config.services.xserver.enable "ouros-acquire.desktop";
+
     environment.systemPackages = [
       ourosAssetsPkg
       pkgs.adwaita-icon-theme
@@ -256,6 +332,7 @@ in {
     ];
 
     systemd.tmpfiles.rules = [
+      "d /var/lib/ai-stack/flush 0755 root root -"
       "d /var/lib/ouros-boot-verify 0755 root root -"
       "d /var/lib/ai-stack/autonomy 0755 root root -"
       "d /var/lib/ai-stack/races 0755 root root -"
@@ -272,6 +349,7 @@ in {
       wantedBy = ["multi-user.target"];
       path = [pkgs.python3 ourosAssetsPkg];
       environment = {
+        OUROS_REPO_ROOT = config.mySystem.mcpServers.repoPath;
         ATTENTION_QUEUE_DIR = attentionDir;
       };
       serviceConfig = {
@@ -279,10 +357,20 @@ in {
         Restart = "no";
         StateDirectory = "ouros-boot-verify";
         ExecStart = "${ourosAssetsPkg}/bin/ouros-boot-verify --state-dir /var/lib/ouros-boot-verify";
+        ExecStartPost = "-${pkgs.coreutils}/bin/timeout --kill-after=2s 30s ${ourosAssetsPkg}/bin/ouros-live-flush --json --write-receipt /var/lib/ai-stack/flush/latest.json";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectSystem = "strict";
+        ProtectHome = "read-only";
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
         ReadWritePaths = [
+          "/var/lib/ouros"
+          "/var/lib/ai-stack/flush"
           "/var/lib/ouros-boot-verify"
           attentionDir
         ];

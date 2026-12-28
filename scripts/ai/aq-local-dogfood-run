@@ -43,7 +43,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-REPO = Path("/home/hyperd/Documents/NixOS-Dev-Quick-Deploy")
+REPO = Path(os.environ.get("OUROS_REPO_ROOT", Path(__file__).resolve().parents[2]))
 QUEUE = REPO / ".agents/delegation/dogfood-queue.json"
 LEDGER = REPO / ".agents/delegation/dogfood-ledger.jsonl"
 BACKLOG = REPO / ".agent/memory/issues-backlog.md"

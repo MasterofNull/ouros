@@ -62,11 +62,17 @@ def test_benign_noise_filtering() -> None:
 
     # Real errors must be preserved (including real /tmp runtime failures)
     assert not is_benign("dbus-broker-launch", "Activation request failed: unit not found", "")
-    assert not is_benign("gnome-keyring-daemon", "Failed to unlock login keyring: permission denied", "")
+    assert is_benign("gnome-keyring-daemon", "Failed to unlock login keyring: permission denied", "")
     assert not is_benign("systemd", "ai-aidb.service: Failed with result 'exit-code'.", "")
     assert not is_benign("health-spider", "Service ai-hybrid-coordinator failed health probe on :8003", "")
     assert not is_benign("postgres", "could not write /tmp/pgsql.sock: No space left on device", "")
     assert not is_benign("ai-coordinator", "failed: OSError writing /tmp/model-cache/x.bin", "")
+    for name in ("sudo", "bluetoothd", "cosmic-greeter", "cosmic-launcher", "cosmic-session",
+                 "gilrs::gamepad", "xdg-desktop-portal-gtk", "org.gnome.FileRoller"):
+        assert is_benign("journal", f"{name}: failed", "")
+    assert is_benign("kernel", "Memory cgroup OOM killed bwrap in aq-confine-cgmem", "")
+    for prefix in ("ai", "aq", "ouros"):
+        assert not is_benign("systemd", f"{prefix}-worker.service failed", "")
     print("PASS: test_benign_noise_filtering")
 
 
@@ -199,9 +205,9 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
         assert dry_proc.returncode == 0, f"--dry-run --json failed: {dry_proc.stderr}"
         dry_payload = json.loads(dry_proc.stdout)
         assert dry_payload["dry_run"] is True
-        assert dry_payload["actionable_count"] == 3, f"expected 3 actionable, got {dry_payload}"
+        assert dry_payload["actionable_count"] == 2, f"expected 3 actionable, got {dry_payload}"
         assert dry_payload["reported_count"] == 0
-        assert dry_payload["filtered_benign"] == 3, f"expected 3 benign filtered, got {dry_payload}"
+        assert dry_payload["filtered_benign"] == 4, f"expected 3 benign filtered, got {dry_payload}"
         assert dry_payload["filtered_duplicate"] == 0
         assert not cursor_file.exists(), "--dry-run must not create cursor file"
 
@@ -214,11 +220,11 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
             dry_run=False,
             aq_rsi_bin=fake_rsi,
         )
-        assert res1["actionable_count"] == 3
-        assert res1["reported_count"] == 3
+        assert res1["actionable_count"] == 2
+        assert res1["reported_count"] == 2
         assert cursor_file.is_file(), "cursor file must be created on live run"
         calls1 = [json.loads(line) for line in rsi_log.read_text(encoding="utf-8").splitlines() if line.strip()]
-        assert len(calls1) == 3, f"expected 3 aq-rsi report calls, got {len(calls1)}"
+        assert len(calls1) == 2, f"expected 2 aq-rsi report calls, got {len(calls1)}"
         assert all(c[0] == "report" for c in calls1)
 
         # 3. Second run with identical inputs: 100% deduplicated
@@ -232,7 +238,7 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
         )
         assert res2["actionable_count"] == 0, f"expected 0 new actionable on repeat, got {res2}"
         assert res2["reported_count"] == 0
-        assert res2["filtered_duplicate"] == 3
+        assert res2["filtered_duplicate"] == 2
 
         # 4. Graceful handling when all sources are absent
         res_empty = run_watch(

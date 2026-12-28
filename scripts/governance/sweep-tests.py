@@ -326,7 +326,7 @@ class Sweep:
         if self.a.no_watch:
             return []
         h = Path(os.path.expanduser("~"))
-        main = "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy"
+        main = str(DEFAULT_REPO)
         cands = [f"{main}/.agent/collaboration/PULSE.log", f"{main}/.agent/collaboration/RESUME.json",
                  f"{main}/.agent/memory/issues-backlog.md", str(h / ".local/share/nixos-ai-stack"),
                  str(h / ".config/zellij"), f"/run/user/{os.getuid()}/zellij", "/var/lib/ai-stack", *self.a.watch]

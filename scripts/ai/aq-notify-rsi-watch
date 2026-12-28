@@ -124,6 +124,16 @@ def is_benign_noise(source: str, title: str, body: str) -> bool:
     combined = f"{title}\n{body}".strip()
     if not combined:
         return True
+    if re.search(
+        r"(?<![\w-])(?:sudo|bluetoothd|cosmic-(?:greeter|launcher|session)|gilrs::gamepad|"
+        r"xdg-desktop-portal-gtk|org\.gnome\.FileRoller|gnome-keyring-daemon)(?![\w-])",
+        f"{src} {combined}", re.I,
+    ):
+        return True
+    if re.search(r"bwrap|aq-confine-cgmem", combined, re.I) and re.search(
+        r"oom|out of memory|memory cgroup", combined, re.I
+    ):
+        return True
     if src in _BENIGN_SOURCES:
         return True
     for pat_source, pattern in _BENIGN_SOURCE_PATTERNS:
@@ -371,6 +381,8 @@ def collect_candidates(
             continue
         sev = _normalize_severity(raw_sev, origin="notification")
         fp = compute_fingerprint("notification", source, title, body)
+        item_id = str(item.get("id") or "").strip()
+        path_hint = f"notification:{item_id}" if item_id else str(history_path or "notifications-history.json")
         candidates.append(
             SignalEvent(
                 origin="notification",
@@ -379,12 +391,19 @@ def collect_candidates(
                 title=title[:140],
                 body=body[:300],
                 fingerprint=fp,
-                path_hint=str(history_path or "notifications-history.json"),
+                path_hint=path_hint,
                 ts=str(item.get("ts") or ""),
             )
         )
 
-    for alert in read_pending_alerts(alerts_file):
+    pending = read_pending_alerts(alerts_file)
+    titles = {str(item.get("title", "")).strip()[:140] for item in pending}
+    candidates = [
+        event for event in candidates
+        if not (event.source.lower() in {"ouros", "ai-stack-health-monitor", "health-spider"}
+                and event.title in titles)
+    ]
+    for alert in pending:
         counts["alerts"] += 1
         source = str(alert.get("source") or "aq-alerts").strip()
         raw_sev = str(alert.get("severity") or "high").strip()
@@ -495,13 +514,24 @@ def run_watch(
         skip_journal=skip_journal,
     )
 
+    grace = False
+    if journal_file is None:
+        try:
+            import attention_queue
+
+            grace = attention_queue.is_rebuild_grace_active()
+        except ImportError:
+            pass
     filtered_benign = 0
     filtered_duplicate = 0
     batch_seen: set[str] = set()
     actionable: list[SignalEvent] = []
 
     for event in candidates:
-        if is_benign_noise(event.source, event.title, event.body):
+        if event.origin == "alerts" or is_benign_noise(event.source, event.title, event.body) or (
+            grace and event.origin == "journal" and "critical" != event.severity
+            and re.search(r"\b(?:ai|aq|ouros)-[\w-]+\.service", event.title)
+        ):
             filtered_benign += 1
             continue
         if event.fingerprint in seen or event.fingerprint in batch_seen:
