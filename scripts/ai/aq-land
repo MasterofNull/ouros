@@ -628,9 +628,34 @@ class Land:
         say(f"committed {self.head()[:9]}")
         return True
 
+    def reuse_greenlight(self):
+        if os.environ.get("AQ_LAND_FORCE_TIER0") == "1":
+            return False
+        head = self.head()
+        tree = self.git("rev-parse", f"{head}^{{tree}}")
+        branch = self.git("symbolic-ref", "-q", "HEAD", check=False)
+        if not branch:
+            return False
+        receipt = Path(self.git("rev-parse", "--path-format=absolute", "--git-path", "tier0-greenlight"))
+        try:
+            with receipt.open() as stream:
+                if stream.read() != f"{tree} {branch}\n":
+                    return False
+                if not 0 <= time.time() - os.fstat(stream.fileno()).st_mtime < 1800:
+                    return False
+        except (OSError, UnicodeError):
+            return False
+        if self.git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none") or self.head() != head:
+            return False
+        say(f"tier0 reused greenlight for tree {tree}")
+        self.save(tier0="pass", tier0_head=head)
+        return True
+
     def gate_committed(self):
         """tier0 --pre-commit gates a staged change; a pre-committed branch has none, so stage its net diff on a
         throwaway worktree at the merge-base and gate that. The branch and the caller's worktree are never touched."""
+        if self.reuse_greenlight():
+            return
         base = self.git("merge-base", "refs/remotes/origin/main", "HEAD")
         wt_root = Path(os.environ.get("AQ_LAND_WORKTREE_DIR", Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent / ".agents/delegation/worktrees"))
         wt_root.mkdir(parents=True, exist_ok=True)

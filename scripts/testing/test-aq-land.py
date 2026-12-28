@@ -625,6 +625,44 @@ class Landing(Base):
         self.assertEqual(self.calls("gemini"), [])
 
 
+class Greenlight(unittest.TestCase):
+    def test_reuse(self):
+        land = object.__new__(runpy.run_path(str(TOOL))["Land"])
+        land.head = unittest.mock.Mock(return_value="head")
+        land.save = unittest.mock.Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = pathlib.Path(directory) / "receipt"
+            for case in ("fresh", "wrong", "expired", "force", "dirty", "missing"):
+                with self.subTest(case=case), unittest.mock.patch.dict(
+                    os.environ, AQ_LAND_FORCE_TIER0="1" if case == "force" else "0"
+                ):
+                    land.save.reset_mock()
+                    receipt = pathlib.Path(directory) / case
+                    if case != "missing":
+                        tree = "other" if case == "wrong" else "tree"
+                        receipt.write_text(f"{tree} refs/heads/task\n")
+                        if case == "expired":
+                            os.utime(receipt, (0, 0))
+
+                    def git(*args, case=case, receipt=receipt, **kwargs):
+                        if args[0] == "merge-base":
+                            raise RuntimeError("merge-base")
+                        if args[0] == "status":
+                            return "?? drift" if case == "dirty" else ""
+                        if args[0] == "symbolic-ref":
+                            return "refs/heads/task"
+                        return str(receipt) if "--git-path" in args else "tree"
+
+                    land.git = git
+                    if case == "fresh":
+                        land.gate_committed()
+                        land.save.assert_called_once_with(tier0="pass", tier0_head="head")
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "merge-base"):
+                            land.gate_committed()
+                        land.save.assert_not_called()
+
+
 class ReviewTelemetry(unittest.TestCase):
     def setUp(self):
         self.land_class = runpy.run_path(str(TOOL))["Land"]
