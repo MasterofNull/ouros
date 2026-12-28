@@ -5,7 +5,7 @@
 - Slices: F6 + F9 + F13 + F16 + F21 + VM4 path cleanup + Sonnet Round 1 & Round 2 fixes
 
 ## Objective
-Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship release-sterile `ouros-*` CLI wrappers (non-root users execute `$HOME/Documents/ouros` or explicit `OUROS_REPO_ROOT`, never arbitrary CWD repos; root is blocked from checkout execution and only queue-only commands fall back to the immutable store copy) plus `scripts/system/ouros-live-flush` and `scripts/system/ouros-review-escape`, privilege-separate `ouros-boot-verify.service` under `config.mySystem.primaryUser`, and replace 4 legacy hardcoded repo paths.
+Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship release-sterile `ouros-*` CLI wrappers (non-root users execute `mySystem.mcpServers.repoPath` or explicit `OUROS_REPO_ROOT`, never arbitrary CWD repos; root is blocked from checkout execution and only `alerts`/`reject`/`defer` fall back to the immutable store copy so `approve`/`review` fail closed without claiming alerts in a read-only store) plus `scripts/system/ouros-live-flush` and `scripts/system/ouros-review-escape`, privilege-separate `ouros-boot-verify.service` under `config.mySystem.primaryUser`, and replace 4 legacy hardcoded repo paths.
 
 ## Workflow/Session IDs
 - Orchestrator: `Simurg@gemini/neon-medium#29ad4a36`

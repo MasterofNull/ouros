@@ -188,7 +188,7 @@
         exec "\$repo/scripts/ai/$command" "\$@"
       fi
       case "$cmd" in
-        alerts|approve|review|reject|defer)
+        alerts|reject|defer)
           exec "$scripts/$command" "\$@"
           ;;
       esac
