@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import re
-import socket
 import time
 
 from inference_param_manager import get_ipm
@@ -210,6 +209,12 @@ async def _build_health_body() -> str:
     return json.dumps(payload)
 
 
+async def _probe_tcp(host: str, port: int) -> None:
+    _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=2.0)
+    writer.close()
+    await writer.wait_closed()
+
+
 async def handle_health_detailed(_request: web.Request) -> web.Response:
     deps: Dict[str, Any] = {}
 
@@ -252,14 +257,14 @@ async def handle_health_detailed(_request: web.Request) -> web.Response:
     redis_host_port = redis_url.split("://", 1)[-1].split("/", 1)[0]
     redis_host, redis_port = (redis_host_port.split(":", 1) + ["6379"])[:2]
     try:
-        with socket.create_connection((redis_host, int(redis_port)), timeout=2.0):
-            deps["redis"] = {"status": "ok", "host": redis_host, "port": int(redis_port)}
+        await _probe_tcp(redis_host, int(redis_port))
+        deps["redis"] = {"status": "ok", "host": redis_host, "port": int(redis_port)}
     except Exception as exc:  # noqa: BLE001
         deps["redis"] = {"status": "unavailable", "error": str(exc)[:180]}
 
     try:
-        with socket.create_connection((postgres_host, postgres_port), timeout=2.0):
-            deps["postgres"] = {"status": "ok", "host": postgres_host, "port": postgres_port}
+        await _probe_tcp(postgres_host, postgres_port)
+        deps["postgres"] = {"status": "ok", "host": postgres_host, "port": postgres_port}
     except Exception as exc:  # noqa: BLE001
         deps["postgres"] = {"status": "unavailable", "error": str(exc)[:180]}
 
@@ -322,8 +327,12 @@ async def handle_health_aggregate(_request: web.Request) -> web.Response:
             return {"status": "unreachable", "latency_ms": latency_ms, "error": str(exc)[:120]}
 
     tasks = {name: ping_server(name, info) for name, info in servers.items()}
-    for name, task in tasks.items():
-        results[name] = await task
+    responses = await asyncio.gather(*tasks.values(), return_exceptions=True)
+    for name, response in zip(tasks, responses, strict=True):
+        if isinstance(response, BaseException):
+            results[name] = {"status": "unreachable", "error": str(response)[:120]}
+        else:
+            results[name] = response
 
     aggregate_latency_ms = round((datetime.now(timezone.utc).timestamp() - aggregate_start) * 1000, 1)
     statuses = [r.get("status", "unknown") for r in results.values()]
