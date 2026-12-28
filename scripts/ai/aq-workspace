@@ -56,60 +56,60 @@ DEFAULT_SESSION="aq-${DIR_NAME}"
 
 show_help() {
   cat <<'EOF'
-AQ-OS SOTA Agentic Workspace
+Ouros Agentic Workspace
 
 Usage:
-  aq-workspace                    Start or attach to floating/tiled workspace for current directory
-  aq-workspace resume             Launch workspace with automatic session resumption on all agents
-  aq-workspace claude             Directly open the Claude (CLI) agent window
-  aq-workspace codex              Directly open the Codex (CLI) agent window
-  aq-workspace local              Directly open the Local Qwen agent window (:8080 / :8003)
-  aq-workspace gemini             Directly open the Gemini (CLI) agent window
-  aq-workspace agent <model>      Open dedicated window for ANY model (claude, codex, gemini, local, etc.)
-  aq-workspace subagents          Live hierarchical sub-agent delegation tree & operations
-  aq-workspace tree               View sub-agent delegation tree (--tree)
-  aq-workspace repl               Open Coordinator & Steering REPL directly
-  aq-workspace fleet              Open Sub-Agent Fleet Matrix monitor
-  aq-workspace status             Show live AI stack & telemetry status
-  aq-workspace panel              Agents & models panel (aq-agent-panel)
-  aq-workspace hud [args]         Switch the Ouros HUD (ouros-hud-switch)
-  aq-workspace research [args]    Run research workflow (aq-research)
-  aq-workspace skills [args]      Audit skills (aq-skill-audit)
-  aq-workspace sandbox [args]     Run a command in the bubblewrap sandbox (aq-bwrap-sandbox)
-  aq-workspace sandbox-pane [opts] -- <cmd>  Launch confined agent pane (--no-net default; --allow-net opt-in; HERDR_* scrubbed)
-  aq-workspace traces [sub]       Tempo traces: search [limit] | get <trace-id> | open (Command Center #logic/#observe)
-  aq-workspace litellm [sub]      LiteLLM gateway (:4000): health | models
-  aq-workspace tools              List declared tools & readiness via aq-capabilities
-  aq-workspace plan               Show live program progress rollup via aq-pm-tracker
-  aq-workspace tracker [sub]      Beads/OpenSpec dev tracker (status|ready|sync|claim|accept|archive)
-  aq-workspace context [args]     Unified causal context packet (--task "..." --files ... --json|--markdown)
-  aq-workspace factory [args]     Run SOTA 20-Layer Factory QA suite (aq-factory-qa)
-  aq-workspace run [track]        Trigger durable factory run (software | game | security) via Temporal+NATS
-  aq-workspace gamedev [args]     Verify Game-Dev Cell (Godot 4 headless, glslc SPIR-V, Vulkan ICD)
-  aq-workspace fabric [sub]       Inspect or probe distributed GPU/builder fabric (hyperd <-> hptower)
-  aq-workspace defense [sub]      Active defense telemetry (SSH tarpit, canary vault, passive RDAP attribution)
-  aq-workspace viame [sub]        Run sandboxed VIAME marine animal detection, tracking & measurement
-  aq-workspace kiro [sub]         Manage sandboxed KiroCrew persistent gateway (status|pull|start|stop|token|mcp-bridge)
-  aq-workspace proof [args]       Run Layer 12 formal proof checkers (Z3 / Lean 4 / TLA+)
-  aq-workspace warp [sync|open]   Sync factory.yaml workflows to Warp (or open warp-terminal)
-  aq-workspace security [sub]     Run live security audits (kernel | net | arena | artex | all)
-  aq-workspace container [sub]    Manage Incus Linux containers, rootless Podman, or aq-container-run
-  aq-workspace openclaw [args]    Interact with sandboxed OpenClaw gateway (:18789)
-  aq-workspace temporal [args]    Interact with local Temporal workflow server (:7233 gRPC, UI :8233)
-  aq-workspace evals [args]       Run promptfoo evaluation suite (routes via LiteLLM :4000 / local switchboard :8085)
-  aq-workspace bench [args]       Run local model A/B benchmark (aq-model-ab-bench)
-  aq-workspace review [args]      Mint sanctioned peer-review receipt (aq-review-mint)
-  aq-workspace halt [args]        Emergency factory halt / lease revocation control (aq-halt)
-  aq-workspace oracle [args]      Run live behavioral probes on the running stack (aq-live-oracle; --json)
-  aq-workspace yield [args]       Measured per-lane/model pass rate, tokens and yield (aq-yield-report; --json)
-  aq-workspace qa [phase]         Run aq-qa live integration suite (default: phase 74)
-  aq-workspace compact [agent]    Read-only session size diagnostics
-  aq-workspace reap               Reap detached/orphaned background agent daemons & monitors
-  aq-workspace list               List all active agentic workspace sessions
-  aq-workspace kill [session]     Terminate the named workspace session
-  aq-workspace reset [session]    Reset the named workspace session
-  aq-workspace --tui              Run single-window Rich TUI layout (no multiplexer)
-  aq-workspace --help             Show this help guide
+  ouros-workspace                    Start or attach to floating/tiled workspace for current directory
+  ouros-workspace resume             Launch workspace with automatic session resumption on all agents
+  ouros-workspace claude             Directly open the Claude (CLI) agent window
+  ouros-workspace codex              Directly open the Codex (CLI) agent window
+  ouros-workspace local              Directly open the Local Qwen agent window (:8080 / :8003)
+  ouros-workspace gemini             Directly open the Gemini (CLI) agent window
+  ouros-workspace agent <model>      Open dedicated window for ANY model (claude, codex, gemini, local, etc.)
+  ouros-workspace subagents          Live hierarchical sub-agent delegation tree & operations
+  ouros-workspace tree               View sub-agent delegation tree (--tree)
+  ouros-workspace repl               Open Coordinator & Steering REPL directly
+  ouros-workspace fleet              Open Sub-Agent Fleet Matrix monitor
+  ouros-workspace status             Show live AI stack & telemetry status
+  ouros-workspace panel              Agents & models panel (aq-agent-panel)
+  ouros-workspace hud [args]         Switch the Ouros HUD (ouros-hud-switch)
+  ouros-workspace research [args]    Run research workflow (ouros-research)
+  ouros-workspace skills [args]      Audit skills (ouros-skill-audit)
+  ouros-workspace sandbox [args]     Run a command in the bubblewrap sandbox (ouros-sandbox)
+  ouros-workspace sandbox-pane [opts] -- <cmd>  Launch confined agent pane (--no-net default; --allow-net opt-in; HERDR_* scrubbed)
+  ouros-workspace traces [sub]       Tempo traces: search [limit] | get <trace-id> | open (Command Center #logic/#observe)
+  ouros-workspace litellm [sub]      LiteLLM gateway (:4000): health | models
+  ouros-workspace tools              List declared tools & readiness via aq-capabilities
+  ouros-workspace plan               Show live program progress rollup via ouros-tracker
+  ouros-workspace tracker [sub]      Beads/OpenSpec dev tracker (status|ready|sync|claim|accept|archive)
+  ouros-workspace context [args]     Unified causal context packet (--task "..." --files ... --json|--markdown)
+  ouros-workspace factory [args]     Run SOTA 20-Layer Factory QA suite (aq-factory-qa)
+  ouros-workspace run [track]        Trigger durable factory run (software | game | security) via Temporal+NATS
+  ouros-workspace gamedev [args]     Verify Game-Dev Cell (Godot 4 headless, glslc SPIR-V, Vulkan ICD)
+  ouros-workspace fabric [sub]       Inspect or probe distributed GPU/builder fabric (hyperd <-> hptower)
+  ouros-workspace defense [sub]      Active defense telemetry (SSH tarpit, canary vault, passive RDAP attribution)
+  ouros-workspace viame [sub]        Run sandboxed VIAME marine animal detection, tracking & measurement
+  ouros-workspace kiro [sub]         Manage sandboxed KiroCrew persistent gateway (status|pull|start|stop|token|mcp-bridge)
+  ouros-workspace proof [args]       Run Layer 12 formal proof checkers (Z3 / Lean 4 / TLA+)
+  ouros-workspace warp [sync|open]   Sync factory.yaml workflows to Warp (or open warp-terminal)
+  ouros-workspace security [sub]     Run live security audits (kernel | net | arena | artex | all)
+  ouros-workspace container [sub]    Manage Incus Linux containers, rootless Podman, or aq-container-run
+  ouros-workspace openclaw [args]    Interact with sandboxed OpenClaw gateway (:18789)
+  ouros-workspace temporal [args]    Interact with local Temporal workflow server (:7233 gRPC, UI :8233)
+  ouros-workspace evals [args]       Run promptfoo evaluation suite (routes via LiteLLM :4000 / local switchboard :8085)
+  ouros-workspace bench [args]       Run local model A/B benchmark (aq-model-ab-bench)
+  ouros-workspace review [args]      Mint sanctioned peer-review receipt (aq-review-mint)
+  ouros-workspace halt [args]        Emergency factory halt / lease revocation control (aq-halt)
+  ouros-workspace oracle [args]      Run live behavioral probes on the running stack (ouros-oracle; --json)
+  ouros-workspace yield [args]       Measured per-lane/model pass rate, tokens and yield (aq-yield-report; --json)
+  ouros-workspace qa [phase]         Run ouros-qa live integration suite (default: phase 74)
+  ouros-workspace compact [agent]    Read-only session size diagnostics
+  ouros-workspace reap               Reap detached/orphaned background agent daemons & monitors
+  ouros-workspace list               List all active agentic workspace sessions
+  ouros-workspace kill [session]     Terminate the named workspace session
+  ouros-workspace reset [session]    Reset the named workspace session
+  ouros-workspace --tui              Run single-window Rich TUI layout (no multiplexer)
+  ouros-workspace --help             Show this help guide
 
 Floating Panes Navigation (Zellij):
   Ctrl + p + w                    Toggle floating panes visibility on/off
@@ -123,8 +123,8 @@ Floating Panes Navigation (Zellij):
 Routing & Data Flows:
   Direct OAuth lanes              Claude / Gemini / Codex CLIs authenticate via OAuth/IDE sessions (no API keys)
   Local lane                      Qwen via llama.cpp :8080 / Switchboard :8085
-  LiteLLM gateway                 :4000 (provider routing/fallback; check: aq-workspace litellm)
-  OTel GenAI telemetry            OTLP gRPC :4317 / HTTP :4318 -> Tempo :3200 (aq-workspace traces)
+  LiteLLM gateway                 :4000 (provider routing/fallback; check: ouros-workspace litellm)
+  OTel GenAI telemetry            OTLP gRPC :4317 / HTTP :4318 -> Tempo :3200 (ouros-workspace traces)
   Durable workflows               Temporal :7233 (UI :8233) + NATS :4222 event bus
 
 Supported Models in Windows:
