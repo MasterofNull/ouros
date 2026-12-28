@@ -5,15 +5,15 @@ set -euo pipefail
 #
 # Deliberately does NOT run nixos-rebuild build-vm or boot a VM (too slow for
 # a unit test). It only asserts: the harness script is syntactically valid,
-# the aqos-vm host files exist and reference the golden profile, the flake
-# wires .#aqos-vm as a nixosConfiguration, and Step A's eval-check commands
+# the ouros-vm host files exist and reference the golden profile, the flake
+# wires .#ouros-vm as a nixosConfiguration, and Step A's eval-check commands
 # are present in the harness source.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 
 HARNESS="scripts/testing/aqos-vm-dogfood.sh"
-HOST_DIR="nix/hosts/aqos-vm"
+HOST_DIR="nix/hosts/ouros-vm"
 
 pass() { echo "[PASS] $*"; }
 fail() { echo "[FAIL] $*" >&2; exit 1; }
@@ -38,21 +38,21 @@ check "harness script passes bash -n" bash -n "${HARNESS}"
 # 2. Test script itself is syntactically valid (self-check).
 check "test script passes bash -n" bash -n "scripts/testing/test-aqos-vm-dogfood.sh"
 
-# 3. aqos-vm host files exist and reference the golden profile.
+# 3. ouros-vm host files exist and reference the golden profile.
 check "host default.nix exists" test -f "${HOST_DIR}/default.nix"
 check "host facts.nix exists" test -f "${HOST_DIR}/facts.nix"
 check "host hardware-configuration.nix exists" test -f "${HOST_DIR}/hardware-configuration.nix"
 check "facts.nix references the aqos-workstation profile" \
   grep -q '"aqos-workstation"' "${HOST_DIR}/facts.nix"
-check "facts.nix declares hostName aqos-vm" \
-  grep -q 'hostName = "aqos-vm"' "${HOST_DIR}/facts.nix"
+check "facts.nix declares hostName ouros-vm" \
+  grep -q 'hostName = "ouros-vm"' "${HOST_DIR}/facts.nix"
 
-# 4. flake.nix wires .#aqos-vm as an explicit nixosConfiguration on the
+# 4. flake.nix wires .#ouros-vm as an explicit nixosConfiguration on the
 #    golden profile (not just discovered via the hostDirs x profiles matrix).
-check "flake.nix defines an aqos-vm nixosConfiguration entry" \
-  grep -q 'aqos-vm = mkHost {' flake.nix
-check "flake.nix's aqos-vm entry targets the aqos-workstation profile" \
-  bash -c "grep -A3 'aqos-vm = mkHost {' flake.nix | grep -q '\"aqos-workstation\"'"
+check "flake.nix defines an ouros-vm nixosConfiguration entry" \
+  grep -q 'ouros-vm = mkHost {' flake.nix
+check "flake.nix's ouros-vm entry targets the aqos-workstation profile" \
+  bash -c "grep -A3 'ouros-vm = mkHost {' flake.nix | grep -q '\"aqos-workstation\"'"
 
 # 5. Step A's eval-check commands are present in the harness (the fast gate
 #    this whole file exists to protect: a host that doesn't even eval).
@@ -74,4 +74,4 @@ if [ "${failures}" -ne 0 ]; then
   fail "${failures} check(s) failed"
 fi
 
-pass "all aqos-vm-dogfood unit checks passed"
+pass "all ouros-vm-dogfood unit checks passed"

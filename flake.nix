@@ -174,7 +174,7 @@
       profile,
       # s1a (.agents/plans/aqos-installer-experience/END-TO-END-BARE-METAL-PLAN.md):
       # optional extra modules appended after all per-host overrides, so a
-      # bare nixosConfigurations override (like aqos-vm below) can select a
+      # bare nixosConfigurations override (like ouros-vm below) can select a
       # variant (e.g. LUKS vs plain disk layout) without a second host
       # directory. Empty by default — no behavior change for any existing caller.
       extraModules ? [],
@@ -402,35 +402,40 @@
       {}
       hostDirs;
   in {
+    lib = { inherit mkHost; };
     nixosConfigurations =
       mkHostConfigs
       # P3 VM-dogfood activation gate (scripts/testing/aqos-vm-dogfood.sh):
       # exposes the golden aqos-workstation profile as a single bare
-      # `.#aqos-vm` nixosConfiguration (outside the hostDirs x profiles
+      # `.#ouros-vm` nixosConfiguration (outside the hostDirs x profiles
       # matrix above, which only ever produces "<host>-<profile>" names)
-      # so `nixos-rebuild build-vm --flake .#aqos-vm` has a stable target.
-      // {
-        aqos-vm = mkHost {
-          hostName = "aqos-vm";
+      # so `nixos-rebuild build-vm --flake .#ouros-vm` has a stable target.
+      // rec {
+        ouros-vm = mkHost {
+          hostName = "ouros-vm";
           profile = "aqos-workstation";
+        };
+        ouros-vm-ai-dev = mkHost {
+          hostName = "ouros-vm";
+          profile = "ai-dev";
         };
       }
       # s1a (.agents/plans/aqos-installer-experience/END-TO-END-BARE-METAL-PLAN.md):
       # golden aqos-workstation profile + a REAL disko layout (unlike
-      # aqos-vm's layout="none"), selectable plain-vs-LUKS purely via
-      # extraModules so nix/hosts/aqos-install-vm/ is reused for both. These
+      # ouros-vm's layout="none"), selectable plain-vs-LUKS purely via
+      # extraModules so nix/hosts/ouros-install-vm/ is reused for both. These
       # are the `extendModules` base for checks.x86_64-linux.
-      # aqos-install-vm-disko-{plain,luks} below (the actual
+      # ouros-install-vm-disko-{plain,luks} below (the actual
       # partition/install/boot proof); evaluating these bare attrs directly
       # is the cheap Step-A gate in
-      # scripts/testing/aqos-install-vm-dogfood.sh.
+      # scripts/testing/ouros-install-vm-dogfood.sh.
       // {
-        aqos-install-vm-plain = mkHost {
-          hostName = "aqos-install-vm";
+        ouros-install-vm-plain = mkHost {
+          hostName = "ouros-install-vm";
           profile = "aqos-workstation";
         };
-        aqos-install-vm-luks = mkHost {
-          hostName = "aqos-install-vm";
+        ouros-install-vm-luks = mkHost {
+          hostName = "ouros-install-vm";
           profile = "aqos-workstation";
           extraModules = [
             ({lib, ...}: {
@@ -453,7 +458,7 @@
     });
     # s1a disk/install MECHANICS proof (rootless, no sudo — see
     # .agents/plans/aqos-installer-experience/END-TO-END-BARE-METAL-PLAN.md
-    # and scripts/testing/aqos-install-vm-dogfood.sh). Uses disko's OWN
+    # and scripts/testing/ouros-install-vm-dogfood.sh). Uses disko's OWN
     # rootless in-VM test framework (inputs.disko.lib.testLib.makeDiskoTest)
     # to actually PARTITION a virtual disk, install the golden
     # aqos-workstation profile onto it, and boot the result — for both a
@@ -461,7 +466,7 @@
     # to our OWN already-built nixosConfiguration's extendModules (not
     # disko's default eval-config) so the golden profile evaluates against
     # OUR pinned nixos-26.11 nixpkgs, not disko's separately-pinned
-    # nixpkgs-unstable; nix/hosts/aqos-install-vm/vm-test-safety.nix
+    # nixpkgs-unstable; nix/hosts/ouros-install-vm/vm-test-safety.nix
     # restores the disko-test-only settings that trade-off loses.
     checks.x86_64-linux = let
       checkPkgs = mkPkgs nixpkgs "x86_64-linux";
@@ -477,8 +482,8 @@
           qemu-common = import (nixpkgs + "/nixos/lib/qemu-common.nix");
         }).testLib;
       diskoConfigs = {
-        plain = ./nix/hosts/aqos-install-vm/disko-plain.nix;
-        luks = ./nix/hosts/aqos-install-vm/disko-luks.nix;
+        plain = ./nix/hosts/ouros-install-vm/disko-plain.nix;
+        luks = ./nix/hosts/ouros-install-vm/disko-luks.nix;
       };
       mkInstallVmDiskoTest = {
         layout,
@@ -486,29 +491,29 @@
       }:
         diskoTestLib.makeDiskoTest {
           pkgs = checkPkgs;
-          name = "aqos-install-vm-${layout}";
+          name = "ouros-install-vm-${layout}";
           disko-config = diskoConfigs.${layout};
-          extendModules = (self.nixosConfigurations."aqos-install-vm-${layout}").extendModules;
-          extraSystemConfig = ./nix/hosts/aqos-install-vm/vm-test-safety.nix;
+          extendModules = (self.nixosConfigurations."ouros-install-vm-${layout}").extendModules;
+          extraSystemConfig = ./nix/hosts/ouros-install-vm/vm-test-safety.nix;
           inherit extraTestScript;
           # `machine` here is the REBOOTED (post-install) VM with a real
           # Python test-driver connection — unlike aqos-vm-dogfood.sh's
           # headless `-nographic` qemu, which has to scrape /dev/console.
           bootCommands = ''
-            machine.wait_for_unit("aqos-install-vm-dogfood-marker.service")
-            machine.succeed("journalctl -u aqos-install-vm-dogfood-marker.service | grep -q 'golden_marker=hyperfine-ok'")
+            machine.wait_for_unit("ouros-install-vm-dogfood-marker.service")
+            machine.succeed("journalctl -u ouros-install-vm-dogfood-marker.service | grep -q 'golden_marker=hyperfine-ok'")
           '';
         };
     in {
       treefmt = treefmtEval.config.build.check self;
       vm-smoke = import ./nix/tests/smoke.nix {pkgs = checkPkgs;};
-      aqos-install-vm-disko-plain = mkInstallVmDiskoTest {
+      ouros-install-vm-disko-plain = mkInstallVmDiskoTest {
         layout = "plain";
         extraTestScript = ''
           machine.succeed("mountpoint /");
         '';
       };
-      aqos-install-vm-disko-luks = mkInstallVmDiskoTest {
+      ouros-install-vm-disko-luks = mkInstallVmDiskoTest {
         layout = "luks";
         extraTestScript = ''
           machine.succeed("cryptsetup isLuks /dev/vda2");

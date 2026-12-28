@@ -45,7 +45,7 @@ def _build_fixture(base: Path) -> tuple[Path, Path, Path, Path]:
     (repo / ".beads" / "issues.jsonl").write_text('{"id":"demo-1","status":"open"}\n', encoding="utf-8")
     (repo / "config").mkdir(parents=True)
     shutil.copy2(COORDINATOR_CFG, repo / "config" / "model-coordinator.json")
-    (repo / "flake.nix").write_text("# stub aqos-install-vm-luks\n", encoding="utf-8")
+    (repo / "flake.nix").write_text("# stub ouros-install-vm-luks\n", encoding="utf-8")
 
     ai_stack = base / "ai-stack"
     ai_stack.mkdir()

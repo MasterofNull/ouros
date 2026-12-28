@@ -1,6 +1,6 @@
 {...}:
 # ---------------------------------------------------------------------------
-# Placeholder hardware configuration for the aqos-vm dogfood host.
+# Placeholder hardware configuration for the ouros-vm dogfood host.
 #
 # This host is never installed on real hardware — it only exists to be built
 # with `nixos-rebuild build-vm`, which synthesizes its own virtual disk/boot

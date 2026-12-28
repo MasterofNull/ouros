@@ -17,7 +17,7 @@ set -euo pipefail
 #   scripts/testing/aqos-vm-dogfood.sh --full      # Step A + Step B (owner/CI activation run)
 #
 # Env overrides:
-#   AQOS_VM_HOST            nixosConfigurations attr to target (default: aqos-vm)
+#   AQOS_VM_HOST            nixosConfigurations attr to target (default: ouros-vm)
 #   AQOS_VM_EVAL_TIMEOUT    seconds allowed for `nix eval` (default: 300)
 #   AQOS_VM_BUILD_TIMEOUT   seconds allowed for `nixos-rebuild build-vm` (default: 1800)
 #   AQOS_VM_BOOT_TIMEOUT    seconds allowed for the VM to reach the boot marker (default: 180)
@@ -25,7 +25,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 
-HOST="${AQOS_VM_HOST:-aqos-vm}"
+HOST="${AQOS_VM_HOST:-ouros-vm}"
 FLAKE_TARGET=".#nixosConfigurations.${HOST}"
 EVAL_TIMEOUT="${AQOS_VM_EVAL_TIMEOUT:-300}"
 BUILD_TIMEOUT="${AQOS_VM_BUILD_TIMEOUT:-1800}"
@@ -62,7 +62,7 @@ STEP_A_STATUS="not-run"
 STEP_B_STATUS="not-run"
 
 # ---------------------------------------------------------------------------
-# Step A (cheap, always): .#aqos-vm must EVALUATE as a real nixosConfiguration,
+# Step A (cheap, always): .#ouros-vm must EVALUATE as a real nixosConfiguration,
 # and the golden profile's packages must actually be present in the resolved
 # environment.systemPackages — a host that only fails at full build is not
 # an acceptable target for this harness.
@@ -141,7 +141,7 @@ step_b() {
   fi
 
   local work_dir
-  work_dir="$(mktemp -d "${TMPDIR:-/tmp}/aqos-vm-dogfood.XXXXXX")"
+  work_dir="$(mktemp -d "${TMPDIR:-/tmp}/ouros-vm-dogfood.XXXXXX")"
   trap 'rm -rf "${work_dir}"' RETURN
 
   # NixOS 26.05's nixos-rebuild (Python) dropped the Perl `-o` flag; build the VM
@@ -167,7 +167,7 @@ step_b() {
   info "step B: booting ${runvm} headless (-nographic), boot timeout ${BOOT_TIMEOUT}s"
   local vm_log="${work_dir}/vm.log"
   : >"${vm_log}"
-  QEMU_OPTS="-nographic -no-reboot" QEMU_KERNEL_PARAMS="console=ttyS0" \
+  OUROS_VM_WORKTREE="${REPO_ROOT}" QEMU_OPTS="-nographic -no-reboot" QEMU_KERNEL_PARAMS="console=ttyS0" \
     "${runvm}" >"${vm_log}" 2>&1 &
   local vm_pid=$!
 
@@ -207,4 +207,4 @@ step_b() {
 step_a
 step_b
 
-echo "ACTIVATION-AUDIT: aqos-vm-dogfood host=${HOST} step_a=${STEP_A_STATUS} step_b=${STEP_B_STATUS} sudo=never disposable=true"
+echo "ACTIVATION-AUDIT: ouros-vm-dogfood host=${HOST} step_a=${STEP_A_STATUS} step_b=${STEP_B_STATUS} sudo=never disposable=true"

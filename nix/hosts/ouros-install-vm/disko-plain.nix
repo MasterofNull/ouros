@@ -1,6 +1,6 @@
 # Test-only disko device tree for inputs.disko.lib.testLib.makeDiskoTest
-# (see flake.nix checks.x86_64-linux.aqos-install-vm-disko-plain and
-# scripts/testing/aqos-install-vm-dogfood.sh).
+# (see flake.nix checks.x86_64-linux.ouros-install-vm-disko-plain and
+# scripts/testing/ouros-install-vm-dogfood.sh).
 #
 # Mirrors the PRODUCTION plain layout at
 # nix/modules/disk/gpt-efi-ext4.nix (ESP + ext4 root) exactly, but as a
