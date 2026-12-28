@@ -10328,6 +10328,25 @@ _MONITORED_SUBSYSTEMS = [
 ]
 
 
+_traffic_samples: dict[str, tuple[float, float]] = {}
+_traffic_lock = threading.Lock()
+
+
+def _counter_advanced(unit: str, value: float | None, *, cpu: bool = False) -> bool:
+    with _traffic_lock:
+        now = time.monotonic()
+        previous = _traffic_samples.pop(unit, None)
+        if value is None:
+            return False
+        _traffic_samples[unit] = (now, value)
+        if previous is None or not 0 < now - previous[0] <= 60:
+            return False
+        delta = value - previous[1]
+        if cpu:
+            return delta / (now - previous[0]) >= 0.01
+        return delta >= 1
+
+
 def _collect_subsystem_traffic() -> dict[str, Any]:
     """Classify each daemon honestly as ACTIVE_TRAFFIC, IDLE_HEARTBEAT, or DOWN (Rule 23)."""
     nats_in_msgs: int | None = None
@@ -10375,17 +10394,20 @@ def _collect_subsystem_traffic() -> dict[str, Any]:
                     kv[k.strip()] = v.strip()
             active_state = kv.get("ActiveState", "unknown")
             mem_raw = kv.get("MemoryCurrent", "0")
-            cpu_raw = kv.get("CPUUsageNSec", "0")
+            cpu_raw = kv.get("CPUUsageNSec", "")
             mem_mb = int(mem_raw) // (1024 * 1024) if mem_raw.isdigit() else 0
+            cpu_sample = int(cpu_raw) / 1_000_000_000 if cpu_raw.isdigit() else None
             cpu_s = int(cpu_raw) // 1_000_000_000 if cpu_raw.isdigit() else 0
         except Exception:
             active_state, mem_mb, cpu_s = "unknown", 0, 0
+            cpu_sample = None
 
+        cpu_active = _counter_advanced(unit, cpu_sample if active_state == "active" else None, cpu=True)
         if active_state != "active":
             traffic_state = "DOWN"
         elif unit == "ai-nats" and nats_in_msgs is not None:
-            traffic_state = "ACTIVE_TRAFFIC" if nats_in_msgs > 0 else "IDLE_HEARTBEAT"
-        elif cpu_s >= 60 or (unit in ("ai-ssh-tarpit", "auditd", "ai-audit-sidecar") and active_state == "active"):
+            traffic_state = "ACTIVE_TRAFFIC" if _counter_advanced("nats.in_msgs", nats_in_msgs) else "IDLE_HEARTBEAT"
+        elif cpu_active:
             traffic_state = "ACTIVE_TRAFFIC"
         else:
             traffic_state = "IDLE_HEARTBEAT"
