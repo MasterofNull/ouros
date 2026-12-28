@@ -2660,7 +2660,8 @@
         "scripts/testing/test-ouros-proto-sync.py",
         "scripts/testing/test-ouros-frontdoor-docs.py",
         "scripts/testing/test-peripherals-nix-module.py",
-        "scripts/testing/test-no-hardcoded-identity-ratchet.py"
+        "scripts/testing/test-no-hardcoded-identity-ratchet.py",
+        "scripts/testing/test-gherkin-hero-journeys.py"
       ]
     },
     {
