@@ -10,7 +10,7 @@ exposure). This tool does all of it in one owner command:
      never placed in argv/shell-history, and never written to a tracked file — it goes straight into
      SOPS via sops's own EDITOR hook (a 0600 temp on tmpfs, shredded after).
   2. Writes the PUBLIC key + key_id into the target verifier allowlist JSON and bumps its revision.
-3. Prints a rebuild reminder after provisioning.
+  3. Prints a rebuild reminder after provisioning.
 
 The agent that authored this script never runs it with real key material — the private key only ever
 exists in the owner's own process and in SOPS/`/run/secrets`. This preserves the confined-authority
@@ -243,7 +243,11 @@ def main(argv=None) -> int:
         # rotation needs a DISTINCT key_id from the current active one
         key_id = f"{prefix}-{datetime.now(timezone.utc).strftime('%Y-%m-%d-%H%M')}"
 
+    print(f"  SOPS file: {sops_file}")
+    print(f"  Allowlist: {allowlist}")
+    print(f"  Key ID: {key_id}")
     if a.dry_run:
+        print("  Public key: generated during provisioning")
         print("[dry-run] would generate an Ed25519 keypair and update SOPS.")
         if a.rotate:
             print("[dry-run] would deprecate active keys and append a public key.")
@@ -263,7 +267,7 @@ def main(argv=None) -> int:
 
     print("aq-provision-signer-key: provisioned.")
     print("  configured SOPS entry:  [verified present, 64 hex]")
-    print("  Public key saved in the allowlist.")
+    print(f"  Public key: {pub}")
     print("NEXT: sudo nixos-rebuild switch --flake .#hyperd-ai-dev   (re-decrypts /run/secrets; a "
           "service restart does NOT), then the orchestrator re-validates the live mint round-trip.")
     return 0

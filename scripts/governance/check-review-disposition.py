@@ -351,7 +351,21 @@ def main():
     errors = evaluate(event)
     if errors:
         print("review-disposition FAILED:", file=sys.stderr)
-        sys.stderr.write("  - Review disposition validation failed.\n")
+        for error in errors:
+            if "receipt" in error.lower():
+                sys.stderr.write("  - Verify the review receipt.\n")
+            elif "head" in error.lower():
+                sys.stderr.write("  - Check the PR head commit.\n")
+            elif "disposition" in error.lower():
+                sys.stderr.write("  - Correct the review disposition.\n")
+            elif "section" in error.lower():
+                sys.stderr.write("  - Include the required review section.\n")
+            elif "verdict" in error.lower():
+                sys.stderr.write("  - Check the reviewer verdict.\n")
+            elif "sha" in error.lower():
+                sys.stderr.write("  - Verify the commit SHA.\n")
+            else:
+                sys.stderr.write("  - Review disposition validation failed.\n")
         print("See .github/pull_request_template.md for the required PR body fields.", file=sys.stderr)
         return 1
     print("review-disposition OK")

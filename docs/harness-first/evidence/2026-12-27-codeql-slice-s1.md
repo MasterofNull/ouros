@@ -38,3 +38,30 @@ Low — static constant log messages preserve exit codes and JSON status fields 
 ## Hint Feedback
 
 Bounded 4–5 file security PRs avoid multi-round review bottlenecks and clear GitHub Code Scanning alerts immediately.
+
+## S1 review follow-up
+
+```text
+$ python3 scripts/testing/test-kernel-containment-and-cred-radar.py
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.962s
+
+OK
+
+$ python3 scripts/testing/test-review-disposition-check.py
+----------------------------------------------------------------------
+Ran 55 tests in 10.296s
+
+OK
+
+$ python3 scripts/ai/aq-provision-signer-key --secret-name fixture --allowlist docs/harness-first/evidence/2026-12-27-codeql-slice-s1.md --sops-file docs/harness-first/evidence/2026-12-27-codeql-slice-s1.md --key-id fixture-id --dry-run
+  SOPS file: docs/harness-first/evidence/2026-12-27-codeql-slice-s1.md
+  Allowlist: docs/harness-first/evidence/2026-12-27-codeql-slice-s1.md
+  Key ID: fixture-id
+  Public key: generated during provisioning
+[dry-run] would generate an Ed25519 keypair and update SOPS.
+[dry-run] would set the public key in the allowlist.
+```
+
+Python compilation passed. Ruff reported 34 findings with identical counts per file and rule on HEAD. Basedpyright reported four errors in the signer usage hook and optional key ID handling.
