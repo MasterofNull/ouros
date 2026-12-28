@@ -231,7 +231,7 @@ class TestAgenticWorkspace(unittest.TestCase):
         cmd = [str(SCRIPTS_AI / "aq-workspace"), "--help"]
         res = self.run_command(cmd, capture_output=True, text=True, check=False)
         self.assertEqual(res.returncode, 0, f"aq-workspace --help failed: {res.stderr}")
-        self.assertIn("AQ-OS SOTA Agentic Workspace", res.stdout)
+        self.assertIn("Ouros Agentic Workspace", res.stdout)
         self.assertIn("Floating Panes Navigation", res.stdout)
         self.assertIn("Supported Models in Windows", res.stdout)
         self.assertFalse(Path(self.env["HOME"]).exists(), "--help must not create user home files")
