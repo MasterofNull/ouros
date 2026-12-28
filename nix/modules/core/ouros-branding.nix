@@ -124,6 +124,7 @@
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
       install -m 0755 ${../../../scripts/system/ouros-live-flush} "$out/bin/ouros-live-flush"
+      install -m 0755 ${../../../scripts/system/ouros-proto-sync} "$out/bin/ouros-proto-sync"
       patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"

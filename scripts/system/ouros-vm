@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Run or verify an ephemeral Ouros NixOS VM."""
 import argparse
+import contextlib
 import json
 import os
 import re
 import shlex
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -29,6 +32,7 @@ def parse(argv):
     verify_flags = sub.add_mutually_exclusive_group()
     verify_flags.add_argument("--list-host-tests", action="store_true")
     verify_flags.add_argument("--include-host-tests", action="store_true")
+    warm_parser(modes)
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.target):
         parser.error("invalid target")
@@ -84,7 +88,7 @@ def plan(args, root, config):
     result["stub_llm"] = args.stub_llm
     if args.stub_llm:
         result["stub_port"] = ports.get("llamaCpp")
-    if args.mode == "verify" or args.stub_llm:
+    if args.mode in ("verify", "start") or args.stub_llm:
         result.update(
                       ssh=["ssh", "-oIdentitiesOnly=yes", "-oBatchMode=yes", "-oConnectTimeout=3",
                            "-oStrictHostKeyChecking=accept-new", "-oUserKnownHostsFile=/dev/null",
@@ -139,7 +143,7 @@ server.serve_forever()
 """
 
 
-def verify(vm, spec):
+def verify(vm, spec, warm=False):
     deadline = time.monotonic() + 300
     while time.monotonic() < deadline:
         if vm.poll() is not None:
@@ -165,8 +169,12 @@ def verify(vm, spec):
         subprocess.run(spec["ssh"] + [f"log=$(mktemp) || exit 1; {command} </dev/null >$log 2>&1 & "
                        "pid=$!; until grep -qx ready \"$log\"; do kill -0 $pid || exit 1; sleep .1; done"],
                        check=True, timeout=15)
+        if warm:
+            return None
         if "receipt" not in spec:
             return vm.wait()
+    if warm:
+        return None
     results = []
     for command in spec["checks"]:
         try:
@@ -255,13 +263,177 @@ def launch(spec):
             disk.unlink(missing_ok=True)
 
 
-def main(argv):
-    args = parse(argv)
+def warm_parser(modes):
+    for mode in ("start", "status", "exec", "switch", "snapshot", "restore", "stop"):
+        sub = modes.add_parser(mode)
+        sub.add_argument("--target", default="ouros-vm-ai-dev")
+        if mode in ("start", "status", "switch", "stop"):
+            sub.add_argument("--json", action="store_true")
+        if mode in ("start", "switch", "snapshot", "restore"):
+            sub.add_argument("--dry-run", action="store_true")
+        if mode == "start":
+            sub.add_argument("--worktree", type=Path, default=os.getenv("OUROS_REPO_ROOT"))
+            sub.add_argument("--port-offset", type=int, default=10000)
+            sub.add_argument("--stub-llm", action="store_true")
+        elif mode == "switch":
+            sub.add_argument("--flake-target", default="ouros-vm-ai-dev")
+            sub.add_argument("--no-flush", action="store_true")
+            sub.add_argument("--worktree", type=Path)
+            sub.add_argument("--sync", action="store_true")
+        elif mode == "exec":
+            sub.add_argument("--timeout", type=int, default=120)
+            sub.add_argument("command", nargs=argparse.REMAINDER)
+        elif mode in ("snapshot", "restore"):
+            sub.add_argument("name")
+
+
+def alive(state):
+    if not state:
+        return False
+    try:
+        fields = Path(f"/proc/{state['pid']}/stat").read_text().rsplit(")", 1)[1].split()
+        return fields[0] != "Z" and fields[19] == state["birth"]
+    except FileNotFoundError:
+        return False
+
+
+def monitor(path, command):
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(120)
+        sock.connect(path)
+        with sock.makefile("rb") as stream:
+            def reply():
+                data = bytearray()
+                while not data.endswith(b"(qemu) "):
+                    chunk = stream.read(1)
+                    if not chunk:
+                        raise ValueError("monitor disconnected")
+                    data.extend(chunk)
+                return data.decode()
+
+            reply()
+            sock.sendall((command + "\n").encode())
+            output = reply()
+            if output.split("\n", 1)[-1].strip() != "(qemu)":
+                raise ValueError(output)
+
+
+def stop_vm(state, file, key):
+    if alive(state):
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            subprocess.run(state["ssh"] + ["sudo -n poweroff"], timeout=10, check=False)
+        for sig in (signal.SIGTERM, signal.SIGKILL, None):
+            for _ in range(50):
+                if not alive(state):
+                    break
+                time.sleep(.2)
+            if alive(state) and sig:
+                os.kill(state["pid"], sig)
+        if alive(state):
+            raise ValueError("VM still running")
+    public = Path(state["worktree"]) / ".ouros-vm-authorized-key"
+    if public.exists() and public.read_bytes() == key.with_suffix(".pub").read_bytes():
+        public.unlink()
+    file.unlink()
+    key.unlink()
+    key.with_suffix(".pub").unlink()
+
+
+def warm(args):
+    directory = Path(os.getenv("OUROS_VM_STATE_DIR", Path.home() / ".cache/ouros-vm/daemon")).resolve() / args.target
+    file = directory / "state.json"
+    key = directory / "identity"
+    state = json.loads(file.read_text()) if file.exists() else {}
+    running = alive(state)
+    mode = args.mode
+    if mode == "status":
+        print(json.dumps(dict(running=running, target=args.target, **{
+            field: state.get(field) for field in ("pid", "ssh_port", "worktree", "disk")})))
+        return 0
+    if mode == "start":
+        if state:
+            raise ValueError("existing state, stop first")
+        args.cache = False
+        spec, root = prepare(args)
+        sock = directory / "monitor.sock"
+        if not re.fullmatch(r"[a-zA-Z0-9_./-]+", str(sock)):
+            raise ValueError("unsafe monitor path")
+        disk = directory / "disk.qcow2"
+        spec["env"].update(NIX_DISK_IMAGE=str(disk),
+                           QEMU_OPTS=f"-display none -monitor unix:{sock},server,nowait")
+        spec["ssh"][1:1] = ["-i", str(key)]
+        if args.dry_run:
+            print(json.dumps(spec))
+            return 0
+        subprocess.run(spec["build"], cwd=root, check=True, stdout=sys.stderr)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        public = root / ".ouros-vm-authorized-key"
+        with public.open("xb") as out:
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            key.chmod(0o600)
+            out.write(key.with_suffix(".pub").read_bytes())
+        with (directory / "vm.log").open("ab") as log:
+            vm = subprocess.Popen(spec["launch"], env={**os.environ, **spec["env"]},
+                                  stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        birth = Path(f"/proc/{vm.pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+        state = {"pid": vm.pid, "birth": birth, "ssh_port": args.port_offset + 2222, "monitor_sock": str(sock),
+                     "worktree": str(root), "target": args.target, "user": spec["ssh"][-2], "disk": str(disk), "ssh": spec["ssh"]}
+        file.write_text(json.dumps(state))
+        try:
+            verify(vm, spec, warm=True)
+        except Exception:
+            stop_vm(state, file, key)
+            raise
+        print(json.dumps(state))
+        return 0
+    if mode == "stop":
+        if state:
+            stop_vm(state, file, key)
+        print(json.dumps({"running": False, "target": args.target}))
+        return 0
+    if mode in ("snapshot", "restore"):
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,48}", args.name):
+            raise ValueError("invalid snapshot name")
+        command = ("savevm " if mode == "snapshot" else "loadvm ") + args.name
+        if args.dry_run:
+            print(command)
+            return 0
+        if not running:
+            raise ValueError("VM stopped")
+        monitor(state["monitor_sock"], command)
+        return 0
+    if mode == "switch":
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", args.flake_target):
+            raise ValueError("invalid flake target")
+        command = "sudo -n nixos-rebuild switch --flake /mnt/worktree#" + args.flake_target
+        if not args.no_flush:
+            command += " && ouros-live-flush --json"
+        plan = {"command": command, "target": args.target}
+        if args.sync:
+            root = args.worktree or Path(state.get("worktree") or repo_root())
+            plan["sync"] = ["scripts/system/ouros-proto-sync", "--worktree", str(root.resolve()), "--json"]
+        if args.dry_run:
+            print(json.dumps(plan))
+            return 0
+        if args.sync and running:
+            result = subprocess.run(plan["sync"], cwd=repo_root(), check=False)
+            if result.returncode:
+                return result.returncode
+        timeout = 1800
+    else:
+        words = args.command[1:] if args.command[:1] == ["--"] else args.command
+        if not words or args.timeout <= 0:
+            raise ValueError("expected command and positive timeout")
+        command = shlex.join(words)
+        timeout = args.timeout
+    if not running:
+        raise ValueError("VM stopped")
+    return subprocess.run(state["ssh"] + [command], timeout=timeout, check=False).returncode
+
+
+def prepare(args):
     root = args.worktree or repo_root()
     root = root.resolve(strict=True)
-    if args.mode == "verify" and args.list_host_tests:
-        print(json.dumps(host_tests(root), indent=2))
-        return 0
     if not (root / "flake.nix").is_file():
         raise ValueError("missing flake.nix")
     attr = f".#nixosConfigurations.{args.target}.config"
@@ -273,7 +445,17 @@ def main(argv):
     }"""
     config = json.loads(subprocess.check_output(
         ["nix", "eval", "--no-update-lock-file", "--json", attr, "--apply", expression], cwd=root))
-    spec = plan(args, root, config)
+    return plan(args, root, config), root
+
+
+def main(argv):
+    args = parse(argv)
+    if args.mode not in ("dev", "verify"):
+        return warm(args)
+    if args.mode == "verify" and args.list_host_tests:
+        print(json.dumps(host_tests((args.worktree or repo_root()).resolve(strict=True)), indent=2))
+        return 0
+    spec, root = prepare(args)
     if args.dry_run:
         print(json.dumps(spec, indent=2))
         return 0
@@ -308,5 +490,5 @@ def main(argv):
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(str(error))

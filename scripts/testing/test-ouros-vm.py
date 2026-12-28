@@ -171,5 +171,52 @@ class VMTest(unittest.TestCase):
         self.assertFalse(disk.exists())
 
 
+class WarmTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, OUROS_VM_STATE_DIR=temp.name)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def output(self, *args):
+        with patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(cli["main"](args), 0)
+            return json.loads(out.getvalue())
+
+    def test_start(self):
+        (self.root / "flake.nix").touch()
+        with patch("subprocess.check_output", return_value=json.dumps(config)):
+            spec = self.output("start", "--worktree", str(self.root), "--dry-run")
+        self.assertIn("monitor.sock", spec["env"]["QEMU_OPTS"])
+        self.assertFalse((self.root / "ouros-vm-ai-dev").exists())
+
+    def test_status_switch(self):
+        self.assertFalse(self.output("status")["running"])
+        self.assertIn("ouros-live-flush", self.output("switch", "--dry-run")["command"])
+
+    def test_switch_sync_plan(self):
+        plan = self.output("switch", "--sync", "--dry-run", "--worktree", str(self.root))
+        self.assertEqual(plan["sync"], [
+            "scripts/system/ouros-proto-sync", "--worktree", str(self.root.resolve()), "--json",
+        ])
+
+    def test_names(self):
+        for mode in ("snapshot", "restore"):
+            for name in ("bad;cmd", "bad\ncmd", "x"*49):
+                with self.assertRaises(ValueError):
+                    cli["main"]([mode, name, "--dry-run"])
+
+    def test_exec(self):
+        folder = self.root / "ouros-vm-ai-dev"
+        folder.mkdir()
+        (folder / "state.json").write_text(json.dumps({"ssh": ["ssh", "-i", "identity"]}))
+        with patch.dict(cli["main"].__globals__, alive=Mock(return_value=True)), patch("subprocess.run") as run:
+            cli["main"](["exec", "--", "sudo", "-n", "echo", "a;b"])
+            run.assert_called_once_with(["ssh", "-i", "identity", "sudo -n echo 'a;b'"],
+                                        timeout=120, check=False)
+
+
 if __name__ == "__main__":
     unittest.main()
