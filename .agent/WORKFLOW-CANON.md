@@ -1030,7 +1030,7 @@ way so any other lane can resume, finish, review, or hand off a slice when a ses
 token limit is hit, or a lane is unavailable. These steps were previously held only in one lane's private
 memory; that is why another lane committed straight into the main checkout. They are canon now.
 
-- **Owner Prototype-First SOP (2026-12-21)** — Prototype freely across slices in isolated `proto/*` worktrees. After the owner switches locally, validate live and run Tier-0 and CI. Land cohesive PRs of 15–30 files into `main` via `aq-land` in 1–2 review rounds.
+- **Owner Prototype-First SOP (2026-12-21)** — Prototype freely across slices in isolated `proto/*` worktrees. Validate `host-hardware` prototypes live after the owner switches locally. The Two-Lane split below allows autonomous `vm-verifiable` landing via `scripts/system/ouros-vm verify` and `aq-land --auto-merge`. Run Tier-0 and CI for both lanes. Land cohesive PRs of 15–30 files into `main` via `aq-land` in 1–2 review rounds.
 
 - **Two-Lane Verification Split** — Iterate and land `vm-verifiable` changes autonomously via `scripts/system/ouros-vm verify` and `aq-land --auto-merge` without host sudo rebuilds.
   Classify as `vm-verifiable` only when the full runtime surface executes in the ephemeral QEMU/KVM guest without host GPU/APU, real local LLM inference, kernel or hardware drivers, or host-only desktop services.

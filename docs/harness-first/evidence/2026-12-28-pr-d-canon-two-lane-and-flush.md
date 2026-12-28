@@ -21,9 +21,18 @@ Codify the Prototype-First `proto/*` workflow, post-switch `ouros-live-flush --j
 - `git diff --cached --check`
 
 ## Validation Evidence
-- `scripts/governance/canon-compile.py --write && python3 scripts/governance/canon-compile.py --check`: exit 0 (deterministic compilation verified)
-- All 6 agent instruction files strictly under 24,000 bytes (largest `.agent/CODEX.md` at 23,961 bytes; `CLAUDE.md` at 23,954 bytes)
-- `git diff --cached --check`: PASS
+```text
+$ python3 scripts/governance/canon-compile.py --check
+OK: no canon drift
+$ wc -c CLAUDE.md .claude/CLAUDE.md AGENTS.md .agent/CODEX.md .agent/GEMINI.md .agent/LOCAL-AGENT.md
+ 23968 CLAUDE.md
+ 23968 .claude/CLAUDE.md
+ 23747 AGENTS.md
+ 23975 .agent/CODEX.md
+ 23945 .agent/GEMINI.md
+ 23327 .agent/LOCAL-AGENT.md
+142930 total
+```
 - Prerequisite tooling already merged onto `main`: `scripts/system/ouros-vm` (PR #1073), `scripts/system/ouros-live-flush` + `scripts/system/ouros-review-escape` (PR #1075) and `scripts/ai/aq-land`
 
 ## Rollback Plan
@@ -32,5 +41,5 @@ Codify the Prototype-First `proto/*` workflow, post-switch `ouros-live-flush --j
 ## Residual Risk
 - None: pure canonical instruction update matching tooling already merged on `main`.
 
-## Hint Feedback
+- Policy governs lane classification. `scripts/system/ouros-vm` does not yet check eligibility programmatically, so a reviewer could misclassify host-dependent work.
 - Landing PR D strictly after PR #1073 and PR #1075 guarantees every CLI referenced in canon (`scripts/system/ouros-vm`, `ouros-live-flush`, `ouros-review-escape`, `scripts/ai/aq-land`) exists on `main`.
