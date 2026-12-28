@@ -5,11 +5,17 @@ way so any other lane can resume, finish, review, or hand off a slice when a ses
 token limit is hit, or a lane is unavailable. These steps were previously held only in one lane's private
 memory; that is why another lane committed straight into the main checkout. They are canon now.
 
-- **Owner Prototype-First SOP (2026-12-21)** — Rapid multi-agent prototyping in isolated worktrees → owner rebuilds and switches locally → validate live while active → full Tier-0 and CI vetting and PR to main.
+- **Owner Prototype-First SOP (2026-12-21)** — Prototype freely across slices in isolated `proto/*` worktrees. Validate `host-hardware` prototypes live after the owner switches locally. The Two-Lane split below allows autonomous `vm-verifiable` landing via `scripts/system/ouros-vm verify` and `aq-land --auto-merge`. Run Tier-0 and CI for both lanes. Land cohesive PRs of 15–30 files into `main` via `aq-land` in 1–2 review rounds.
+
+- **Two-Lane Verification Split** — Iterate and land `vm-verifiable` changes autonomously via `scripts/system/ouros-vm verify` and `aq-land --auto-merge` without host sudo rebuilds.
+  Classify as `vm-verifiable` only when the full runtime surface executes in the ephemeral QEMU/KVM guest without host GPU/APU, real local LLM inference, kernel or hardware drivers, or host-only desktop services.
+  Changes requiring any of these, including real `llama.cpp` inference, are `host-hardware`. Batch them on `proto/*` for owner switch and live flush.
+- **Concurrency Cap** — At most one `aq-land`/tier0, one `scripts/system/ouros-vm`/nix build and two Codex workers. Keep host load < 10.
+- **Frontier-First SOTA** — Check `frontier-radar-registry.json`, aq-hints and AIDB for hardened patterns before features, upgrades and fixes. Explore simpler novel advances.
 
 ### 1. Isolate every slice
 - One branch + one git worktree per slice, created from `origin/main`:
-  `git fetch origin && git worktree add -b <type>/<slug>-<YYYYMMDD> <scratch>/wt-<slug> origin/main`.
+  `git fetch origin && git worktree add -b proto/<slug>-<YYYYMMDD> <scratch>/wt-<slug> origin/main`.
 - Never edit or commit tracked files in the main checkout. A modified tracked file there blocks the
   `nixos-rebuild` checkout-fresh guard and collides with other lanes' work. The only exceptions are the
   append-only logs (`.agent/collaboration/PULSE.log`, `.agent/memory/issues-backlog.md`), which the
@@ -24,7 +30,7 @@ memory; that is why another lane committed straight into the main checkout. They
   do not commit regenerated copies.
 
 ### 3. Land by pull request only
-- Land through `scripts/ai/aq-land` (gate, merge main, independent review of that exact head, push, PR, off-branch
+- Land through `aq-land` (gate, merge main, independent review of that exact head, push, PR, off-branch
   receipt, wait for checks, merge). One landing at a time; a re-run resumes after a kill without a second PR,
   review or receipt; a stalled or quota-limited review lane falls through to the next eligible independent lane
   and the substitution is recorded in the PR body. Never push to `main`.
@@ -62,7 +68,7 @@ tested. A slice is finished only after these four steps, in this order:
    A feature merged default-off is not finished until its enable lands. A feature that stays off by design
    (opt-in) needs a recorded owner decision with the reason, e.g. `enable: null` in
    `config/activation-manifest.json`.
-2. Rebuild: the owner runs `scripts/maintenance/aq-update` (on demand): it syncs the checkout and stops there when no
+2. Validate: rebuild the guest for VM verification. For host deployment, the owner runs `scripts/maintenance/aq-update` (on demand): it syncs the checkout and stops there when no
    Nix-affecting file changed since the deployed revision; otherwise it refreshes every flake input in a worktree, verifies
    with CI's commands, lands the lock through `aq-land`, then runs `scripts/maintenance/aq-deploy-current`
    (fetch, ff-only pull, deploy guard, system and home-manager switch, then verifies the running revision equals
@@ -70,11 +76,14 @@ tested. A slice is finished only after these four steps, in this order:
    --dry-run` changes nothing; `--resume` continues after an interruption. Flake lock refreshes
    arrive only as flake-refresh PRs; never run `nix flake update` in the main checkout. Runtime jobs never
    write tracked files.
-3. Validate: on the enabled, rebuilt system, record a Definition-of-Done attestation with real commands and
+   After every `nixos-rebuild switch`, run `ouros-live-flush --json` from `/tmp` using installed `/run/current-system/sw/bin/ouros-*` binaries. Require successful checks against real HTTP routes, zero failed units and a passing `ouros-boot-verify.service` receipt for that switch.
+   Ingest every `REQUEST_CHANGES` escape via `ouros-review-escape record` and add a live flush guard that catches the defect.
+   On the enabled, rebuilt system, record a Definition-of-Done attestation with real commands and
    output for "turned on" and "validated", plus the observable and intervenable surfaces. A dimension without
    evidence is `MISSING:` or a dated deferral, never a pass.
-4. Review: a lane other than the author reviews the attestation against the live system, not the diff, and its
-   verdict is stored with the attestation. Then only the owner grants activation (owner-signed grant,
+3. Review: a lane other than the author reviews the attestation against the live system, not the diff, and its
+   verdict is stored with the attestation.
+4. Only the owner grants activation (owner-signed grant,
    `.agents/plans/system-integrity-recovery/ACTIVATION-PIPELINE.md`); agents never write grants.
 - Run tools and delegations from code at `origin/main`. A stale checkout silently runs old code and old
   guards (2026-10-29: the main checkout was 16 merged PRs behind and enforced an older Codex budget).
