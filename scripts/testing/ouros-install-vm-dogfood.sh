@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# aqos-install-vm-dogfood.sh — disko disk/install MECHANICS harness
+# ouros-install-vm-dogfood.sh — disko disk/install MECHANICS harness
 # (slice s1a, .agents/plans/aqos-installer-experience/
 # END-TO-END-BARE-METAL-PLAN.md).
 #
@@ -10,7 +10,7 @@ set -euo pipefail
 # it, and BOOT the result — for both a plain (gpt-efi-ext4) and a
 # LUKS-encrypted (gpt-luks-ext4) layout. Uses disko's own rootless in-VM
 # test framework (inputs.disko.lib.testLib.makeDiskoTest, wired as flake
-# checks in flake.nix: checks.x86_64-linux.aqos-install-vm-disko-{plain,luks}).
+# checks in flake.nix: checks.x86_64-linux.ouros-install-vm-disko-{plain,luks}).
 #
 # This is NOT scripts/testing/aqos-vm-dogfood.sh: that harness proves only
 # BOOT, via `nixos-rebuild build-vm`'s own self-synthesized disk — it never
@@ -19,9 +19,9 @@ set -euo pipefail
 # sandbox by disko's own test framework.
 #
 # Usage:
-#   scripts/testing/aqos-install-vm-dogfood.sh                       # Step A only (fast gate, both layouts)
-#   scripts/testing/aqos-install-vm-dogfood.sh --full                # Step A + Step B, both layouts
-#   scripts/testing/aqos-install-vm-dogfood.sh --full --layout plain # Step A + Step B, one layout only
+#   scripts/testing/ouros-install-vm-dogfood.sh                       # Step A only (fast gate, both layouts)
+#   scripts/testing/ouros-install-vm-dogfood.sh --full                # Step A + Step B, both layouts
+#   scripts/testing/ouros-install-vm-dogfood.sh --full --layout plain # Step A + Step B, one layout only
 #
 # Env overrides:
 #   AQOS_INSTALL_VM_EVAL_TIMEOUT    seconds allowed per `nix eval` (default: 300)
@@ -82,14 +82,14 @@ for l in "${ALL_LAYOUTS[@]}"; do
 done
 
 # ---------------------------------------------------------------------------
-# Step A (cheap, always): .#nixosConfigurations.aqos-install-vm-<layout> must
+# Step A (cheap, always): .#nixosConfigurations.ouros-install-vm-<layout> must
 # EVALUATE as a real nixosConfiguration with the requested disko layout —
 # proves the mySystem.disk.layout + golden-profile wiring resolves, before
 # paying for the heavy partition/install/boot proof in Step B.
 # ---------------------------------------------------------------------------
 step_a() {
   local layout="$1"
-  local host="aqos-install-vm-${layout}"
+  local host="ouros-install-vm-${layout}"
   local target=".#nixosConfigurations.${host}"
 
   if ! command -v nix >/dev/null 2>&1; then
@@ -125,7 +125,7 @@ ${errtext}
 # ---------------------------------------------------------------------------
 step_b() {
   local layout="$1"
-  local check="aqos-install-vm-disko-${layout}"
+  local check="ouros-install-vm-disko-${layout}"
   local target=".#checks.x86_64-linux.${check}"
 
   if [ "${FULL}" -ne 1 ]; then
@@ -145,7 +145,7 @@ step_b() {
   fi
 
   local work_dir
-  work_dir="$(mktemp -d "${TMPDIR:-/tmp}/aqos-install-vm-dogfood.XXXXXX")"
+  work_dir="$(mktemp -d "${TMPDIR:-/tmp}/ouros-install-vm-dogfood.XXXXXX")"
   trap 'rm -rf "${work_dir}"' RETURN
 
   local result_link="${work_dir}/result"
@@ -166,5 +166,5 @@ for layout in "${LAYOUTS[@]}"; do
 done
 
 for layout in "${ALL_LAYOUTS[@]}"; do
-  echo "ACTIVATION-AUDIT: aqos-install-vm-dogfood layout=${layout} step_a=${STEP_A_STATUS[$layout]} step_b=${STEP_B_STATUS[$layout]} sudo=never disposable=true"
+  echo "ACTIVATION-AUDIT: ouros-install-vm-dogfood layout=${layout} step_a=${STEP_A_STATUS[$layout]} step_b=${STEP_B_STATUS[$layout]} sudo=never disposable=true"
 done

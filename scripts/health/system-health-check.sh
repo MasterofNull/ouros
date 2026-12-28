@@ -2,8 +2,15 @@
 set -euo pipefail
 
 DETAILED=false
-for arg in "$@"; do
+profile=auto
+while (( $# )); do
+  arg=$1
+  shift
   case "$arg" in
+    --profile)
+      profile=${1:-}
+      [[ $profile == vm-clean || $profile == host ]] || exit 2
+      shift ;;
     --detailed|-v) DETAILED=true ;;
   esac
 done
@@ -13,11 +20,36 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../config/service-endpoints.sh"
 
 fail=0
+if [[ $profile == auto && ! -e /var/lib/llama-cpp/models/active.gguf ]] && systemd-detect-virt --vm --quiet; then
+  profile=vm-clean
+fi
+if [[ $profile == vm-clean ]]; then
+  if ! failed=$(systemctl --failed --plain --no-legend --no-pager) || [[ -n $failed ]]; then
+    printf 'FAIL failed units: %s\n' "$failed"
+    fail=1
+  fi
+fi
+declare -A skipped=()
 check_unit() {
   local unit="$1"
   if systemctl is-active --quiet "$unit"; then
     printf 'OK   %s\n' "$unit"
     return 0
+  fi
+  if [[ $profile == vm-clean ]]; then
+    case "$unit" in
+      postgresql.service|ai-aider-wrapper.service|ai-otel-collector.service|qdrant.service|redis-mcp.service|prometheus.service|prometheus-node-exporter.service) ;;
+      *)
+        local state
+        if state=$(systemctl show -p ActiveState --value "$unit") && [[ $state == inactive ]]; then
+          printf 'SKIP %s (vm-clean: no local GGUF/host DB)\n' "$unit"
+          skipped[$unit]=1
+          return
+        fi ;;
+    esac
+    printf 'FAIL %s inactive\n' "$unit"
+    fail=1
+    return
   fi
   local status_rc=0
   systemctl status "$unit" >/dev/null 2>&1 || status_rc=$?
@@ -79,12 +111,14 @@ check_http_json_field() {
 }
 
 check_http "Prometheus ready endpoint" "${PROMETHEUS_URL%/}/-/ready"
+if [[ ! ${skipped[command-center-dashboard-api.service]:-} ]]; then
 check_http "Dashboard API health endpoint" "${DASHBOARD_API_URL%/}/api/health"
 check_http "Dashboard SPA root" "${DASHBOARD_URL%/}/index.html"
 # Accept healthy or degraded — both mean the API is running; degraded just
 # means some optional service probe is off. Reject only "unhealthy"/"down".
 check_http "Dashboard aggregate endpoint" "${DASHBOARD_API_URL%/}/api/health/aggregate"
-if grep -qx "ai-switchboard.service" < <(systemctl list-unit-files --type=service --type=target 2>/dev/null | awk '{print $1}'); then
+fi
+if [[ ! ${skipped[ai-switchboard.service]:-} ]] && grep -qx "ai-switchboard.service" < <(systemctl list-unit-files --type=service --type=target 2>/dev/null | awk '{print $1}'); then
   check_http_json_field "AI switchboard health" "${SWITCHBOARD_URL%/}/health" '.status' 'ok'
 fi
 

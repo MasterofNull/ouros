@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Run or verify an ephemeral Ouros NixOS VM."""
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest="mode", required=True)
+    for mode in ("dev", "verify"):
+        sub = modes.add_parser(mode)
+        sub.add_argument("--worktree", type=Path, default=os.getenv("OUROS_REPO_ROOT"))
+        sub.add_argument("--target", default="ouros-vm-ai-dev")
+        sub.add_argument("--port-offset", type=int, default=10000)
+        sub.add_argument("--dry-run", action="store_true")
+        sub.add_argument("--stub-llm", action="store_true")
+        sub.add_argument("--no-cache", action="store_true")
+        sub.add_argument("--json", action="store_true")
+    verify_flags = sub.add_mutually_exclusive_group()
+    verify_flags.add_argument("--list-host-tests", action="store_true")
+    verify_flags.add_argument("--include-host-tests", action="store_true")
+    args = parser.parse_args(argv)
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.target):
+        parser.error("invalid target")
+    return args
+
+
+def repo_root() -> Path:
+    try:
+        return Path(subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"], text=True, stderr=subprocess.DEVNULL
+        ).strip())
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    parents = Path(__file__).resolve().parents
+    candidates = []
+    if configured := os.getenv("OUROS_REPO_ROOT"):
+        candidates.append(Path(configured))
+    candidates.extend([*parents[1:3], Path("/opt/ouros")])
+    for candidate in candidates:
+        if (candidate / "flake.nix").is_file():
+            return candidate
+    raise SystemExit("Cannot locate flake.nix. Set OUROS_REPO_ROOT to the repository root.")
+
+
+def host_tests(root):
+    manifest = json.loads((root / "config/ci-checks.json").read_text())
+    return sorted(entry["script"] for entry in manifest["test_exempt"]
+                  if entry["class"] == "live-service")
+
+
+def plan(args, root, config):
+    ports = config["ports"]
+    guests = [ports[key] for key in ("commandCenterApi", "mcpHybrid", "mcpAidb")]
+    forwards = [(port + args.port_offset, port) for port in guests]
+    ssh_port = args.port_offset + 2222
+    forwards.append((ssh_port, 22))
+    if any(not 1 <= host <= 65535 for host, _ in forwards) or len(dict(forwards)) != 4:
+        raise ValueError("invalid or overlapping forwarded ports")
+    slug = re.sub(r"[^a-zA-Z0-9_-]", "-", root.name)[:80]
+    disk = f"{tempfile.gettempdir()}/ouros-vm-{slug}-{os.getpid()}.qcow2"
+    network = ",".join(f"hostfwd=tcp:127.0.0.1:{host}-:{guest}" for host, guest in forwards)
+    env = {"OUROS_VM_WORKTREE": str(root), "NIX_DISK_IMAGE": disk, "QEMU_NET_OPTS": network,
+           "QEMU_OPTS": "-display none" if args.mode == "verify" else ""}
+    build = ["nix", "build", "--no-update-lock-file", "--no-link", "--print-out-paths",
+             f".#nixosConfigurations.{args.target}.config.system.build.vm"]
+    result: dict[str, Any] = {"worktree": str(root), "build": build, "env": env, "forwards": forwards,
+                  "launch": [f"{config['vm']}/bin/run-{config['hostname']}-vm"]}
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    result["base_disk"] = None if args.no_cache else str(
+        cache / "ouros" / "vm-base" / f"{Path(config['vm']).name}.qcow2"
+    )
+    result["stub_llm"] = args.stub_llm
+    if args.stub_llm:
+        result["stub_port"] = ports.get("llamaCpp")
+    if args.mode == "verify" or args.stub_llm:
+        result.update(
+                      ssh=["ssh", "-oIdentitiesOnly=yes", "-oBatchMode=yes", "-oConnectTimeout=3",
+                           "-oStrictHostKeyChecking=accept-new", "-oUserKnownHostsFile=/dev/null",
+                           "-p", str(ssh_port), "-l", config["user"], "127.0.0.1"],
+                      checks=["cd /mnt/worktree && " + command for command in (
+                          "systemctl --failed --no-pager --plain",
+                          "scripts/health/system-health-check.sh", "ouros grade"
+                      )])
+    if args.mode == "verify":
+        result["receipt"] = f"{tempfile.gettempdir()}/ouros-vm-verify-{slug}.json"
+        if not args.stub_llm:
+            result["checks"][1] += " --profile vm-clean"
+        if args.include_host_tests:
+            result["host_tests"] = host_tests(root)
+            for script in result["host_tests"]:
+                interpreter = "python3" if script.endswith(".py") else "bash"
+                result["checks"].append("cd /mnt/worktree && " + shlex.join([interpreter, script]))
+    return result
+
+
+STUB = """
+import json, sys, os
+from urllib.parse import urlparse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, data):
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path != "/health":
+            return self.send_error(404)
+        self.reply({"status": "ok"})
+
+    def do_POST(self):
+        if self.path != "/v1/chat/completions":
+            return self.send_error(404)
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.reply({"id": "stub", "object": "chat.completion", "created": 0,
+                    "model": "stub", "choices": [{"index": 0, "finish_reason": "stop",
+                    "message": {"role": "assistant", "content": "stub response"}}]})
+
+server = HTTPServer(("127.0.0.1", int(sys.argv[1] or urlparse(os.environ["LLAMA_CPP_URL"]).port)), Handler)
+print("ready", flush=True)
+server.serve_forever()
+"""
+
+
+def verify(vm, spec):
+    deadline = time.monotonic() + 300
+    while time.monotonic() < deadline:
+        if vm.poll() is not None:
+            raise RuntimeError("VM exited before SSH readiness")
+        ready = subprocess.run(spec["ssh"] + ["true"], check=False, capture_output=True, timeout=10)
+        if ready.returncode == 0:
+            break
+        time.sleep(2)
+    else:
+        raise RuntimeError("SSH readiness timed out")
+    try:  # noqa: SIM105
+        subprocess.run(spec["ssh"] + ["for _ in $(seq 1 25); do systemctl is-active --quiet postgresql.service && break; "
+                '[ "$(systemctl show -p ActiveState --value postgresql.service)" = "failed" ] && break; '
+                "sleep 1; done"],
+                check=False, timeout=30)
+    except subprocess.TimeoutExpired:
+        pass
+    if spec["stub_llm"]:
+        command = shlex.join(["python3", "-c", STUB, str(spec["stub_port"] or "")])
+        subprocess.run(spec["ssh"] + [f"log=$(mktemp) || exit 1; {command} </dev/null >$log 2>&1 & "
+                       "pid=$!; until grep -qx ready \"$log\"; do kill -0 $pid || exit 1; sleep .1; done"],
+                       check=True, timeout=15)
+        if "receipt" not in spec:
+            return vm.wait()
+    results = []
+    for command in spec["checks"]:
+        try:
+            check = subprocess.run(spec["ssh"] + [command], check=False, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            results.append({"command": command, "passed": False, "exit": None,
+                                "stdout": "", "stderr": "Timed out after 300 seconds"})
+            continue
+        passed = check.returncode == 0 and (not command.endswith("systemctl --failed --no-pager --plain") or
+                                           "0 loaded units listed" in check.stdout)
+        results.append({"command": command, "passed": passed, "exit": check.returncode,
+                            "stdout": check.stdout, "stderr": check.stderr})
+    return results
+
+
+def seed_disk(base: Path, disk: Path):
+    try:
+        if base.exists() or not disk.is_file() or not shutil.which("qemu-img"):
+            return
+        info = json.loads(subprocess.check_output(["qemu-img", "info", "--output=json", str(disk)]))
+        if info.get("format") != "qcow2" or info.get("backing-filename"):
+            return
+        base.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=base.parent) as directory:
+            staged = Path(directory) / base.name
+            shutil.copyfile(disk, staged)
+            if not base.exists():
+                os.replace(staged, base)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return
+
+
+def launch(spec):
+    disk = Path(spec["env"]["NIX_DISK_IMAGE"])
+    if os.path.lexists(disk):
+        raise FileExistsError(disk)
+    env = {**os.environ, **spec["env"]}
+    base = Path(spec["base_disk"]) if spec.get("base_disk") else None
+    clean = False
+    overlay = False
+    try:
+        if base and base.is_file() and shutil.which("qemu-img"):
+            try:
+                subprocess.run(["qemu-img", "create", "-f", "qcow2", "-b", str(base),
+                                "-F", "qcow2", str(disk)], check=True)
+                overlay = True
+            except (OSError, subprocess.SubprocessError):
+                disk.unlink(missing_ok=True)
+        if "ssh" not in spec:
+            status = subprocess.run(spec["launch"], env=env, check=False).returncode
+            clean = status == 0
+            return status
+        with tempfile.TemporaryDirectory() as directory:
+            key = Path(directory) / "identity"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            spec["ssh"][1:1] = ["-i", str(key)]
+            public = Path(spec["worktree"]) / ".ouros-vm-authorized-key"
+            with public.open("xb") as output:
+                output.write(key.with_suffix(".pub").read_bytes())
+            try:
+                vm = subprocess.Popen(spec["launch"], env=env, stdin=subprocess.DEVNULL if "receipt" in spec else None,
+                                      stdout=sys.stderr)
+                try:
+                    return verify(vm, spec)
+                finally:
+                    if vm.poll() is None:
+                        try:
+                            subprocess.run(spec["ssh"] + ["sudo -n poweroff"], timeout=10, check=False)
+                            clean = vm.wait(timeout=45) == 0
+                        except (OSError, subprocess.SubprocessError):
+                            vm.terminate()
+                    else:
+                        clean = vm.returncode == 0
+                    try:
+                        vm.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        vm.kill()
+                        vm.wait()
+            finally:
+                public.unlink()
+    finally:
+        try:
+            if clean and base and not overlay:
+                seed_disk(base, disk)
+        finally:
+            disk.unlink(missing_ok=True)
+
+
+def main(argv):
+    args = parse(argv)
+    root = args.worktree or repo_root()
+    root = root.resolve(strict=True)
+    if args.mode == "verify" and args.list_host_tests:
+        print(json.dumps(host_tests(root), indent=2))
+        return 0
+    if not (root / "flake.nix").is_file():
+        raise ValueError("missing flake.nix")
+    attr = f".#nixosConfigurations.{args.target}.config"
+    expression = """c: {
+      vm = c.system.build.vm.outPath;
+      hostname = c.networking.hostName;
+      user = c.mySystem.primaryUser;
+      ports = c.mySystem.ports;
+    }"""
+    config = json.loads(subprocess.check_output(
+        ["nix", "eval", "--no-update-lock-file", "--json", attr, "--apply", expression], cwd=root))
+    spec = plan(args, root, config)
+    if args.dry_run:
+        print(json.dumps(spec, indent=2))
+        return 0
+    subprocess.run(spec["build"], cwd=root, check=True, stdout=sys.stderr)
+    if args.mode == "dev":
+        status = launch(spec)
+        if not isinstance(status, int):
+            raise TypeError("expected VM exit status")
+        return status
+    results: list[dict[str, Any]] = []
+    try:
+        checks = launch(spec)
+        if not isinstance(checks, list):
+            raise TypeError("expected verification results")
+        results = checks
+        receipt = {"plan": spec, "results": results, "passed": all(item["passed"] for item in results)}
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        receipt = {"plan": spec, "passed": False, "error": str(error)}
+    with tempfile.NamedTemporaryFile(dir="/tmp", mode="w", delete=False) as output:
+        json.dump(receipt, output, indent=2)
+    os.replace(output.name, spec["receipt"])
+    if not args.json and "results" in receipt:
+        count = len(spec.get("host_tests", []))
+        if count:
+            for item in results[-count:]:
+                status = "PASS" if item["passed"] else "FAIL"
+                print(status, item["command"])
+    print(json.dumps(receipt) if args.json else spec["receipt"])
+    return int(not receipt["passed"])
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

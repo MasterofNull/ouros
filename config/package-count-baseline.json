@@ -1,46 +1,46 @@
 {
   "nixosTargets": {
-    "aqos-install-vm-ai-dev": 520,
-    "aqos-install-vm-gaming": 300,
-    "aqos-install-vm-luks": 353,
-    "aqos-install-vm-minimal": 175,
-    "aqos-install-vm-plain": 352,
-    "aqos-vm": 350,
-    "aqos-vm-ai-dev": 518,
-    "aqos-vm-gaming": 298,
-    "aqos-vm-minimal": 173,
     "hyperd-ai-dev": 547,
     "hyperd-gaming": 339,
-    "hyperd-minimal": 216
+    "hyperd-minimal": 216,
+    "ouros-install-vm-ai-dev": 520,
+    "ouros-install-vm-gaming": 300,
+    "ouros-install-vm-luks": 353,
+    "ouros-install-vm-minimal": 175,
+    "ouros-install-vm-plain": 352,
+    "ouros-vm": 353,
+    "ouros-vm-ai-dev": 521,
+    "ouros-vm-gaming": 301,
+    "ouros-vm-minimal": 177
   },
   "homeTargets": {
     "aqosvm": 80,
-    "aqosvm-aqos-install-vm": 80,
-    "aqosvm-aqos-vm": 80,
+    "aqosvm-ouros-install-vm": 80,
+    "aqosvm-ouros-vm": 80,
     "hyperd": 81,
     "hyperd-hyperd": 81
   },
   "combinedTargets": {
-    "aqos-install-vm-ai-dev": 600,
-    "aqos-install-vm-gaming": 380,
-    "aqos-install-vm-luks": 433,
-    "aqos-install-vm-minimal": 255,
-    "aqos-install-vm-plain": 432,
-    "aqos-vm": 430,
-    "aqos-vm-ai-dev": 598,
-    "aqos-vm-gaming": 378,
-    "aqos-vm-minimal": 253,
     "hyperd-ai-dev": 628,
     "hyperd-gaming": 420,
-    "hyperd-minimal": 297
+    "hyperd-minimal": 297,
+    "ouros-install-vm-ai-dev": 600,
+    "ouros-install-vm-gaming": 380,
+    "ouros-install-vm-luks": 433,
+    "ouros-install-vm-minimal": 255,
+    "ouros-install-vm-plain": 432,
+    "ouros-vm": 433,
+    "ouros-vm-ai-dev": 601,
+    "ouros-vm-gaming": 381,
+    "ouros-vm-minimal": 257
   },
   "summary": {
     "nixosTargetCount": 12,
     "homeTargetCount": 5,
     "systemPackages": {
-      "min": 173,
+      "min": 175,
       "max": 547,
-      "avg": 345.08
+      "avg": 346.17
     },
     "homePackages": {
       "min": 80,
@@ -48,9 +48,9 @@
       "avg": 80.40
     },
     "combinedPackages": {
-      "min": 253,
+      "min": 255,
       "max": 628,
-      "avg": 425.33
+      "avg": 426.42
     }
   }
 }

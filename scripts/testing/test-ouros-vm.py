@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Exercise VM planning and cleanup without starting QEMU."""
+import io
+import json
+import os
+import runpy
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, call, patch
+
+cli = runpy.run_path(str(Path(__file__).resolve().parents[1] / "system/ouros-vm"))
+config = {
+    "vm": "/example",
+    "hostname": "test",
+    "user": "guest",
+    "ports": {"commandCenterApi": 8889, "mcpHybrid": 8003, "mcpAidb": 8002},
+}
+
+
+class VMTest(unittest.TestCase):
+    def test_host_tests_from_tmp(self):
+        root = Path(__file__).resolve().parents[2]
+        output = subprocess.check_output(
+            [root / "scripts/system/ouros-vm", "verify", "--list-host-tests"],
+            cwd=tempfile.gettempdir(),
+            env={**os.environ, "OUROS_REPO_ROOT": str(root)},
+        )
+        self.assertEqual(json.loads(output), cli["host_tests"](root))
+
+    def test_plan(self):
+        args = cli["parse"](["dev", "--port-offset", "9000"])
+        self.assertEqual(args.target, "ouros-vm-ai-dev")
+        spec = cli["plan"](args, Path.cwd(), config)
+        self.assertEqual(spec["forwards"], [(17889, 8889), (17003, 8003), (17002, 8002), (11222, 22)])
+        self.assertEqual(Path(spec["env"]["NIX_DISK_IMAGE"]).parent, Path(tempfile.gettempdir()))
+
+    def test_dry_run(self):
+        with patch("subprocess.check_output", return_value=json.dumps(config)), \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            self.assertEqual(cli["main"](["verify", "--worktree", ".", "--dry-run", "--json"]), 0)
+            spec = json.loads(output.getvalue())
+            self.assertEqual(spec["env"]["QEMU_OPTS"], "-display none")
+            self.assertEqual(spec["forwards"][-1], [12222, 22])
+
+    def test_host_tests(self):
+        manifest = json.loads(Path("config/ci-checks.json").read_text())
+        expected = sorted(row["script"] for row in manifest["test_exempt"]
+                          if row["class"] == "live-service")
+        self.assertGreaterEqual(len(expected), 20)
+        with patch("subprocess.check_output", return_value=json.dumps(config)) as evaluate, \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            args = ["verify", "--worktree", "."]
+            self.assertEqual(cli["main"]([*args, "--list-host-tests"]), 0)
+            evaluate.assert_not_called()
+            self.assertEqual(json.loads(output.getvalue()), expected)
+            output.seek(0)
+            output.truncate()
+            self.assertEqual(cli["main"]([*args, "--dry-run", "--include-host-tests"]), 0)
+            spec = json.loads(output.getvalue())
+            self.assertEqual(spec["host_tests"], expected)
+            self.assertEqual([cmd.removeprefix("cd /mnt/worktree && ").split()[1] for cmd in spec["checks"][3:]], expected)
+
+    def test_verify_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            spec = cli["plan"](cli["parse"](["verify"]), Path(directory), config)
+            self.assertTrue(all(check.startswith("cd /mnt/worktree && ") for check in spec["checks"]))
+            spec["launch"] = ["false"]
+            with patch("subprocess.Popen", side_effect=RuntimeError), patch("subprocess.run") as generate:
+                def create_key(args, **kwargs):
+                    Path(args[-1] + ".pub").write_text("stub")
+
+                generate.side_effect = create_key
+                with self.assertRaises(RuntimeError):
+                    cli["launch"](spec)
+            self.assertEqual(spec["ssh"][1], "-i")
+            self.assertFalse(Path(spec["ssh"][2]).parent.exists())
+            self.assertFalse((Path(directory) / ".ouros-vm-authorized-key").exists())
+
+    def test_cache(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_CACHE_HOME=directory):
+            for mode in ("dev", "verify"):
+                spec = cli["plan"](cli["parse"]([mode, "--no-cache"]), Path.cwd(), config)
+                self.assertIsNone(spec["base_disk"])
+            spec = cli["plan"](cli["parse"](["dev"]), Path.cwd(), config)
+            base = Path(directory) / "ouros/vm-base/example.qcow2"
+            self.assertEqual(spec["base_disk"], str(base))
+            base.parent.mkdir(parents=True)
+            base.touch()
+            with patch("shutil.which", return_value="qemu-img"), patch("subprocess.run") as run:
+                cli["launch"](spec)
+                run.assert_any_call(["qemu-img", "create", "-f", "qcow2", "-b", str(base),
+                                     "-F", "qcow2", spec["env"]["NIX_DISK_IMAGE"]], check=True)
+
+    def test_boot_settle(self):
+        spec = cli["plan"](cli["parse"](["verify"]), Path.cwd(), config)
+        with patch("subprocess.run") as run:
+            run.return_value.returncode = 0
+            cli["verify"](Mock(poll=lambda: None), spec)
+            self.assertEqual(run.call_args_list[1], call(
+                spec["ssh"] + ["for _ in $(seq 1 25); do systemctl is-active --quiet postgresql.service && break; "
+                '[ "$(systemctl show -p ActiveState --value postgresql.service)" = "failed" ] && break; '
+                "sleep 1; done"],
+                check=False, timeout=30))
+
+    def test_cleanup(self):
+        spec = cli["plan"](cli["parse"](["dev"]), Path(tempfile.gettempdir()) / "test", config)
+        disk = Path(spec["env"]["NIX_DISK_IMAGE"])
+
+        def fail(*args, **kwargs):
+            disk.touch(exist_ok=False)
+            raise RuntimeError("launch failed")
+
+        with patch("subprocess.run", side_effect=fail), self.assertRaises(RuntimeError):
+            cli["launch"](spec)
+        self.assertFalse(disk.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,6 @@
 # Test-only disko device tree for inputs.disko.lib.testLib.makeDiskoTest
-# (see flake.nix checks.x86_64-linux.aqos-install-vm-disko-luks and
-# scripts/testing/aqos-install-vm-dogfood.sh).
+# (see flake.nix checks.x86_64-linux.ouros-install-vm-disko-luks and
+# scripts/testing/ouros-install-vm-dogfood.sh).
 #
 # Mirrors the PRODUCTION LUKS layout at nix/modules/disk/gpt-luks-ext4.nix
 # (ESP + LUKS -> ext4 root), with ONE deliberate difference: the production
@@ -12,7 +12,7 @@
 # NON-SECRET, TEST-ONLY key file that disko's own test framework
 # (nix-community/disko lib/tests.nix `makeDiskoTest`) pre-seeds with the
 # literal string "secretsecret" on both the installer machine and — via
-# nix/hosts/aqos-install-vm/vm-test-safety.nix's `boot.initrd.secrets` —
+# nix/hosts/ouros-install-vm/vm-test-safety.nix's `boot.initrd.secrets` —
 # the installed system's initrd, purely so `nix build` (rootless, no tty)
 # can drive `cryptsetup luksFormat`/`luksOpen` non-interactively end to end.
 #

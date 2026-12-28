@@ -925,7 +925,7 @@
       "live_caller": "nix/modules/core/ouros-branding.nix",
       "enable": null,
       "health_signal": "scripts/testing/aq-dr-drill:run_drill",
-      "state": "on: packaged in ouros-branding.nix (ourosAssetsPkg, mySystem.branding.enable defaults to true); runs 5 non-destructive resilience checks (aqos-install-vm-luks flake eval, boot generation rollback readiness, state inventory, live circuit-breaker/health probes, and in-memory Rule 18 lane failover simulation).",
+      "state": "on: packaged in ouros-branding.nix (ourosAssetsPkg, mySystem.branding.enable defaults to true); runs 5 non-destructive resilience checks (ouros-install-vm-luks flake eval, boot generation rollback readiness, state inventory, live circuit-breaker/health probes, and in-memory Rule 18 lane failover simulation).",
       "observed_by": "aq-dr-drill --json; scripts/testing/test-dr-drill.py",
       "consumers": [
         {
@@ -937,6 +937,27 @@
           "path": "scripts/testing/test-dr-drill.py",
           "kind": "test-only",
           "ref": "aq-dr-drill"
+        }
+      ]
+    },
+    {
+      "feature": "Clean-User Ouros VM & Install-VM Dogfood Gate (ouros-vm-dogfood-marker, ouros-install-vm-dogfood-marker, ouros-install-vm-ai-dev-factory-topology)",
+      "entrypoint": "scripts/system/ouros-vm",
+      "live_caller": "nix/hosts/ouros-vm/default.nix",
+      "enable": null,
+      "health_signal": "scripts/system/ouros-vm:verify",
+      "state": "on: disposable clean-user VM targets nix/hosts/ouros-vm and nix/hosts/ouros-install-vm emit fire-once boot-marker oneshots (ouros-vm-dogfood-marker, ouros-install-vm-dogfood-marker, ouros-install-vm-ai-dev-factory-topology) verified by scripts/system/ouros-vm verify and disko VM checks.",
+      "observed_by": "scripts/system/ouros-vm verify --json; scripts/testing/test-ouros-vm.py",
+      "consumers": [
+        {
+          "path": "scripts/system/ouros-vm",
+          "kind": "caller",
+          "ref": "ouros-vm-ai-dev"
+        },
+        {
+          "path": "scripts/testing/test-ouros-vm.py",
+          "kind": "test-only",
+          "ref": "ouros-vm"
         }
       ]
     },
