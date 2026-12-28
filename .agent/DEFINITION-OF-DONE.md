@@ -35,6 +35,38 @@ accurate; do NOT hand-edit status/% or the rendered charts (that fakes the very 
 honest). Enforced by `tier0.d/check-pm-tracker`. CANONICAL — Rule 16 parity: this addition must land in
 CLAUDE.md / .agent/CODEX.md / .agent/LOCAL-AGENT.md / .agent/GEMINI.md / .agent/WORKFLOW-CANON.md same cycle.
 
+## Live-Activation & Verification-Driven Completion Contract (SOTA 2026-12-28)
+
+Apply all six dimensions. Before editing, define three executable probes per work order with inputs, expected outcomes and exit codes. Retain commands, timestamps and results.
+
+1. Run the pre-failure probe on the baseline. Capture the intended failure and distinguish it from setup errors.
+2. Repeat that assertion against the activated Nix closure or installed package. Require success and verify the running executable resolves to that closure. Mocked CI and virtualenv results alone cannot qualify.
+3. Inject a controlled fault, unauthorized request or missing dependency. Assert safe rejection and absence of forbidden effects. Use disposable fixtures.
+
+### Work-Order Completion Matrix
+
+Choose the lane covering the entire runtime surface. Apply the triplet to each journey.
+
+| Change | VM proof | Host proof |
+| --- | --- | --- |
+| NixOS/systemd | Check unit state and exercise its job after guest switch | Verify installed unit and actual device operation |
+| API/daemon | Submit authenticated fixture and verify persisted result | Replay through deployed ingress and read back state |
+| CLI/Rust | From /tmp invoke installed binary and assert output and exit | Repeat from /tmp against host dependencies |
+| Dashboard | Playwright checks panel after guest event | Playwright verifies live host event updates panel |
+| Security/sandbox | Exercise permitted and blocked fixture paths | Verify effective host policy with isolated test identity |
+| Model/prompt | Run packaged harness against guest-supported backend and assert response schema | Run installed harness on actual accelerator and check task result |
+| Docs/canon | Check compiled parity and execute documented guest procedure | Verify installed guidance and replay host procedure |
+
+### Pre-review activation and promotion
+
+Before peer review, activate vm-verifiable slices with `ouros-vm switch` and run the work-order probes. Batch host-hardware slices on `proto/*` for an approved host switch, run the probes and require installed `ouros-live-flush --json` from /tmp.
+
+Record switch start and baseline alerts. Soak the canary for a declared 60–180 seconds. Require zero new alerts (ouros-alerts delta = 0), zero failed units and zero new occurrences in `journalctl --since <switch_ts>` of status=226/NAMESPACE, AppArmor="DENIED", ModuleNotFoundError, OOM-kill or stateful-DB format-skew errors. Check the entire window through soak end. Missing evidence or any breach blocks promotion.
+
+Bind independently wrapper-hashed receipts to `(git_sha, closure_path, passed_probes[], journal_clean)` with baseline failure evidence and soak results. Require matching receipts for ground-truth aq-pm-tracker promotion. Repeat after revision or closure changes. Record escaped runtime defects via `ouros-review-escape record` and add a permanent flush guard reproducing each defect.
+
+Keep flake.lock bumps out of proto/* feature branches. Use dedicated flake-review PRs and verify reader compatibility before switching between proto/* and main to prevent Redis RDB or Postgres on-disk format downgrades.
+
 ## Per-slice attestation (paste into the commit body AND the ACTIVATION-AUDIT row)
 
 ```
