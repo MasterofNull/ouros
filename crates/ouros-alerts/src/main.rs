@@ -132,6 +132,63 @@ impl<'a> Parser<'a> {
         Some(map)
     }
 }
+fn expiration(value: &str) -> Option<u64> {
+    let stamp = value
+        .strip_suffix('Z')
+        .or_else(|| value.strip_suffix("+00:00"))?;
+    let (date, time) = stamp.split_once('T')?;
+    let (year, rest) = date.split_once('-')?;
+    let (month, day) = rest.split_once('-')?;
+    let (hour, rest) = time.split_once(':')?;
+    let (minute, second) = rest.split_once(':')?;
+    let number = |part: &str, width| {
+        if part.len() == width && part.bytes().all(|b| b.is_ascii_digit()) {
+            part.parse::<u64>().ok()
+        } else {
+            None
+        }
+    };
+    let year = number(year, 4)?;
+    let month = number(month, 2)?;
+    let day = number(day, 2)?;
+    let hour = number(hour, 2)?;
+    let minute = number(minute, 2)?;
+    let second = number(second, 2)?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let lengths = [
+        31,
+        28 + u64::from(leap),
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if !(1..=12).contains(&month)
+        || day == 0
+        || day > lengths[month as usize - 1]
+        || hour >= 24
+        || minute >= 60
+        || second >= 60
+    {
+        return None;
+    }
+    if year < 1970 {
+        return Some(0);
+    }
+    let leap_days = |y: u64| y / 4 - y / 100 + y / 400;
+    let days = (year - 1970) * 365 + leap_days(year - 1) - leap_days(1969)
+        + lengths[..month as usize - 1].iter().sum::<u64>()
+        + day
+        - 1;
+    Some(days * 86400 + hour * 3600 + minute * 60 + second)
+}
+
 fn pending<'a>(input: &'a str, level: Option<&str>) -> Option<Vec<(String, String, &'a str)>> {
     let mut root = Parser(input);
     let fields = root.fields()?;
@@ -140,6 +197,10 @@ fn pending<'a>(input: &'a str, level: Option<&str>) -> Option<Vec<(String, Strin
     }
     let mut array = Parser(fields.get("alerts")?);
     array.take('[').then_some(())?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs());
     let mut rows = Vec::new();
     if !array.take(']') {
         loop {
@@ -152,7 +213,12 @@ fn pending<'a>(input: &'a str, level: Option<&str>) -> Option<Vec<(String, Strin
                     .unwrap_or_default()
             };
             let severity = field("severity");
-            if field("status") == "pending" && level.is_none_or(|l| l == severity) {
+            if field("status") == "pending"
+                && expiration(&field("expires_at"))
+                    .zip(now)
+                    .is_none_or(|(expiry, now)| expiry > now)
+                && level.is_none_or(|l| l == severity)
+            {
                 let line = ["id", "severity", "autonomy_boundary", "source", "title"]
                     .map(field)
                     .join("  ");
@@ -241,6 +307,13 @@ mod tests {
         .0
     }
     const DATA: &str = r#"{"alerts":[{"status":"approved"},{"status":"pending","severity":"high","title":"a\"b"}]}"#;
+    #[test]
+    fn expired_pending() {
+        let input = r#"{"alerts":[{"status":"pending","expires_at":"2000-01-01T00:00:00Z"}]}"#;
+        assert_eq!(cli(input, &["--count"]), "0");
+        assert_eq!(cli(input, &["--json"]), "[]");
+        assert_eq!(expiration("1970-01-02T00:00:00+00:00"), Some(86400));
+    }
     #[test]
     fn count() {
         assert_eq!(cli(DATA, &["--count"]), "1")
