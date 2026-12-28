@@ -26,14 +26,10 @@ set -euo pipefail
 REAL_SCRIPT="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd "$(dirname "$REAL_SCRIPT")" && pwd)"
 
-if [ -f "${SCRIPT_DIR}/../../config/zellij/aq-agentic-workspace.kdl" ]; then
-  REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-elif [ -n "${AQ_REPO_ROOT:-}" ] && [ -d "${AQ_REPO_ROOT}" ]; then
-  REPO_ROOT="${AQ_REPO_ROOT}"
-elif git rev-parse --show-toplevel &>/dev/null && [ -f "$(git rev-parse --show-toplevel)/config/zellij/aq-agentic-workspace.kdl" ]; then
-  REPO_ROOT="$(git rev-parse --show-toplevel)"
-elif [ -d "/home/hyperd/Documents/NixOS-Dev-Quick-Deploy" ]; then
-  REPO_ROOT="/home/hyperd/Documents/NixOS-Dev-Quick-Deploy"
+if [[ -n ${OUROS_REPO_ROOT:-} ]]; then
+  REPO_ROOT="$OUROS_REPO_ROOT"
+elif [[ $SCRIPT_DIR == /nix/store/* ]]; then
+  REPO_ROOT="$HOME/Documents/ouros"
 else
   REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 fi

@@ -167,7 +167,7 @@
       scripts="$out/share/ouros/scripts/ai"
       mkdir -p "$scripts"
       cp -R ${../../../scripts/ai/lib} "$scripts/lib"
-      install -m 0755 ${../../../scripts/ai/_aq-qa-bash} "$out/share/ouros/_aq-qa-bash"
+      install -m 0755 ${../../../scripts/ai/_aq-qa-bash} "$scripts/_aq-qa-bash"
       for cmd in workspace land alerts approve review reject defer rsi qa report hints resume session-start tracker; do
         command="aq-$cmd"
         if [ "$cmd" = tracker ]; then
@@ -175,17 +175,17 @@
         fi
         source="${../../../scripts/ai}/$command"
         if [ -f "$source" ]; then
-          install -m 0755 "$source" "$out/share/ouros/$command"
+          install -m 0755 "$source" "$scripts/$command"
         fi
         cat > "$out/bin/ouros-$cmd" <<EOF
       #!/usr/bin/env bash
-      repo="\''${OUROS_REPO_ROOT:-\$HOME/Documents/ouros}"
-      executable="$out/share/ouros/$command"
-      if [[ -n \$OUROS_REPO_ROOT && -x "\$repo/scripts/ai/$command" ]]; then
-        executable="\$repo/scripts/ai/$command"
+      executable="$scripts/$command"
+      if [[ -n \''${OUROS_REPO_ROOT:-} && \$(id -u) -ne 0 && -x "\$OUROS_REPO_ROOT/scripts/ai/$command" ]]; then
+        executable="\$OUROS_REPO_ROOT/scripts/ai/$command"
       fi
-      export OUROS_REPO_ROOT="\$repo"
-      export ATTENTION_QUEUE_DIR="\''${ATTENTION_QUEUE_DIR:-\$repo/.agents/attention}"
+      if [[ -z \''${ATTENTION_QUEUE_DIR:-} ]]; then
+        export ATTENTION_QUEUE_DIR="\''${OUROS_REPO_ROOT:-\$HOME/Documents/ouros}/.agents/attention"
+      fi
       export PYTHONPATH="$scripts/lib\''${PYTHONPATH:+:\$PYTHONPATH}"
       exec "\$executable" "\$@"
       EOF
@@ -265,6 +265,7 @@
           ln -s "$(basename "$bin")" "$alias"
         fi
       done
+      patchShebangs "$out/bin" "$out/share/ouros/scripts"
     '';
   };
 in {
@@ -303,8 +304,8 @@ in {
     ];
 
     systemd.tmpfiles.rules = [
-      "d /var/lib/ai-stack/flush 0755 root root -"
-      "d /var/lib/ouros-boot-verify 0755 root root -"
+      "d /var/lib/ai-stack/flush 0750 ${config.mySystem.primaryUser} root -"
+      "d /var/lib/ouros-boot-verify 0750 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ai-stack/autonomy 0755 root root -"
       "d /var/lib/ai-stack/races 0755 root root -"
     ];
@@ -320,12 +321,12 @@ in {
       wantedBy = ["multi-user.target"];
       path = [pkgs.python3 ourosAssetsPkg];
       environment = {
-        OUROS_REPO_ROOT = config.mySystem.mcpServers.repoPath;
         ATTENTION_QUEUE_DIR = attentionDir;
       };
       serviceConfig = {
         Type = "oneshot";
         Restart = "no";
+        User = config.mySystem.primaryUser;
         StateDirectory = "ouros-boot-verify";
         ExecStart = "${ourosAssetsPkg}/bin/ouros-boot-verify --state-dir /var/lib/ouros-boot-verify";
         ExecStartPost = "-${pkgs.coreutils}/bin/timeout --kill-after=2s 120s ${ourosAssetsPkg}/bin/ouros-live-flush --json --write-receipt /var/lib/ai-stack/flush/latest.json";
