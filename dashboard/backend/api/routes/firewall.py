@@ -10,9 +10,10 @@ Security Controls:
 - Non-interactive sudo (NOPASSWD) for specific commands only
 """
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any, Literal
+import hmac
 import logging
 import asyncio
 import os
@@ -24,6 +25,14 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def require_operator_auth(request: Request) -> None:
+    key = os.getenv("HYBRID_COORDINATOR_API_KEY", "")
+    provided = request.headers.get("X-API-Key", "")
+    if not key or not hmac.compare_digest(provided.encode(), key.encode()):
+        raise HTTPException(status_code=403, detail="unauthorized")
+
 
 # ── Security Constants ──────────────────────────────────────────────────────────
 # Maximum captive portal bypass duration (prevents indefinite exposure)
@@ -303,45 +312,17 @@ async def get_firewall_status(request: Request):
 @router.get("/rules")
 async def get_firewall_rules(request: Request):
     """Get current firewall rules (read-only, no audit needed)"""
-    try:
-        code, stdout, stderr = await run_privileged_read_command(["nft", "list", "ruleset"])
-
-        if code != 0:
-            # Fall back to iptables
-            code, stdout, stderr = await run_privileged_read_command(["iptables", "-L", "-n", "-v"])
-
-        if code != 0:
-            # Return graceful simulated nftables structures for sandbox environments
-            stdout = (
-                "table inet filter {\n"
-                "  chain input {\n"
-                "    type filter hook input priority 0; policy accept;\n"
-                "    iifname lo accept\n"
-                "    ct state established,related accept\n"
-                "    tcp dport { 22, 80, 443, 8080, 8085, 8889 } accept\n"
-                "    comment \"Staging environment simulated ruleset\"\n"
-                "  }\n"
-                "  chain output {\n"
-                "    type filter hook output priority 0; policy accept;\n"
-                "    comment \"Staging environment simulated output ruleset\"\n"
-                "  }\n"
-                "}"
-            )
-
-        return {
-            "rules": stdout,
-            "backend": "nftables" if "table" in stdout else "iptables",
-            "simulated": code != 0,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to get firewall rules: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    for backend, command in (
+        ("nftables", ["nft", "list", "ruleset"]),
+        ("iptables", ["iptables", "-L", "-n", "-v"]),
+    ):
+        code, stdout, _ = await run_privileged_read_command(command)
+        if code == 0:
+            return {"available": True, "rules": stdout, "backend": backend, "simulated": False}
+    return {"available": False, "rules": None, "error": "Unable to read nftables or iptables rules"}
 
 
-@router.post("/captive-portal/enable")
+@router.post("/captive-portal/enable", dependencies=[Depends(require_operator_auth)])
 async def enable_captive_portal_bypass(request: Request, body: CaptivePortalBypassRequest):
     """
     Temporarily bypass firewall restrictions for captive portal login.
@@ -466,7 +447,7 @@ async def enable_captive_portal_bypass(request: Request, body: CaptivePortalBypa
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/captive-portal/disable")
+@router.post("/captive-portal/disable", dependencies=[Depends(require_operator_auth)])
 async def disable_captive_portal_bypass(request: Request):
     """Manually disable captive portal bypass before timeout"""
     client_ip = get_client_ip(request)
@@ -537,7 +518,7 @@ async def get_captive_portal_status():
     }
 
 
-@router.post("/crowdsec/control")
+@router.post("/crowdsec/control", dependencies=[Depends(require_operator_auth)])
 async def control_crowdsec_bouncer(request: Request, body: CrowdSecControl):
     """Control CrowdSec firewall bouncer"""
     client_ip = get_client_ip(request)
@@ -636,7 +617,7 @@ async def get_crowdsec_decisions():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/crowdsec/decisions/{decision_id}")
+@router.delete("/crowdsec/decisions/{decision_id}", dependencies=[Depends(require_operator_auth)])
 async def remove_crowdsec_decision(
     request: Request,
     decision_id: str,
@@ -696,7 +677,7 @@ async def remove_crowdsec_decision(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/quick-action/{action}")
+@router.post("/quick-action/{action}", dependencies=[Depends(require_operator_auth)])
 async def firewall_quick_action(
     request: Request,
     action: str,
