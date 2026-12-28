@@ -433,3 +433,5 @@ config/frontier-radar-state.json
 /.agent/skills/.trash/
 /.agent/research/videos/
 /.agent/research/articles/
+.ouros-vm-authorized-key
+.ouros-vm-warm-authorized-key

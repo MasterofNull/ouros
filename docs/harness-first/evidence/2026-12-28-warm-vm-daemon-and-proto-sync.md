@@ -1,25 +1,28 @@
 # Warm VM and proto sync
 
-VM tests used dry runs and mocks. Git tests used temporary local repositories. Live QEMU and guest sudo remain unverified.
+VM tests used dry runs and mocks. Git tests used temporary local repositories. Live QEMU and guest sudo remain unverified. The warm launcher releases the shared guest key file after verification. Concurrent boots require exclusive access to that file.
 
 ```text
-$ python3 -m py_compile scripts/system/ouros-vm scripts/system/ouros-proto-sync scripts/testing/test-ouros-vm.py scripts/testing/test-ouros-proto-sync.py
+$ env XDG_CACHE_HOME=/tmp/ouros-vm-eval-y60i05 nix eval --no-update-lock-file --raw .#nixosConfigurations.ouros-vm-ai-dev.config.virtualisation.vmVariant.system.build.toplevel.outPath
+/nix/store/i3p32awgb4rcaipsfbvabmnk4zip6cmy-nixos-system-ouros-vm-26.11.20261220.1fbe61b
+exit 0
+$ python3 -m py_compile scripts/system/ouros-vm scripts/testing/test-ouros-vm.py
 exit 0
 $ python3 scripts/testing/test-ouros-vm.py
-.................
+.....................
 ----------------------------------------------------------------------
-Ran 17 tests in 0.199s
+Ran 21 tests in 0.248s
 
 OK
 exit 0
 $ python3 scripts/testing/test-ouros-proto-sync.py
 ....
 ----------------------------------------------------------------------
-Ran 4 tests in 0.815s
+Ran 4 tests in 0.940s
 
 OK
 exit 0
-$ ruff check scripts/system/ouros-vm scripts/system/ouros-proto-sync scripts/testing/test-ouros-vm.py scripts/testing/test-ouros-proto-sync.py
+$ ruff check scripts/system/ouros-vm scripts/testing/test-ouros-vm.py
 All checks passed!
 exit 0
 ```
