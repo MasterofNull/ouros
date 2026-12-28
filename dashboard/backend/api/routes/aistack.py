@@ -7628,6 +7628,7 @@ def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
         stamp = doc.get("metadata", {}).get("timestamp")
         ages: dict[str, int] = {}
         untriaged = exploitable = total = covered = overdue = disputed = 0
+        has_deadline = has_dispute = False
         for vuln in doc["vulnerabilities"]:
             props = {item["name"]: item["value"] for item in vuln["properties"]}
             source = props["aq:origin"]
@@ -7641,6 +7642,8 @@ def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
             untriaged += state == "in_triage"
             exploitable += state == "exploitable"
             analysis = vuln["analysis"]
+            has_dispute |= (state == "disputed" or "status" in vuln or "disputed" in vuln
+                            or "disputed" in analysis or "aq:disputed" in props)
             disputed += (state == "disputed" or vuln.get("status") == "disputed"
                          or vuln.get("disputed") is True or analysis.get("disputed") is True
                          or props.get("aq:disputed") == "true")
@@ -7653,6 +7656,7 @@ def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
                         continue
                     if expires.tzinfo is None:
                         expires = expires.replace(tzinfo=UTC)
+                    has_deadline = True
                     if expires < now:
                         overdue += 1
                         break
@@ -7660,7 +7664,8 @@ def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
             "vex_available": True, "per_source_age_seconds": ages,
             "closure_coverage": {"covered": covered, "total": total},
             "untriaged_exposures": untriaged, "exploitable_exposures": exploitable,
-            "overdue_exposures": overdue, "disputed_exposures": disputed,
+            "overdue_exposures": overdue if has_deadline else None,
+            "disputed_exposures": disputed if has_dispute else None,
         })
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         result["error"] = type(exc).__name__

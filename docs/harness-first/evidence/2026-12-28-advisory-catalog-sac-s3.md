@@ -2,7 +2,7 @@
 
 Origin filtering applies to VEX only. Lesson counts cover the entire ledger and default to zero when absent.
 
-VEX proxies count exploitable as overdue and in_triage as disputed. The snapshot has no deadline or dispute flag.
+`untriaged_exposures` counts `in_triage` and `exploitable_exposures` counts `exploitable`. `overdue_exposures` returns `None` without a valid deadline or expiry. `disputed_exposures` returns `None` without an explicit dispute flag or status.
 
 ```text
 $ python3 scripts/testing/test-security-advisory-catalog.py
