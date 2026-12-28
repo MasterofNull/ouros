@@ -99,7 +99,17 @@ def anchor_sarif(sarif: Path, uri: str = SARIF_ANCHOR_URI) -> int:
     doc = json.loads(sarif.read_text())
     fixed = 0
     for run in doc.get("runs", []):
+        seen: set[tuple[str, str]] = set()
+        results = []
         for res in run.get("results", []):
+            message = res.get("message", {}).get("text", "")
+            package = message.partition(" package: ")[2].partition(",")[0].strip()
+            if package and res.get("ruleId"):
+                key = (res["ruleId"], package)
+                if key in seen:
+                    continue
+                seen.add(key)
+            results.append(res)
             locs = res.get("locations") or [{}]
             for loc in locs:
                 art = loc.setdefault("physicalLocation", {}).setdefault("artifactLocation", {})
@@ -107,11 +117,12 @@ def anchor_sarif(sarif: Path, uri: str = SARIF_ANCHOR_URI) -> int:
                     art["uri"] = uri
                     fixed += 1
             res["locations"] = locs
+        run["results"] = results
     sarif.write_text(json.dumps(doc))
     return fixed
 
 
-def scan(target: str, sbom: Path, sarif: Path | None, top: int, timeout: int) -> dict:
+def scan(target: str, sbom: Path, sarif: Path | None, top: int, timeout: int, include_unfixed_sarif: bool = False) -> dict:
     # sbomnix drops sbom.csv/sbom.spdx.json/http_cache.sqlite into its cwd; keep that scratch off the repo.
     work = Path(tempfile.mkdtemp(prefix="aq-closure-work-"))
     try:
@@ -126,13 +137,17 @@ def scan(target: str, sbom: Path, sarif: Path | None, top: int, timeout: int) ->
     grype_args = [f"sbom:{sbom}", "-o", "json"]
     if (REPO_ROOT / ".grype.yaml").is_file():
         grype_args += ["-c", str(REPO_ROOT / ".grype.yaml")]
-    if sarif is not None:
-        grype_args += ["-o", f"sarif={sarif}"]
+
     proc = _nix_run("grype", grype_args, timeout)
     try:
         doc = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
         raise ScanError(f"grype output is not JSON: {exc}") from exc
+    if sarif is not None:
+        sarif_args = [*grype_args, "-o", f"sarif={sarif}"]
+        if not include_unfixed_sarif:
+            sarif_args.append("--only-fixed")
+        _nix_run("grype", sarif_args, timeout)
     if sarif is not None and not sarif.is_file():
         raise ScanError(f"grype did not write SARIF at {sarif}")
     if sarif is not None:
@@ -454,6 +469,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", default="/run/current-system", help="store path or flakeref (default: /run/current-system)")
     ap.add_argument("--json", action="store_true", help="emit JSON summary on stdout")
+    ap.add_argument("--include-unfixed-sarif", action="store_true", help="include unfixed vulnerabilities in SARIF")
     ap.add_argument("--sarif", type=Path, help="also write a SARIF report to this path")
     ap.add_argument("--sbom", type=Path, help="keep the CycloneDX SBOM at this path")
     ap.add_argument("--top", type=int, default=10, help="number of top packages (default 10)")
@@ -488,7 +504,7 @@ def main() -> int:
         if args.sarif:
             args.sarif = args.sarif.resolve()
         try:
-            result = scan(args.target, sbom, args.sarif, args.top, args.timeout)
+            result = scan(args.target, sbom, args.sarif, args.top, args.timeout, args.include_unfixed_sarif)
         except ScanError as exc:
             print(f"aq-closure-scan: scanner failure: {exc}", file=sys.stderr)
             return 2
