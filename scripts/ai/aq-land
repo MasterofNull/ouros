@@ -639,11 +639,15 @@ class Land:
         receipt = Path(self.git("rev-parse", "--path-format=absolute", "--git-path", "tier0-greenlight"))
         try:
             with receipt.open() as stream:
-                if stream.read() != f"{tree} {branch}\n":
+                data = json.load(stream)
+                if not isinstance(data, dict) or data.get("tree") != tree or data.get("branch") != branch:
+                    return False
+                base = self.git("merge-base", "refs/remotes/origin/main", "HEAD")
+                if not base or data.get("base_commit") != base:
                     return False
                 if not 0 <= time.time() - os.fstat(stream.fileno()).st_mtime < 1800:
                     return False
-        except (OSError, UnicodeError):
+        except (OSError, ValueError):
             return False
         if self.git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none") or self.head() != head:
             return False

@@ -632,7 +632,7 @@ class Greenlight(unittest.TestCase):
         land.save = unittest.mock.Mock()
         with tempfile.TemporaryDirectory() as directory:
             receipt = pathlib.Path(directory) / "receipt"
-            for case in ("fresh", "wrong", "expired", "force", "dirty", "missing"):
+            for case in ("fresh", "wrong", "expired", "force", "dirty", "missing", "missing_base", "wrong_base"):
                 with self.subTest(case=case), unittest.mock.patch.dict(
                     os.environ, AQ_LAND_FORCE_TIER0="1" if case == "force" else "0"
                 ):
@@ -640,13 +640,16 @@ class Greenlight(unittest.TestCase):
                     receipt = pathlib.Path(directory) / case
                     if case != "missing":
                         tree = "other" if case == "wrong" else "tree"
-                        receipt.write_text(f"{tree} refs/heads/task\n")
+                        data = {"tree": tree, "branch": "refs/heads/task"}
+                        if case != "missing_base":
+                            data["base_commit"] = "other" if case == "wrong_base" else "base"
+                        receipt.write_text(json.dumps(data))
                         if case == "expired":
                             os.utime(receipt, (0, 0))
 
                     def git(*args, case=case, receipt=receipt, **kwargs):
                         if args[0] == "merge-base":
-                            raise RuntimeError("merge-base")
+                            return "base"
                         if args[0] == "status":
                             return "?? drift" if case == "dirty" else ""
                         if args[0] == "symbolic-ref":
@@ -658,8 +661,7 @@ class Greenlight(unittest.TestCase):
                         land.gate_committed()
                         land.save.assert_called_once_with(tier0="pass", tier0_head="head")
                     else:
-                        with self.assertRaisesRegex(RuntimeError, "merge-base"):
-                            land.gate_committed()
+                        self.assertFalse(land.reuse_greenlight())
                         land.save.assert_not_called()
 
 

@@ -21,3 +21,7 @@ Eliminates redundant ~146s double-`tier0` re-runs in `scripts/ai/aq-land` when `
 ## Activation & Rollback
 - Active immediately for all `ouros-land` / `scripts/ai/aq-land` invocations after merge.
 - Set `AQ_LAND_FORCE_TIER0=1` to bypass receipt reuse and always execute `tier0` unconditionally, or `git revert` to roll back.
+
+## Review Hardening (Round 2)
+- Bound receipt publication in `scripts/governance/tier0-validation-gate.sh` to non-empty staged diffs at `merge-base(origin/main, HEAD)` with a clean working tree or `--staged-isolated`, recording `base_commit`.
+- Required matching `base_commit` in `scripts/ai/aq-land` `reuse_greenlight()` and verified `python3 scripts/testing/test-aq-land.py Greenlight` (`Ran 1 test in 0.063s OK`).

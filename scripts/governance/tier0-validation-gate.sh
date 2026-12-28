@@ -65,10 +65,21 @@ done
 # from here, never from inside the worktree it is about to remove.
 ORIG_REPO_ROOT="${REPO_ROOT}"
 greenlight_subject() {
-  local branch tree
+  local branch tree base head status
+  git -C "$ORIG_REPO_ROOT" diff --cached --quiet && return 1
+  [[ $? == 1 ]] || return 1
+  if [[ $STAGED_ISOLATED != 1 ]]; then
+    git -C "$ORIG_REPO_ROOT" diff --quiet || return 1
+    status=$(git -C "$ORIG_REPO_ROOT" status --porcelain --untracked-files=normal) || return 1
+    [[ $status != '?? '* && $status != *$'\n?? '* ]] || return 1
+  fi
+  head=$(git -C "$ORIG_REPO_ROOT" rev-parse HEAD) || return 1
+  base=$(git -C "$ORIG_REPO_ROOT" merge-base refs/remotes/origin/main HEAD) || return 1
+  [[ $head == "$base" ]] || return 1
   branch=$(git -C "$ORIG_REPO_ROOT" symbolic-ref HEAD) || return 1
   tree=$(git -C "$ORIG_REPO_ROOT" write-tree) || return 1
-  printf '%s %s' "$tree" "$branch"
+  python3 -c 'import json, sys
+print(json.dumps(dict(tree=sys.argv[1], branch=sys.argv[2], base_commit=sys.argv[3])))' "$tree" "$branch" "$head"
 }
 subject=""
 if [[ $MODE == --pre-commit ]]; then
