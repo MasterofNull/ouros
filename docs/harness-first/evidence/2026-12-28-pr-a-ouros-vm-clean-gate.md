@@ -32,7 +32,7 @@ Ship the clean-user Ouros VM verification gate (`scripts/system/ouros-vm`), reti
 - `scripts/testing/test-security-nix-closure-scan.py`: PASS (7/7 tests)
 - `scripts/testing/test-ci-test-coverage-gate.py`: PASS
 - `ruff check` & `basedpyright`: 0 errors, 0 warnings
-- Live QEMU/KVM `./scripts/system/ouros-vm verify --worktree .../land-pr-a --json` (executed directly on this PR branch head; VM `/nix/store/n782rsdcxjkclhv32xvbqxxxi3a7szxx-nixos-vm`):
+- Live QEMU/KVM `./scripts/system/ouros-vm verify --worktree .../land-pr-a --json` (executed directly on `2c015c74e`; VM `/nix/store/cwypsvnjpiv1y2wzqj23izfiawlvmyyj-nixos-vm`; receipt `/tmp/ouros-vm-verify-land-pr-a.json`):
   - **Exit code 0 (`"passed": true`)**, clean ACPI poweroff (`base_disk: null`)
   - `systemctl --failed --no-pager --plain`: PASS (`0 loaded units listed.`)
   - `scripts/health/system-health-check.sh --profile vm-clean`: PASS (`Declarative health check passed.` — 7 required units active: `ai-aider-wrapper.service`, `ai-otel-collector.service`, `qdrant.service`, `postgresql.service`, `redis-mcp.service`, `prometheus.service`, `prometheus-node-exporter.service`, plus `Prometheus ready endpoint`; 8 GGUF/host-DB units loaded-inactive and explicitly skipped)

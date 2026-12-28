@@ -943,10 +943,10 @@
     {
       "feature": "Clean-User Ouros VM & Install-VM Dogfood Gate (ouros-vm-dogfood-marker, ouros-install-vm-dogfood-marker, ouros-install-vm-ai-dev-factory-topology)",
       "entrypoint": "scripts/system/ouros-vm",
-      "live_caller": "nix/hosts/ouros-vm/default.nix",
+      "live_caller": "scripts/testing/test-ouros-vm.py",
       "enable": null,
       "health_signal": "scripts/system/ouros-vm:verify",
-      "state": "on: disposable clean-user VM targets nix/hosts/ouros-vm and nix/hosts/ouros-install-vm emit fire-once boot-marker oneshots (ouros-vm-dogfood-marker, ouros-install-vm-dogfood-marker, ouros-install-vm-ai-dev-factory-topology) verified by scripts/system/ouros-vm verify and disko VM checks.",
+      "state": "on: disposable clean-user VM targets nix/hosts/ouros-vm and nix/hosts/ouros-install-vm emit fire-once boot-marker oneshots (ouros-vm-dogfood-marker, ouros-install-vm-dogfood-marker, ouros-install-vm-ai-dev-factory-topology) checked by disko VM tests and systemctl --failed in scripts/system/ouros-vm verify.",
       "observed_by": "scripts/system/ouros-vm verify --json; scripts/testing/test-ouros-vm.py",
       "consumers": [
         {
