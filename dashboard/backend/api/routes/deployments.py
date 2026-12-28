@@ -729,7 +729,8 @@ async def search_deployments(query: str, limit: int = 20, offset: int = 0, mode:
         except asyncio.TimeoutError:
             semantic_sync = {"status": "timed_out", "synced": 0, "failed": []}
         except Exception as exc:
-            semantic_sync = {"status": "error", "synced": 0, "failed": [str(exc)]}
+            logger.exception("Deployment semantic sync failed")
+            semantic_sync = {"status": "error", "synced": 0, "failed": ["internal error"]}
 
     if effective_mode == "keyword":
         results = context_store.search_deployments(query, limit=limit, offset=offset)
@@ -786,7 +787,8 @@ async def search_deployment_context(query: str, limit: int = 12, mode: str = "na
         except asyncio.TimeoutError:
             semantic_sync = {"status": "timed_out", "synced": 0, "failed": []}
         except Exception as exc:
-            semantic_sync = {"status": "error", "synced": 0, "failed": [str(exc)]}
+            logger.exception("Deployment semantic sync failed")
+            semantic_sync = {"status": "error", "synced": 0, "failed": ["internal error"]}
 
     result = await asyncio.to_thread(context_store.search_deployment_context, query, limit, normalized_mode)
     operator_guidance = await _attach_operator_insight(result.get("operator_guidance") or {})

@@ -154,11 +154,12 @@ async def health():
             "engine_available": True
         }
     except Exception as e:
+        logger.exception("Container health check failed")
         return {
             "status": "degraded",
             "container_engine": CONTAINER_ENGINE,
             "engine_available": False,
-            "error": str(e)
+            "error": "internal error"
         }
 
 

@@ -527,11 +527,11 @@ async def suppress_alert(alert_id: str, duration_seconds: int = 300):
             "expires_at": asyncio.get_event_loop().time() + duration_seconds,
         }
     except Exception as e:
-        logger.warning(f"Could not suppress alert {alert_id}, continuing: {e}")
+        logger.exception("Alert suppression failed")
         return {
             "alert_id": alert_id,
             "suppressed": False,
-            "reason": str(e),
+            "reason": "internal error",
         }
 
 

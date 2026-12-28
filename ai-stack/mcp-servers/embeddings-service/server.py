@@ -486,7 +486,7 @@ async def health():
         )
     return JSONResponse(
         {"status": "error", "model": MODEL_NAME, "ready": False,
-         "error": model_load_error or "Model not loaded"},
+         "error": "Model not loaded"},
         status_code=503,
     )
 

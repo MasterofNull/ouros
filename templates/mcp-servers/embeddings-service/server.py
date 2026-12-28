@@ -63,8 +63,8 @@ def embed():
         return jsonify(embeddings)
 
     except Exception as e:
-        logger.error(f"Embedding error: {e}")
-        return jsonify({"error": str(e)}), 500
+        logger.exception("Embedding failed")
+        return jsonify({"error": "internal error"}), 500
 
 
 @app.route("/v1/embeddings", methods=["POST"])
@@ -114,8 +114,8 @@ def openai_embeddings():
         return jsonify(response)
 
     except Exception as e:
-        logger.error(f"Embedding error: {e}")
-        return jsonify({"error": str(e)}), 500
+        logger.exception("Embedding failed")
+        return jsonify({"error": "internal error"}), 500
 
 
 if __name__ == "__main__":
