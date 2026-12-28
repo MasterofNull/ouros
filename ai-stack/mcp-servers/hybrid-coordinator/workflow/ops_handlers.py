@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import socket
+import time
 
 from inference_param_manager import get_ipm
 from collections import deque
@@ -141,7 +142,28 @@ def _internal_error(exc: Exception) -> web.Response:
     return web.json_response(_error_payload("internal_error", exc), status=500)
 
 
+_health_ttl = float(os.getenv("HYBRID_HEALTH_CACHE_TTL_S", "10.0"))
+_health_lock = asyncio.Lock()
+
+
+class _HealthCache:
+    body = ""
+    expiry = 0.0
+
+
+_health_cache = _HealthCache()
+
+
 async def handle_health(_request: web.Request) -> web.Response:
+    if time.monotonic() >= _health_cache.expiry:
+        async with _health_lock:
+            if time.monotonic() >= _health_cache.expiry:
+                _health_cache.body = await _build_health_body()
+                _health_cache.expiry = time.monotonic() + _health_ttl
+    return web.Response(text=_health_cache.body, content_type="application/json")
+
+
+async def _build_health_body() -> str:
     try:
         if _learning_pipeline and hasattr(_learning_pipeline, "circuit_breakers"):
             breakers = {
@@ -178,10 +200,14 @@ async def handle_health(_request: web.Request) -> web.Response:
         "capability_discovery": _hybrid_stats.get("capability_discovery", {}),
         "circuit_breakers": breakers or (_circuit_breakers.get_all_stats() if _circuit_breakers else {}),
     }
-    lesson_refs = await _active_lesson_refs(limit=2)
+    try:
+        lesson_refs = await asyncio.wait_for(_active_lesson_refs(limit=2), timeout=3.0)
+    except TimeoutError:
+        logger.warning("Health lesson lookup timed out")
+        lesson_refs = []
     if lesson_refs:
         payload["active_lesson_refs"] = lesson_refs
-    return web.json_response(payload)
+    return json.dumps(payload)
 
 
 async def handle_health_detailed(_request: web.Request) -> web.Response:
@@ -563,22 +589,28 @@ async def handle_cache_stats(_request: web.Request) -> web.Response:
         return web.json_response({"error": str(exc)}, status=500)
 
 
-async def handle_learning_stats(_request: web.Request) -> web.Response:
-    try:
-        stats_path = Path(
-            os.path.expanduser(
-                os.getenv(
-                    "CONTINUOUS_LEARNING_STATS_PATH",
-                    os.path.join(
-                        os.getenv("DATA_DIR", "~/.local/share/nixos-ai-stack/hybrid"),
-                        "telemetry",
-                        "continuous_learning_stats.json",
-                    ),
-                )
+def _read_learning_stats_file() -> dict | None:
+    stats_path = Path(
+        os.path.expanduser(
+            os.getenv(
+                "CONTINUOUS_LEARNING_STATS_PATH",
+                os.path.join(
+                    os.getenv("DATA_DIR", "~/.local/share/nixos-ai-stack/hybrid"),
+                    "telemetry",
+                    "continuous_learning_stats.json",
+                ),
             )
         )
-        if stats_path.exists():
-            payload = json.loads(stats_path.read_text(encoding="utf-8"))
+    )
+    if not stats_path.exists():
+        return None
+    return json.loads(stats_path.read_text(encoding="utf-8"))
+
+
+async def handle_learning_stats(_request: web.Request) -> web.Response:
+    try:
+        payload = await asyncio.to_thread(_read_learning_stats_file)
+        if payload is not None:
             lesson_refs = await _active_lesson_refs(limit=2)
             if lesson_refs and isinstance(payload, dict):
                 payload["active_lesson_refs"] = lesson_refs
@@ -625,14 +657,18 @@ async def handle_learning_process(_request: web.Request) -> web.Response:
         return web.json_response({"status": "error", "detail": str(exc)}, status=500)
 
 
+def _count_dataset_lines(dataset_path_str: str) -> int:
+    if not dataset_path_str or not Path(dataset_path_str).exists():
+        return 0
+    with open(dataset_path_str, encoding="utf-8") as handle:
+        return sum(1 for _ in handle)
+
+
 async def handle_learning_export(_request: web.Request) -> web.Response:
     try:
         dataset_path = await _learning_pipeline.export_dataset_for_training() if _learning_pipeline else await _generate_dataset()
         dataset_path_str = str(dataset_path) if dataset_path else ""
-        count = 0
-        if dataset_path_str and Path(dataset_path_str).exists():
-            with open(dataset_path_str, "r", encoding="utf-8") as handle:
-                count = sum(1 for _ in handle)
+        count = await asyncio.to_thread(_count_dataset_lines, dataset_path_str)
         payload = {"status": "ok", "dataset_path": dataset_path_str, "examples": count}
         lesson_refs = await _active_lesson_refs(limit=2)
         if lesson_refs:

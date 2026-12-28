@@ -2,10 +2,7 @@
 
 Implements:
 - `GET /api/pm/progress`: program-wide PM rollup projected from read-only git
-  evidence by `scripts/ai/aq-pm-tracker --all-json`, backed by a 300-second
-  mtime/HEAD-fingerprinted in-memory cache (`?refresh=1` bypasses cache;
-  invalidates immediately when any `.agents/plans/*/tracker.json` or `.git/HEAD`
-  changes) and enriched with Beads-style `dev_tracker` metadata (`ready_count`,
+  evidence by `scripts/ai/aq-pm-tracker --all-json`, backed by a fingerprint-invalidated 300-second TTL cache and enriched with Beads-style `dev_tracker` metadata (`ready_count`,
   `ready_ids`, `claims`, `cache_hit`, `latency_ms`).
 - `GET /api/pm/ready`: Beads `bd ready` unblocked task queue + lane claims.
 - `POST /api/pm/accept`: strictly owner-gated acceptance sign-off + cache clear.
@@ -102,6 +99,7 @@ def _load_owner_brief() -> Any:
 
 
 def _invalidate_progress_cache() -> None:
+    _PROGRESS_CACHE["generation"] = _PROGRESS_CACHE.get("generation", 0) + 1
     _PROGRESS_CACHE["data"] = None
     _PROGRESS_CACHE["ts"] = 0.0
     _PROGRESS_CACHE["subprocess_fn"] = None
@@ -163,8 +161,8 @@ def _read_git_head_sha(repo_root: Path) -> str:
         return ""
 
 
-def _compute_progress_fingerprint(repo_root: Path | None = None) -> tuple[str, int, int]:
-    """Compute a fast (<2ms) cache fingerprint: (git_head_sha, max_tracker_mtime_ns, tracker_count)."""
+def _compute_progress_fingerprint(repo_root: Path | None = None) -> tuple[str, int, int, tuple[tuple[str, int], ...]]:
+    """Track Git, plan trackers, CLI claims and owner acceptances."""
     root = repo_root if repo_root is not None else _REPO_ROOT
     git_head_sha = _read_git_head_sha(root)
     plans_dir = root / ".agents" / "plans"
@@ -185,7 +183,20 @@ def _compute_progress_fingerprint(repo_root: Path | None = None) -> tuple[str, i
                     max_mtime_ns = st.st_mtime_ns
     except OSError:
         pass
-    return (git_head_sha, max_mtime_ns, tracker_count)
+    claims = root / ".beads" / "claims.json"
+    acceptance = root / ".agent" / "approvals" / "acceptance"
+    inputs = []
+    for path in (claims, acceptance):
+        try:
+            inputs.append((str(path), path.stat().st_mtime_ns))
+        except OSError:
+            continue
+    try:
+        with os.scandir(acceptance) as entries:
+            inputs.extend((entry.path, entry.stat().st_mtime_ns) for entry in entries)
+    except OSError:
+        pass
+    return (git_head_sha, max_mtime_ns, tracker_count, tuple(sorted(inputs)))
 
 
 def _load_dev_tracker() -> Any:
@@ -248,35 +259,35 @@ def _dev_tracker_summary_sync(
     }
 
 
+
 @router.get("/pm/progress")
 async def get_pm_progress(refresh: int = 0) -> dict[str, Any]:
-    """Live program-management rollup for the dashboard's Program tab.
-
-    Returns the `aq-pm-tracker --all-json` aggregate enriched with `dev_tracker`
-    (`ready_count`, `ready_ids`, `claims`, `cache_hit`, `latency_ms`), backed by
-    a 300s mtime/HEAD-fingerprinted in-memory cache (bypass with `?refresh=1`;
-    invalidates immediately when any `.agents/plans/*/tracker.json` or `.git/HEAD`
-    changes).
-    """
-    t0 = time.monotonic()
-    now = t0
-    current_exec = asyncio.create_subprocess_exec
-    fingerprint = _compute_progress_fingerprint(_REPO_ROOT)
-    cached_data = _PROGRESS_CACHE["data"]
-    cache_fresh = (
+    fingerprint = await asyncio.to_thread(_compute_progress_fingerprint)
+    cached = _PROGRESS_CACHE["data"]
+    age = time.monotonic() - _PROGRESS_CACHE["ts"]
+    if (
         not refresh
-        and isinstance(cached_data, dict)
-        and _PROGRESS_CACHE["subprocess_fn"] is current_exec
-        and _PROGRESS_CACHE["fingerprint"] == fingerprint
-        and (now - float(_PROGRESS_CACHE["ts"])) < _PROGRESS_CACHE_TTL_SECONDS
-    )
+        and cached is not None
+        and age < _PROGRESS_CACHE_TTL_SECONDS
+        and fingerprint == _PROGRESS_CACHE["fingerprint"]
+        and asyncio.create_subprocess_exec is _PROGRESS_CACHE["subprocess_fn"]
+    ):
+        return {**cached, "dev_tracker": {**cached["dev_tracker"], "cache_hit": True}}
 
-    if cache_fresh and isinstance(cached_data, dict):
-        result: dict[str, Any] = dict(cached_data)
-        elapsed_ms = (time.monotonic() - t0) * 1000.0
-        result["dev_tracker"] = await asyncio.to_thread(_dev_tracker_summary_sync, True, elapsed_ms, None)
-        return result
+    generation = _PROGRESS_CACHE.get("generation", 0)
+    result = await _project_progress()
+    if generation == _PROGRESS_CACHE.get("generation", 0):
+        _PROGRESS_CACHE.update(
+            data=result,
+            ts=time.monotonic(),
+            fingerprint=fingerprint,
+            subprocess_fn=asyncio.create_subprocess_exec,
+        )
+    return result
 
+
+async def _project_progress() -> dict[str, Any]:
+    t0 = time.monotonic()
     if not _TRACKER_CLI.is_file():
         raise HTTPException(status_code=503, detail="aq-pm-tracker CLI not found")
 
@@ -313,11 +324,6 @@ async def get_pm_progress(refresh: int = 0) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         logger.error("aq-pm-tracker --all-json emitted invalid JSON: %s", exc)
         raise HTTPException(status_code=500, detail="pm-tracker projection returned invalid JSON") from None
-
-    _PROGRESS_CACHE["data"] = data
-    _PROGRESS_CACHE["ts"] = time.monotonic()
-    _PROGRESS_CACHE["subprocess_fn"] = current_exec
-    _PROGRESS_CACHE["fingerprint"] = fingerprint
 
     result = dict(data)
     elapsed_ms = (time.monotonic() - t0) * 1000.0
