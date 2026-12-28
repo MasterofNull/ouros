@@ -10282,14 +10282,19 @@ _traffic_samples: dict[str, tuple[float, float]] = {}
 _traffic_lock = threading.Lock()
 
 
-def _counter_advanced(unit: str, value: float | None) -> bool:
+def _counter_advanced(unit: str, value: float | None, *, cpu: bool = False) -> bool:
     with _traffic_lock:
         now = time.monotonic()
         previous = _traffic_samples.pop(unit, None)
         if value is None:
             return False
         _traffic_samples[unit] = (now, value)
-        return previous is not None and 0 < now - previous[0] <= 60 and value > previous[1]
+        if previous is None or not 0 < now - previous[0] <= 60:
+            return False
+        delta = value - previous[1]
+        if cpu:
+            return delta / (now - previous[0]) >= 0.01
+        return delta >= 1
 
 
 def _collect_subsystem_traffic() -> dict[str, Any]:
@@ -10347,7 +10352,7 @@ def _collect_subsystem_traffic() -> dict[str, Any]:
             active_state, mem_mb, cpu_s = "unknown", 0, 0
             cpu_sample = None
 
-        cpu_active = _counter_advanced(unit, cpu_sample if active_state == "active" else None)
+        cpu_active = _counter_advanced(unit, cpu_sample if active_state == "active" else None, cpu=True)
         if active_state != "active":
             traffic_state = "DOWN"
         elif unit == "ai-nats" and nats_in_msgs is not None:

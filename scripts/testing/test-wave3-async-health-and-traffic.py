@@ -73,9 +73,11 @@ class Traffic(unittest.TestCase):
                      {"_counter_advanced", "_collect_subsystem_traffic"},
                      _traffic_samples={}, _traffic_lock=threading.Lock(),
                      _MONITORED_SUBSYSTEMS=["auditd"])
-        with patch.dict(os.environ, OUROS_NATS_MONITOR_URL=""), patch.object(subprocess, "run") as run:
+        with patch.dict(os.environ, OUROS_NATS_MONITOR_URL=""), patch.object(subprocess, "run") as run, \
+                patch.object(time, "monotonic", side_effect=range(0, 150, 30)):
             for cpu, expected in [(90, "IDLE_HEARTBEAT"), (90, "IDLE_HEARTBEAT"),
-                                  (90.1, "ACTIVE_TRAFFIC"), (90.1, "IDLE_HEARTBEAT")]:
+                                  (90.0165, "IDLE_HEARTBEAT"),
+                                  (91.5165, "ACTIVE_TRAFFIC"), (91.5165, "IDLE_HEARTBEAT")]:
                 run.return_value.stdout = f"ActiveState=active\nCPUUsageNSec={int(cpu * 1e9)}"
                 row = route["_collect_subsystem_traffic"]()["subsystems"][0]
                 self.assertEqual(row["traffic_state"], expected)

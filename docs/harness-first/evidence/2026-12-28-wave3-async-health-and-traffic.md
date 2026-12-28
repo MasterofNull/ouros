@@ -55,3 +55,16 @@ PASS: python type/lint gate, 3 files, {'basedpyright': 90, 'ruff': 744} within b
 
 ## Hint Feedback
 - Applied Wave 3 multi-model systems review findings directly; no hint friction encountered.
+
+CPU traffic review
+
+```text
+$ python3 scripts/testing/test-wave3-async-health-and-traffic.py
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.254s
+
+OK
+$ python3 scripts/governance/check-python-types.py --staged
+PASS: python type/lint gate, 2 files, {'basedpyright': 46, 'ruff': 652} within baseline
+```
