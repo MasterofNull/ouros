@@ -129,8 +129,17 @@ run_step "Quick deploy runtime contract" \
 run_step "Declarative runtime wiring" \
   bash scripts/testing/validate-runtime-declarative.sh
 
-run_step "Known failure-mode checks" \
-  bash scripts/testing/check-dryrun-failure-modes.sh --flake-ref "${FLAKE_REF}" --nixos-target "${NIXOS_TARGET}"
+dryrun_paths='^(nix/|flake\.nix$|flake\.lock$|nixos-quick-deploy\.sh$|scripts/deploy/|scripts/testing/check-dryrun-failure-modes\.sh$)'
+if [[ "${SCRIPT_HEADER_SCOPE}" == changed && "${PRE_PUSH_FORCE_NIX_DRYRUN:-}" != 1 ]] &&
+  changed_files=$(git -c core.quotePath=false diff --name-only --no-renames --no-relative \
+    "${SCRIPT_HEADER_BASE_REF:-origin/main}...${SCRIPT_HEADER_HEAD_REF:-HEAD}" --) &&
+  [[ "${changed_files}" != *'"'* ]] &&
+  ! LC_ALL=C grep -E "${dryrun_paths}" <<< "${changed_files}" >/dev/null && [[ ${PIPESTATUS[0]} == 1 ]]; then
+  echo '[quick-deploy-lint] SKIP: check-dryrun-failure-modes.sh (no Nix/flake/deploy files changed)'
+else
+  run_step "Known failure-mode checks" \
+    bash scripts/testing/check-dryrun-failure-modes.sh --flake-ref "${FLAKE_REF}" --nixos-target "${NIXOS_TARGET}"
+fi
 
 run_step "Repo structure policy" \
   bash scripts/governance/repo-structure-lint.sh --all
