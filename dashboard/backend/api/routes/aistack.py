@@ -7597,27 +7597,37 @@ def _durable_runtime_health_summary() -> Dict[str, Any]:
 
 def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
     """Filter VEX vulnerabilities by origin and count lessons across the ledger."""
+    root = _live_repo_root()
+    result: dict[str, Any] = {"origin_filter": origin, "ledger_available": False, "vex_available": False}
+    lessons = dict.fromkeys(("promoted", "revoked", "draft"), 0)
     try:
-        root = _live_repo_root()
-        vex = Path(os.environ.get("AQ_ADVISORY_VEX_PATH") or root / ".agent/state/latest.vex.json")
+        ledger = root / ".agent/state/advisory-promotions.json"
+        raw = json.loads(ledger.read_text(encoding="utf-8"))
+        for entry in raw.get("entries", raw).values():
+            state = entry["state"]
+            lessons.setdefault(state, 0)
+            lessons[state] += 1
+        result["ledger_available"] = True
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        result["ledger_error"] = type(exc).__name__
+        lessons = dict.fromkeys(("promoted", "revoked", "draft"), 0)
+    result["lesson_states"] = lessons
+    override = os.environ.get("AQ_ADVISORY_VEX_PATH")
+    candidates = [Path(override)] if override else []
+    candidates.extend(directory / "latest.vex.json" for directory in (
+        root / ".agent/state", Path("/var/lib/aq-advisory"),
+        Path.home() / ".local/share/aq-advisory", root / ".reports/advisory",
+    ))
+    try:
+        vex = next((path for path in candidates if path.is_file()), candidates[0])
         doc = json.loads(vex.read_text(encoding="utf-8"))
         if (doc["bomFormat"] != "CycloneDX" or doc["specVersion"] != "1.5"
                 or not isinstance(doc["vulnerabilities"], list)):
             raise ValueError("invalid VEX snapshot")
-        ledger = root / ".agent/state/advisory-promotions.json"
-        try:
-            raw = json.loads(ledger.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            raw = {}
-        entries = raw.get("entries", raw)
-        lessons = dict.fromkeys(("promoted", "revoked", "draft"), 0)
-        for entry in entries.values():
-            lessons[entry["state"]] += 1
-
         now = datetime.now(UTC)
         stamp = doc.get("metadata", {}).get("timestamp")
         ages: dict[str, int] = {}
-        total = covered = overdue = disputed = 0
+        untriaged = exploitable = total = covered = overdue = disputed = 0
         for vuln in doc["vulnerabilities"]:
             props = {item["name"]: item["value"] for item in vuln["properties"]}
             source = props["aq:origin"]
@@ -7628,16 +7638,34 @@ def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
             state = vuln["analysis"]["state"]
             total += 1
             covered += state in {"resolved", "not_affected", "false_positive"}
-            overdue += state == "exploitable"
-            disputed += state == "in_triage"
-        return {
-            "available": True, "origin_filter": origin, "per_source_age_seconds": ages,
+            untriaged += state == "in_triage"
+            exploitable += state == "exploitable"
+            analysis = vuln["analysis"]
+            disputed += (state == "disputed" or vuln.get("status") == "disputed"
+                         or vuln.get("disputed") is True or analysis.get("disputed") is True
+                         or props.get("aq:disputed") == "true")
+            for fields in (vuln, analysis, props):
+                deadline = fields.get("deadline") or fields.get("expiry") or fields.get("aq:deadline") or fields.get("aq:expiry")
+                if isinstance(deadline, str):
+                    try:
+                        expires = datetime.fromisoformat(deadline)
+                    except ValueError:
+                        continue
+                    if expires.tzinfo is None:
+                        expires = expires.replace(tzinfo=UTC)
+                    if expires < now:
+                        overdue += 1
+                        break
+        result.update({
+            "vex_available": True, "per_source_age_seconds": ages,
             "closure_coverage": {"covered": covered, "total": total},
+            "untriaged_exposures": untriaged, "exploitable_exposures": exploitable,
             "overdue_exposures": overdue, "disputed_exposures": disputed,
-            "lesson_states": lessons,
-        }
-    except Exception as exc:
-        return {"available": False, "origin_filter": origin, "error": type(exc).__name__}
+        })
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        result["error"] = type(exc).__name__
+    result["available"] = result["vex_available"] or result["ledger_available"]
+    return result
 
 
 def _durable_sweeper_health_summary(origin: str | None = None) -> dict[str, Any]:

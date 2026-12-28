@@ -200,7 +200,7 @@ class TestSecurityAdvisoryCatalog(unittest.TestCase):
         routes = importlib.import_module("api.routes.aistack")
         ledger = self.tmp / ".agent/state/advisory-promotions.json"
         ledger.parent.mkdir(parents=True)
-        entries = {state: {"state": state} for state in ("promoted", "revoked", "draft")}
+        entries = {state: {"state": state} for state in ("promoted", "revoked", "draft", "future")}
         with patch.dict(os.environ, {"AQ_ADVISORY_VEX_PATH": str(vex_file), "REPO_ROOT": str(self.tmp)}):
             for prop in vex["vulnerabilities"][0]["properties"]:
                 if prop["name"] == "aq:origin":
@@ -211,7 +211,7 @@ class TestSecurityAdvisoryCatalog(unittest.TestCase):
                 return asyncio.run(routes.get_durable_sweeper(origin=origin))["advisory_catalog"]
 
             missing = summary(None)
-            self.assertEqual(missing["lesson_states"], dict.fromkeys(entries, 0))
+            self.assertEqual(missing["lesson_states"], dict.fromkeys(("promoted", "revoked", "draft"), 0))
             self.assertEqual(set(missing["per_source_age_seconds"]), {"osv", "github"})
             self.assertEqual(missing["closure_coverage"], {"covered": 1, "total": 2})
             ledger.write_text(json.dumps({"entries": entries}))
@@ -220,14 +220,30 @@ class TestSecurityAdvisoryCatalog(unittest.TestCase):
             self.assertEqual(result["origin_filter"], "osv")
             self.assertGreaterEqual(result["per_source_age_seconds"]["osv"], 0)
             self.assertEqual(result["closure_coverage"]["total"], 1)
-            self.assertEqual(result["overdue_exposures"] + summary("github")["overdue_exposures"], 1)
+            self.assertEqual(result["exploitable_exposures"] + summary("github")["exploitable_exposures"], 1)
             self.assertEqual(result["disputed_exposures"], 0)
             self.assertEqual(result["lesson_states"], dict.fromkeys(entries, 1))
             self.assertEqual(summary("github")["lesson_states"], result["lesson_states"])
             self.assertEqual(summary("github")["closure_coverage"]["total"], 1)
+            self.assertEqual(summary(None)["overdue_exposures"], 0)
+            for vuln in vex["vulnerabilities"]:
+                vuln["analysis"]["state"] = "in_triage"
+            vex_file.write_text(json.dumps(vex))
+            self.assertEqual(summary()["untriaged_exposures"], 1)
+            self.assertEqual(summary(None)["disputed_exposures"], 0)
             vex_file.write_text("{}")
             self.assertEqual(summary()["error"], "KeyError")
-            self.assertFalse(summary()["available"])
+            self.assertTrue(summary()["available"])
+            with patch.object(Path, "is_file", return_value=False), patch.object(
+                Path, "read_text", autospec=True,
+                side_effect=lambda path, **kwargs: json.dumps({"entries": entries}) if path == ledger else (
+                    (_ for _ in ()).throw(FileNotFoundError())
+                ),
+            ):
+                absent = routes._advisory_catalog_summary()
+            self.assertFalse(absent["vex_available"])
+            self.assertTrue(absent["ledger_available"])
+            self.assertEqual(absent["lesson_states"]["future"], 1)
 
 
 if __name__ == "__main__":
