@@ -397,3 +397,9 @@ ignore:
       name: pillow
       version: "13.0.0"
     reason: "pillow 13.0.0 on nixos-26.11 (no released upstream fix yet in nixpkgs 26.11 closure). Exception basis (applies to this CVE only): Dependency Hygiene Ladder Step 2 time-boxed exception; pillow is a transitive dependency and not exposed to untrusted external image uploads on loopback-only AI stack services. WR-SEC-7 expires=2027-03-20."
+  # CPE false positive: Charmbracelet vhs 0.12.1 (Go, 2022+) != 2021 VHS product; expires 2027-02-15
+  - vulnerability: CVE-2021-28381
+    package:
+      name: vhs
+      version: "0.12.1"
+    reason: "CPE false positive for Charmbracelet vhs, unrelated to the 2021 VHS product. Re-review expires=2027-02-15; triage evidence docs/harness-first/evidence/2026-12-26-codeql-path-injection-wave1.md"
