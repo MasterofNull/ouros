@@ -44,6 +44,17 @@ class Summarize(unittest.TestCase):
         out = scan.summarize({}, top=5)
         self.assertEqual(out["total"], 0)
 
+    def test_sarif_deduplicates_by_rule_and_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "c.sarif"
+            results = [
+                {"ruleId": rule, "message": {"text": f"A critical vulnerability in nix package: {pkg}, version {version}"}}
+                for rule, pkg, version in [("CVE-1", "curl", 1), ("CVE-1", "curl", 2),
+                                           ("CVE-1", "glibc", 1), ("CVE-2", "curl", 1)]
+            ]
+            path.write_text(json.dumps({"runs": [{"results": results}]}))
+            self.assertEqual(scan.anchor_sarif(path), 3)
+
     def test_sarif_results_get_non_empty_artifact_location(self):
         # grype emits uri "" for SBOM inputs; GitHub code scanning rejects that upload.
         doc = {"runs": [{"results": [
