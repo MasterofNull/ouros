@@ -189,11 +189,34 @@ class TestSecurityAdvisoryCatalog(unittest.TestCase):
         self.assertEqual(loaded["by_state"].get("false_positive"), 1)
         self.assertEqual(loaded["revoked_count"], 1)
 
-        # 3. Verify /durable/sweeper wires advisory_catalog in dashboard/backend/api/routes/aistack.py
-        aistack = (REPO / "dashboard" / "backend" / "api" / "routes" / "aistack.py").read_text(encoding="utf-8")
-        self.assertIn('@router.get("/durable/sweeper")', aistack)
-        self.assertIn("def _advisory_catalog_summary()", aistack)
-        self.assertIn('"advisory_catalog": advisory_catalog', aistack)
+        import asyncio
+        import importlib
+        import os
+        from typing import Any
+        from unittest.mock import patch
+
+        sys.path.insert(0, str(REPO / "dashboard" / "backend"))
+        self.addCleanup(sys.path.pop, 0)
+        routes = importlib.import_module("api.routes.aistack")
+        ledger = self.tmp / ".agent/state/advisory-promotions.json"
+        ledger.parent.mkdir(parents=True)
+        entries = {state: {"state": state, "origin": "osv"} for state in ("promoted", "revoked", "draft")}
+        with patch.dict(os.environ, {"AQ_ADVISORY_VEX_PATH": str(vex_file), "REPO_ROOT": str(self.tmp)}):
+            def summary() -> dict[str, Any]:
+                return asyncio.run(routes.get_durable_sweeper(origin="osv"))["advisory_catalog"]
+
+            self.assertFalse(summary()["available"])
+            ledger.write_text(json.dumps({"entries": entries}))
+            result = summary()
+            self.assertTrue(result["available"], result)
+            self.assertEqual(result["origin_filter"], "osv")
+            self.assertGreaterEqual(result["per_source_age_seconds"]["osv"], 0)
+            self.assertEqual(result["closure_coverage"], {"covered": 1, "total": 2})
+            self.assertEqual(result["overdue_exposures"], 1)
+            self.assertEqual(result["disputed_exposures"], 0)
+            self.assertEqual(result["lesson_states"], dict.fromkeys(entries, 1))
+            vex_file.write_text("{}")
+            self.assertFalse(summary()["available"])
 
 
 if __name__ == "__main__":
