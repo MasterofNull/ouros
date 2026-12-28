@@ -179,15 +179,21 @@
         fi
         cat > "$out/bin/ouros-$cmd" <<EOF
       #!/usr/bin/env bash
-      executable="$scripts/$command"
-      if [[ -n \''${OUROS_REPO_ROOT:-} && \$(id -u) -ne 0 && -x "\$OUROS_REPO_ROOT/scripts/ai/$command" ]]; then
-        executable="\$OUROS_REPO_ROOT/scripts/ai/$command"
-      fi
+      repo="\''${OUROS_REPO_ROOT:-\$HOME/Documents/ouros}"
       if [[ -z \''${ATTENTION_QUEUE_DIR:-} ]]; then
-        export ATTENTION_QUEUE_DIR="\''${OUROS_REPO_ROOT:-\$HOME/Documents/ouros}/.agents/attention"
+        export ATTENTION_QUEUE_DIR="\$repo/.agents/attention"
       fi
       export PYTHONPATH="$scripts/lib\''${PYTHONPATH:+:\$PYTHONPATH}"
-      exec "\$executable" "\$@"
+      if [[ \$(id -u) -ne 0 && -x "\$repo/scripts/ai/$command" ]]; then
+        exec "\$repo/scripts/ai/$command" "\$@"
+      fi
+      case "$cmd" in
+        alerts|approve|review|reject|defer)
+          exec "$scripts/$command" "\$@"
+          ;;
+      esac
+      echo "ouros-$cmd: Ouros checkout not found at \$repo (set OUROS_REPO_ROOT or run as non-root user)" >&2
+      exit 2
       EOF
         chmod 0755 "$out/bin/ouros-$cmd"
       done

@@ -28,7 +28,8 @@ Eliminate alert/banner flood with canonical `ouros-alerts` hygiene, ship store-p
 ## Validation Evidence
 - `scripts/testing/test-notify-rsi-watch-and-sandbox.py`: PASS (`test_benign_noise_filtering`, `test_actionable_extraction_and_dedup_cursor` with critical `human_gate` fixture, `test_sandbox_provider_microvm_fail_closed`)
 - `ruff check scripts/system/ouros-live-flush` & `ruff check --select S108 scripts/ai/lib/attention_queue.py`: PASS
-- `nix eval --no-update-lock-file --raw .#nixosConfigurations.hyperd-ai-dev.config.system.build.toplevel.drvPath`: PASS (`/nix/store/73srkg7437dzc8y0jp6yj9yv3b6k1g8k-nixos-system-hyperd-26.11.20261220.1fbe61b.drv`)
+- `nix eval --no-update-lock-file --raw .#nixosConfigurations.hyperd-ai-dev.config.system.build.toplevel.drvPath`: PASS (`/nix/store/wakjv8bd3gjysvv0hk9ai9863lmzmkn3-nixos-system-hyperd-26.11.20261220.1fbe61b.drv`)
+- Wrapper dispatch probe (`OUROS_REPO_ROOT` unset): UID 0 `ouros-tracker` → exit 2 (fail closed), UID 1000 `ouros-tracker` → `$HOME/Documents/ouros/scripts/ai/aq-pm-tracker`, UID 0 `ouros-alerts` → store `/store/aq-alerts`
 - `py_compile` & `bash -n`: PASS on all scripts
 
 ## Rollback Plan
