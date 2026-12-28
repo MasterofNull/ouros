@@ -46,7 +46,7 @@ fi
 _find_repo_root() {
   local self_path dir
   self_path="$(readlink -f "${BASH_SOURCE[0]}")"
-  for dir in "${OUROS_REPO_DIR:-}" "$(cd "$(dirname "$self_path")/../.." && pwd)" "$HOME/Documents/NixOS-Dev-Quick-Deploy"; do
+  for dir in "${OUROS_REPO_DIR:-}" "$(cd "$(dirname "$self_path")/../.." && pwd)" "$HOME/Documents/ouros"; do
     if [[ -n "$dir" && -f "$dir/config/service-endpoints.sh" ]]; then
       printf '%s' "$dir"
       return 0

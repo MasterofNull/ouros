@@ -26,7 +26,7 @@ from typing import Any
 DEFAULT_REPO = Path(
     os.environ.get(
         "OUROS_REPO_DIR",
-        os.path.expanduser("~/Documents/NixOS-Dev-Quick-Deploy"),
+        os.path.expanduser("~/Documents/ouros"),
     )
 )
 WEATHER_CACHE = Path("/tmp/ouros-weather-waybar.json")
