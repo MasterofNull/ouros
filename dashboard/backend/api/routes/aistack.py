@@ -7273,7 +7273,12 @@ async def get_mcp_v2_tools() -> Dict[str, Any]:
     except Exception:
         logger.exception("MCP v2 tools error")
         result = {"available": False, "reason": "MCP v2 tools unavailable"}
-    if result.get("available") is False or result.get("tools"):
+    rpc_result = result.get("result")
+    if (
+        result.get("available") is False
+        or result.get("tools")
+        or (isinstance(rpc_result, dict) and rpc_result.get("tools"))
+    ):
         return result
     path = _repo_root() / "config" / "system-capability-catalog.json"
     try:

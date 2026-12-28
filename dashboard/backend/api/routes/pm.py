@@ -2,7 +2,7 @@
 
 Implements:
 - `GET /api/pm/progress`: program-wide PM rollup projected from read-only git
-  evidence by `scripts/ai/aq-pm-tracker --all-json`, backed by a 60-second background-refresh cache and enriched with Beads-style `dev_tracker` metadata (`ready_count`,
+  evidence by `scripts/ai/aq-pm-tracker --all-json`, backed by a fingerprint-invalidated 300-second TTL cache and enriched with Beads-style `dev_tracker` metadata (`ready_count`,
   `ready_ids`, `claims`, `cache_hit`, `latency_ms`).
 - `GET /api/pm/ready`: Beads `bd ready` unblocked task queue + lane claims.
 - `POST /api/pm/accept`: strictly owner-gated acceptance sign-off + cache clear.
@@ -161,8 +161,8 @@ def _read_git_head_sha(repo_root: Path) -> str:
         return ""
 
 
-def _compute_progress_fingerprint(repo_root: Path | None = None) -> tuple[str, int, int]:
-    """Compute a fast (<2ms) cache fingerprint: (git_head_sha, max_tracker_mtime_ns, tracker_count)."""
+def _compute_progress_fingerprint(repo_root: Path | None = None) -> tuple[str, int, int, tuple[tuple[str, int], ...]]:
+    """Track Git, plan trackers, CLI claims and owner acceptances."""
     root = repo_root if repo_root is not None else _REPO_ROOT
     git_head_sha = _read_git_head_sha(root)
     plans_dir = root / ".agents" / "plans"
@@ -183,7 +183,20 @@ def _compute_progress_fingerprint(repo_root: Path | None = None) -> tuple[str, i
                     max_mtime_ns = st.st_mtime_ns
     except OSError:
         pass
-    return (git_head_sha, max_mtime_ns, tracker_count)
+    claims = root / ".beads" / "claims.json"
+    acceptance = root / ".agent" / "approvals" / "acceptance"
+    inputs = []
+    for path in (claims, acceptance):
+        try:
+            inputs.append((str(path), path.stat().st_mtime_ns))
+        except OSError:
+            continue
+    try:
+        with os.scandir(acceptance) as entries:
+            inputs.extend((entry.path, entry.stat().st_mtime_ns) for entry in entries)
+    except OSError:
+        pass
+    return (git_head_sha, max_mtime_ns, tracker_count, tuple(sorted(inputs)))
 
 
 def _load_dev_tracker() -> Any:
