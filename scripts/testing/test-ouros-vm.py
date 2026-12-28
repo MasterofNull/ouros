@@ -89,6 +89,24 @@ class VMTest(unittest.TestCase):
             grade.touch()
             self.assertIn(command, cli["plan"](args, root, config)["checks"])
 
+    def test_dev_with_grade(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            grade = root / "scripts/system/ouros-grade"
+            grade.parent.mkdir(parents=True)
+            grade.touch()
+            self.assertNotIn("checks", cli["plan"](cli["parse"](["dev"]), root, config))
+
+    def test_health_profile(self):
+        health = Path("scripts/health/system-health-check.sh").read_text()
+        selection = health.split("if [[ $profile == vm-clean ]];", 1)[0]
+        selection = selection.split("SCRIPT_DIR=", 1)[0]
+        selection = selection.replace('/var/lib/llama-cpp/models/active.gguf', '/dev/null/missing')
+        script = 'systemd-detect-virt() { return 0; }\n' + selection + 'echo "$profile"'
+        for args, expected in [([], "host"), (["--profile", "vm-clean"], "vm-clean")]:
+            output = subprocess.check_output(["bash", "-c", script, "health", *args], text=True)
+            self.assertEqual(output.strip(), expected)
+
     def test_clean_units(self):
         health = Path("scripts/health/system-health-check.sh").read_text()
         case = health.split('case "$unit" in', 1)[1].split("esac", 1)[0]

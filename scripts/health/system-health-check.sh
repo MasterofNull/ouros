@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DETAILED=false
-profile=auto
+profile=host
 while (( $# )); do
   arg=$1
   shift
@@ -20,9 +20,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../config/service-endpoints.sh"
 
 fail=0
-if [[ $profile == auto && ! -e /var/lib/llama-cpp/models/active.gguf ]] && systemd-detect-virt --vm --quiet; then
-  profile=vm-clean
-fi
 if [[ $profile == vm-clean ]]; then
   if ! failed=$(systemctl --failed --plain --no-legend --no-pager) || [[ -n $failed ]]; then
     printf 'FAIL failed units: %s\n' "$failed"

@@ -93,7 +93,7 @@ def plan(args, root, config):
                           "systemctl --failed --no-pager --plain",
                           "scripts/health/system-health-check.sh"
                       )])
-    if (root / "scripts/system/ouros-grade").is_file():
+    if "checks" in result and (root / "scripts/system/ouros-grade").is_file():
         result["checks"].append("cd /mnt/worktree && ouros grade")
     if args.mode == "verify":
         result["receipt"] = f"{tempfile.gettempdir()}/ouros-vm-verify-{slug}.json"
