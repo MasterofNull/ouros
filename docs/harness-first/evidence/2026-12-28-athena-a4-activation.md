@@ -42,3 +42,5 @@ OK
 python3 scripts/governance/check-python-types.py --staged
 PASS: python type/lint gate, 2 files, {'basedpyright': 10, 'ruff': 258} within baseline
 ```
+
+- Stream path fix verified: `Path(_AI_LIB_PATH).parents[2] / ".agents" / "delegation" / "streams"` resolves to `<repo>/.agents/delegation/streams` with `check-python-types.py --staged` PASS (`within baseline`).

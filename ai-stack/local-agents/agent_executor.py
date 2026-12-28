@@ -4524,7 +4524,7 @@ class LocalAgentExecutor:
         # monitoring in aq-tui-dashboard --matrix (reads .agents/delegation/streams/<id>.txt).
         # Throttled ~0.7s; independent of AGENT_PROGRESS_FILE. This is what lets the operator
         # watch a local agent's thoughts/output live, like its native CLI.
-        _stream_dir = Path(_AI_LIB_PATH).parents[1] / ".agents" / "delegation" / "streams"
+        _stream_dir = Path(_AI_LIB_PATH).parents[2] / ".agents" / "delegation" / "streams"
         _stream_file = _stream_dir / f"{task_id}.txt"
         _last_stream_write = [0.0]
 
