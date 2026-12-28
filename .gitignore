@@ -434,4 +434,3 @@ config/frontier-radar-state.json
 /.agent/research/videos/
 /.agent/research/articles/
 .ouros-vm-authorized-key
-.ouros-vm-warm-authorized-key

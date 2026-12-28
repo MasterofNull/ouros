@@ -26,3 +26,23 @@ $ ruff check scripts/system/ouros-vm scripts/testing/test-ouros-vm.py
 All checks passed!
 exit 0
 ```
+
+## VM key lifecycle and branch guard
+
+```text
+$ python3 -m py_compile scripts/system/ouros-vm scripts/system/ouros-proto-sync scripts/testing/test-ouros-vm.py scripts/testing/test-ouros-proto-sync.py
+$ ruff check scripts/system/ouros-vm scripts/system/ouros-proto-sync scripts/testing/test-ouros-vm.py scripts/testing/test-ouros-proto-sync.py
+All checks passed!
+$ python3 scripts/testing/test-ouros-vm.py
+......................
+----------------------------------------------------------------------
+Ran 22 tests in 0.273s
+
+OK
+$ python3 scripts/testing/test-ouros-proto-sync.py
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 1.252s
+
+OK
+```

@@ -275,7 +275,7 @@ def warm_parser(modes):
             sub.add_argument("--port-offset", type=int, default=11000)
             sub.add_argument("--stub-llm", action="store_true")
         elif mode == "switch":
-            sub.add_argument("--flake-target", default="ouros-vm-ai-dev")
+            sub.add_argument("--flake-target")
             sub.add_argument("--no-flush", action="store_true")
             sub.add_argument("--worktree", type=Path)
             sub.add_argument("--sync", action="store_true")
@@ -310,8 +310,7 @@ def stop_vm(state, file, key):
         if alive(state):
             raise ValueError("VM still running")
     public = Path(state["worktree"]) / ".ouros-vm-authorized-key"
-    if "monitor_sock" in state and public.exists() and public.read_bytes() == key.with_suffix(".pub").read_bytes():
-        public.unlink()
+    public.unlink(missing_ok=True)
     file.unlink()
     key.unlink()
     key.with_suffix(".pub").unlink()
@@ -364,19 +363,15 @@ def warm(args):
                 with pending.open("x") as output:
                     cleanup.callback(pending.unlink, missing_ok=True)
                     json.dump(state, output)
+                cleanup.callback(file.unlink, missing_ok=True)
                 pending.replace(file)
+                verify(vm, spec, warm=True)
             except BaseException:
                 if vm is not None:
                     vm.kill()
                     vm.wait()
                 raise
             cleanup.pop_all()
-        try:
-            verify(vm, spec, warm=True)
-            public.unlink()
-        except Exception:
-            stop_vm(state, file, key)
-            raise
         print(json.dumps(state))
         return 0
     if mode == "stop":
@@ -397,10 +392,12 @@ def warm(args):
         subprocess.run(command, check=True)
         return 0
     if mode == "switch":
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", args.flake_target):
-            raise ValueError("invalid flake target")
         if not running:
             raise ValueError("VM stopped")
+        if args.flake_target is None:
+            args.flake_target = state["target"]
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", args.flake_target):
+            raise ValueError("invalid flake target")
         root = Path(state["worktree"]).resolve(strict=True)
         if args.worktree and args.worktree.resolve() != root:
             raise ValueError("--worktree differs from running VM")
@@ -411,12 +408,12 @@ def warm(args):
             command += " && ouros-live-flush --json"
         plan = {"command": command, "target": args.target, "build": build, "worktree": str(root)}
         if args.sync:
-            plan["sync"] = ["scripts/system/ouros-proto-sync", "--worktree", str(root), "--json"]
+            plan["sync"] = [str(Path(__file__).resolve().parent / "ouros-proto-sync"), "--worktree", str(root), "--json"]
         if args.dry_run:
             print(json.dumps(plan))
             return 0
         if args.sync and running:
-            result = subprocess.run(plan["sync"], cwd=repo_root(), check=False)
+            result = subprocess.run(plan["sync"], cwd=state["worktree"], check=False)
             if result.returncode:
                 return result.returncode
         path = subprocess.check_output(build, cwd=root, text=True).strip()

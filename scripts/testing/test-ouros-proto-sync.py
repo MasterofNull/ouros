@@ -38,6 +38,11 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
+    def test_branch_guard(self):
+        for branch in ("main", "--detach"):
+            self.git(self.local, "switch", branch)
+            self.assertIn("non-main", self.sync(1)["error"])
+
     def test_fast_forward(self):
         self.assertTrue(self.sync()["synced"])
         self.assertTrue(self.sync()["already_up_to_date"])

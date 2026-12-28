@@ -197,7 +197,7 @@ class WarmTest(unittest.TestCase):
     def running_vm(self):
         folder = self.root / "ouros-vm-ai-dev"
         folder.mkdir()
-        (folder / "state.json").write_text(json.dumps({"ssh": ["ssh"], "worktree": str(self.root)}))
+        (folder / "state.json").write_text(json.dumps({"target": "custom", "ssh": ["ssh"], "worktree": str(self.root)}))
         return patch.dict(cli["main"].__globals__, alive=Mock(return_value=True))
 
     def test_failed_start(self):
@@ -216,6 +216,35 @@ class WarmTest(unittest.TestCase):
         self.assertFalse((self.root / ".ouros-vm-authorized-key").exists())
         for name in ("identity", "identity.pub", "state.json"):
             self.assertFalse((self.root / "ouros-vm-ai-dev" / name).exists())
+
+    def test_key_lifecycle(self):
+        public = self.root / ".ouros-vm-authorized-key"
+        folder = self.root / "ouros-vm-ai-dev"
+        spec = {"env": {}, "ssh": ["ssh", "user", "host"], "build": ["nix"], "launch": []}
+
+        def generate(args, **kwargs):
+            if args[0] == "ssh-keygen":
+                key = Path(args[-1])
+                key.touch()
+                key.with_suffix(".pub").write_text("public")
+
+        for failure in (None, RuntimeError, KeyboardInterrupt):
+            vm = Mock(pid=os.getpid())
+            with patch.dict(cli["main"].__globals__, prepare=Mock(return_value=(spec, self.root)),
+                            verify=Mock(side_effect=failure), alive=Mock(return_value=False)), \
+                    patch("subprocess.run", side_effect=generate), patch("subprocess.Popen", return_value=vm):
+                if failure:
+                    with self.assertRaises(failure):
+                        self.output("start")
+                    vm.kill.assert_called_once()
+                    vm.wait.assert_called_once()
+                else:
+                    self.output("start")
+                    self.assertEqual(public.read_text(), "public")
+                    self.output("stop")
+                self.assertFalse(public.exists())
+                for name in ("identity", "identity.pub", "state.json"):
+                    self.assertFalse((folder / name).exists())
 
     def test_snapshots(self):
         for mode, flag in (("snapshot", "-c"), ("restore", "-a")):
@@ -250,7 +279,7 @@ class WarmTest(unittest.TestCase):
         with self.running_vm():
             plan = self.output("switch", "--sync", "--dry-run", "--worktree", str(self.root))
         self.assertEqual(plan["sync"], [
-            "scripts/system/ouros-proto-sync", "--worktree", str(self.root.resolve()), "--json",
+            str(Path(__file__).resolve().parents[1] / "system/ouros-proto-sync"), "--worktree", str(self.root.resolve()), "--json",
         ])
 
     def test_names(self):

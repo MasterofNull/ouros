@@ -26,6 +26,9 @@ def main():
         raise ValueError("expected origin/<branch>")
     git("check-ref-format", "refs/heads/" + branch)
     git("rev-parse", "--show-toplevel")
+    current = git("branch", "--show-current").stdout.strip()
+    if not current or current == "main":
+        return result(synced=False, error="sync requires a non-main branch")
     if git("status", "--porcelain", "--untracked-files=all").stdout or git(
             "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
         return result(synced=False, error="dirty worktree or active merge")
