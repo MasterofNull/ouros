@@ -60,7 +60,7 @@ class VMTest(unittest.TestCase):
             self.assertEqual(cli["main"]([*args, "--dry-run", "--include-host-tests"]), 0)
             spec = json.loads(output.getvalue())
             self.assertEqual(spec["host_tests"], expected)
-            self.assertEqual([cmd.removeprefix("cd /mnt/worktree && ").split()[1] for cmd in spec["checks"][3:]], expected)
+            self.assertEqual([cmd.removeprefix("cd /mnt/worktree && ").split()[1] for cmd in spec["checks"][-len(expected):]], expected)
 
     def test_verify_identity(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -78,14 +78,39 @@ class VMTest(unittest.TestCase):
             self.assertFalse(Path(spec["ssh"][2]).parent.exists())
             self.assertFalse((Path(directory) / ".ouros-vm-authorized-key").exists())
 
+    def test_grade(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = cli["parse"](["verify"])
+            command = "cd /mnt/worktree && ouros grade"
+            self.assertNotIn(command, cli["plan"](args, root, config)["checks"])
+            grade = root / "scripts/system/ouros-grade"
+            grade.parent.mkdir(parents=True)
+            grade.touch()
+            self.assertIn(command, cli["plan"](args, root, config)["checks"])
+
+    def test_clean_units(self):
+        health = Path("scripts/health/system-health-check.sh").read_text()
+        case = health.split('case "$unit" in', 1)[1].split("esac", 1)[0]
+        self.assertEqual(case.split(")", 1)[0].strip().split("|"), [
+            "ai-stack.target", "ai-aidb.service", "ai-hybrid-coordinator.service",
+            "ai-ralph-wiggum.service", "ai-switchboard.service", "llama-cpp.service",
+            "llama-cpp-embed.service", "command-center-dashboard-api.service",
+        ])
+        self.assertNotIn("*)", case)
+        self.assertIn("LoadState", case)
+        self.assertIn("$load == loaded", case)
+
     def test_cache(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_CACHE_HOME=directory):
-            for mode in ("dev", "verify"):
-                spec = cli["plan"](cli["parse"]([mode, "--no-cache"]), Path.cwd(), config)
+            for flags in (["dev", "--no-cache"], ["verify"]):
+                spec = cli["plan"](cli["parse"](flags), Path.cwd(), config)
                 self.assertIsNone(spec["base_disk"])
             spec = cli["plan"](cli["parse"](["dev"]), Path.cwd(), config)
-            base = Path(directory) / "ouros/vm-base/example.qcow2"
+            base = Path(directory) / "ouros/vm-base/dev/example.qcow2"
             self.assertEqual(spec["base_disk"], str(base))
+            verify = cli["plan"](cli["parse"](["verify", "--cache"]), Path.cwd(), config)
+            self.assertEqual(verify["base_disk"], str(base.parent.parent / "verify/example.qcow2"))
             base.parent.mkdir(parents=True)
             base.touch()
             with patch("shutil.which", return_value="qemu-img"), patch("subprocess.run") as run:

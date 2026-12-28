@@ -24,7 +24,7 @@ def parse(argv):
         sub.add_argument("--port-offset", type=int, default=10000)
         sub.add_argument("--dry-run", action="store_true")
         sub.add_argument("--stub-llm", action="store_true")
-        sub.add_argument("--no-cache", action="store_true")
+        sub.add_argument("--no-cache" if mode == "dev" else "--cache", action="store_true")
         sub.add_argument("--json", action="store_true")
     verify_flags = sub.add_mutually_exclusive_group()
     verify_flags.add_argument("--list-host-tests", action="store_true")
@@ -77,8 +77,9 @@ def plan(args, root, config):
     result: dict[str, Any] = {"worktree": str(root), "build": build, "env": env, "forwards": forwards,
                   "launch": [f"{config['vm']}/bin/run-{config['hostname']}-vm"]}
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    result["base_disk"] = None if args.no_cache else str(
-        cache / "ouros" / "vm-base" / f"{Path(config['vm']).name}.qcow2"
+    use_cache = not args.no_cache if args.mode == "dev" else args.cache
+    result["base_disk"] = None if not use_cache else str(
+        cache / "ouros" / "vm-base" / args.mode / f"{Path(config['vm']).name}.qcow2"
     )
     result["stub_llm"] = args.stub_llm
     if args.stub_llm:
@@ -90,8 +91,10 @@ def plan(args, root, config):
                            "-p", str(ssh_port), "-l", config["user"], "127.0.0.1"],
                       checks=["cd /mnt/worktree && " + command for command in (
                           "systemctl --failed --no-pager --plain",
-                          "scripts/health/system-health-check.sh", "ouros grade"
+                          "scripts/health/system-health-check.sh"
                       )])
+    if (root / "scripts/system/ouros-grade").is_file():
+        result["checks"].append("cd /mnt/worktree && ouros grade")
     if args.mode == "verify":
         result["receipt"] = f"{tempfile.gettempdir()}/ouros-vm-verify-{slug}.json"
         if not args.stub_llm:
@@ -142,7 +145,10 @@ def verify(vm, spec):
     while time.monotonic() < deadline:
         if vm.poll() is not None:
             raise RuntimeError("VM exited before SSH readiness")
-        ready = subprocess.run(spec["ssh"] + ["true"], check=False, capture_output=True, timeout=10)
+        try:
+            ready = subprocess.run(spec["ssh"] + ["true"], check=False, capture_output=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            continue
         if ready.returncode == 0:
             break
         time.sleep(2)
@@ -287,7 +293,7 @@ def main(argv):
         receipt = {"plan": spec, "results": results, "passed": all(item["passed"] for item in results)}
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         receipt = {"plan": spec, "passed": False, "error": str(error)}
-    with tempfile.NamedTemporaryFile(dir="/tmp", mode="w", delete=False) as output:
+    with tempfile.NamedTemporaryFile(dir=Path(spec["receipt"]).parent, mode="w", delete=False) as output:
         json.dump(receipt, output, indent=2)
     os.replace(output.name, spec["receipt"])
     if not args.json and "results" in receipt:

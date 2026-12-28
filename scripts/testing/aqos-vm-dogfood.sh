@@ -167,7 +167,7 @@ step_b() {
   info "step B: booting ${runvm} headless (-nographic), boot timeout ${BOOT_TIMEOUT}s"
   local vm_log="${work_dir}/vm.log"
   : >"${vm_log}"
-  QEMU_OPTS="-nographic -no-reboot" QEMU_KERNEL_PARAMS="console=ttyS0" \
+  OUROS_VM_WORKTREE="${REPO_ROOT}" QEMU_OPTS="-nographic -no-reboot" QEMU_KERNEL_PARAMS="console=ttyS0" \
     "${runvm}" >"${vm_log}" 2>&1 &
   local vm_pid=$!
 
