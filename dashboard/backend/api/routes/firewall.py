@@ -17,6 +17,7 @@ import hmac
 import logging
 import asyncio
 import os
+from contextlib import suppress
 import re
 import json
 import shutil
@@ -28,7 +29,12 @@ router = APIRouter()
 
 
 def require_operator_auth(request: Request) -> None:
-    key = os.getenv("HYBRID_COORDINATOR_API_KEY", "")
+    key = ""
+    key_file = os.getenv("HYBRID_API_KEY_FILE")
+    if key_file:
+        with suppress(OSError, ValueError):
+            key = Path(key_file.strip()).read_text().strip()
+    key = key or os.getenv("HYBRID_COORDINATOR_API_KEY") or os.getenv("DASHBOARD_OPERATOR_API_KEY", "")
     provided = request.headers.get("X-API-Key", "")
     if not key or not hmac.compare_digest(provided.encode(), key.encode()):
         raise HTTPException(status_code=403, detail="unauthorized")

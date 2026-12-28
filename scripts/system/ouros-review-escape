@@ -56,7 +56,7 @@ RULES = {
         "Force backend failure",
     ),
     "cache_concurrency_escape": (
-        r"cache|concurren|race",
+        r"cache|concurren|\brace\b",
         "Assume serial access",
         "Synchronize cache updates",
         "Exercise concurrent writers",
