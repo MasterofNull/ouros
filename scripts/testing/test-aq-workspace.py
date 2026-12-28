@@ -76,7 +76,7 @@ class TestAgenticWorkspace(unittest.TestCase):
         env.pop("ZELLIJ", None)
         env.update({
             "HOME": str(fixture),
-            "AQ_REPO_ROOT": str(fixture),
+            "OUROS_REPO_ROOT": str(fixture),
             "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
             "ZELLIJ_LOG": str(fixture / "zellij.log"),
             "REAPER_LOG": str(fixture / "reaper.log"),
