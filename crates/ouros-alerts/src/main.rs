@@ -1,0 +1,280 @@
+use std::{env, fs, path::PathBuf, process::ExitCode};
+const HELP: &str =
+    "Usage: ouros-alerts [--dir PATH] [--count | --json] [--severity LEVEL] [-h | --help]";
+struct Parser<'a>(&'a str);
+impl<'a> Parser<'a> {
+    fn take(&mut self, c: char) -> bool {
+        self.0 = self.0.trim_start_matches([' ', '\n', '\r', '\t']);
+        if let Some(rest) = self.0.strip_prefix(c) {
+            self.0 = rest;
+            true
+        } else {
+            false
+        }
+    }
+    fn string(&mut self) -> Option<String> {
+        if !self.take('"') {
+            return None;
+        }
+        let mut s = String::new();
+        loop {
+            let c = self.0.chars().next()?;
+            self.0 = &self.0[c.len_utf8()..];
+            match c {
+                '"' => return Some(s),
+                '\\' => {
+                    let e = *self.0.as_bytes().first()?;
+                    if !e.is_ascii() {
+                        return None;
+                    }
+                    self.0 = &self.0[1..];
+                    s.push(match e {
+                        b'u' => {
+                            let mut n = self.hex()?;
+                            if (0xd800..=0xdbff).contains(&n) {
+                                self.0 = self.0.strip_prefix("\\u")?;
+                                let low = self.hex()?.checked_sub(0xdc00)?;
+                                if low >= 1024 {
+                                    return None;
+                                }
+                                n = 65536 + (n - 0xd800) * 1024 + low;
+                            }
+                            char::from_u32(n)?
+                        }
+                        b'n' => '\n',
+                        b'r' => '\r',
+                        b't' => '\t',
+                        b'b' => '\x08',
+                        b'f' => '\x0c',
+                        b'/' | b'"' | b'\\' => e as char,
+                        _ => return None,
+                    });
+                }
+                c if c < ' ' => return None,
+                _ => s.push(c),
+            }
+        }
+    }
+    fn hex(&mut self) -> Option<u32> {
+        let h = self.0.get(..4)?;
+        if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        self.0 = &self.0[4..];
+        u32::from_str_radix(h, 16).ok()
+    }
+    fn digits(&mut self) -> bool {
+        let len = self.0.len();
+        self.0 = self.0.trim_start_matches(|c: char| c.is_ascii_digit());
+        len != self.0.len()
+    }
+    fn value(&mut self, depth: usize) -> Option<()> {
+        if depth > 128 {
+            return None;
+        }
+        let object = self.take('{');
+        if object || self.take('[') {
+            let end = if object { '}' } else { ']' };
+            if !self.take(end) {
+                loop {
+                    if object {
+                        self.string()?;
+                        self.take(':').then_some(())?;
+                    }
+                    self.value(depth + 1)?;
+                    if self.take(end) {
+                        break;
+                    }
+                    self.take(',').then_some(())?;
+                }
+            }
+        } else if self.0.starts_with('"') {
+            self.string()?;
+        } else if let Some(rest) = ["null", "true", "false"]
+            .iter()
+            .find_map(|s| self.0.strip_prefix(s))
+        {
+            self.0 = rest;
+        } else {
+            self.0 = self.0.strip_prefix('-').unwrap_or(self.0);
+            if let Some(rest) = self.0.strip_prefix('0') {
+                self.0 = rest
+            } else {
+                self.digits().then_some(())?;
+            }
+            if let Some(rest) = self.0.strip_prefix('.') {
+                self.0 = rest;
+                self.digits().then_some(())?;
+            }
+            if let Some(rest) = self.0.strip_prefix(['e', 'E']) {
+                self.0 = rest.strip_prefix(['+', '-']).unwrap_or(rest);
+                self.digits().then_some(())?;
+            }
+        }
+        Some(())
+    }
+    fn fields(&mut self) -> Option<std::collections::HashMap<String, &'a str>> {
+        let mut map = std::collections::HashMap::new();
+        self.take('{').then_some(())?;
+        if !self.take('}') {
+            loop {
+                let key = self.string()?;
+                self.take(':').then_some(())?;
+                let start = self.0;
+                self.value(0)?;
+                map.insert(key, start[..start.len() - self.0.len()].trim());
+                if self.take('}') {
+                    break;
+                }
+                self.take(',').then_some(())?;
+            }
+        }
+        Some(map)
+    }
+}
+fn pending<'a>(input: &'a str, level: Option<&str>) -> Option<Vec<(String, String, &'a str)>> {
+    let mut root = Parser(input);
+    let fields = root.fields()?;
+    if !root.0.trim_matches([' ', '\t', '\n', '\r']).is_empty() {
+        return None;
+    }
+    let mut array = Parser(fields.get("alerts")?);
+    array.take('[').then_some(())?;
+    let mut rows = Vec::new();
+    if !array.take(']') {
+        loop {
+            let start = array.0;
+            let fields = array.fields()?;
+            let field = |key| {
+                fields
+                    .get(key)
+                    .and_then(|v| Parser(v).string())
+                    .unwrap_or_default()
+            };
+            let severity = field("severity");
+            if field("status") == "pending" && level.is_none_or(|l| l == severity) {
+                let line = ["id", "severity", "autonomy_boundary", "source", "title"]
+                    .map(field)
+                    .join("  ");
+                rows.push((
+                    field("created_at"),
+                    line,
+                    start[..start.len() - array.0.len()].trim(),
+                ));
+            }
+            if array.take(']') {
+                break;
+            }
+            array.take(',').then_some(())?;
+        }
+    }
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    Some(rows)
+}
+fn run(mut args: impl Iterator<Item = String>) -> Option<(String, bool)> {
+    let mut dir = None;
+    let mut level = None;
+    let mut count = false;
+    let mut json = false;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-h" | "--help" => return Some((HELP.into(), false)),
+            "--dir" => dir = Some(PathBuf::from(args.next()?)),
+            "--severity" => level = Some(args.next()?),
+            "--count" => count = true,
+            "--json" => json = true,
+            _ => return None,
+        }
+    }
+    let dir = dir
+        .or_else(|| env::var_os("ATTENTION_QUEUE_DIR").map(PathBuf::from))
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.agents/attention")
+        });
+    let input = fs::read_to_string(dir.join("ATTENTION.json")).unwrap_or_default();
+    let rows = pending(&input, level.as_deref()).unwrap_or_default();
+    let output = if count {
+        rows.len().to_string()
+    } else if json {
+        format!(
+            "[{}]",
+            rows.iter().map(|r| r.2).collect::<Vec<_>>().join(",")
+        )
+    } else if rows.is_empty() {
+        "No pending alerts.".into()
+    } else {
+        rows.iter()
+            .map(|r| r.1.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Some((output, !rows.is_empty()))
+}
+fn main() -> ExitCode {
+    match run(env::args().skip(1)) {
+        Some((output, active)) => {
+            println!("{output}");
+            ExitCode::from(u8::from(active))
+        }
+        None => {
+            eprintln!("{HELP}");
+            ExitCode::from(2)
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn cli(input: &str, args: &[&str]) -> String {
+        let dir = env::temp_dir().join(format!(
+            "ouros-alerts-{}-{}",
+            std::process::id(),
+            std::thread::current().name().unwrap()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("ATTENTION.json"), input).unwrap();
+        run(["--dir", dir.to_str().unwrap()]
+            .into_iter()
+            .chain(args.iter().copied())
+            .map(String::from))
+        .unwrap()
+        .0
+    }
+    const DATA: &str = r#"{"alerts":[{"status":"approved"},{"status":"pending","severity":"high","title":"a\"b"}]}"#;
+    #[test]
+    fn count() {
+        assert_eq!(cli(DATA, &["--count"]), "1")
+    }
+    #[test]
+    fn json() {
+        assert_eq!(
+            cli(DATA, &["--json"]),
+            r#"[{"status":"pending","severity":"high","title":"a\"b"}]"#
+        )
+    }
+    #[test]
+    fn severity() {
+        assert_eq!(cli(DATA, &["--severity", "low", "--count"]), "0")
+    }
+    #[test]
+    fn malformed() {
+        assert_eq!(
+            cli(r#"{"alerts":[{"status":"pending"},]}"#, &["--json"]),
+            "[]"
+        )
+    }
+    #[test]
+    fn missing() {
+        assert_eq!(
+            run(["--dir", "/dev/null/missing", "--count"]
+                .into_iter()
+                .map(String::from))
+            .unwrap(),
+            ("0".into(), false)
+        )
+    }
+    #[test]
+    fn help() {
+        assert_eq!(run(["--help".into()].into_iter()).unwrap().0, HELP)
+    }
+}
