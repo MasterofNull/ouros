@@ -803,7 +803,7 @@ async def firewall_quick_action(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def _read_audit_log_entries(limit: int) -> list:
+def _read_audit_log_entries() -> list:
     log_path = Path(AUDIT_LOG_PATH)
     if not log_path.exists():
         return []
@@ -821,7 +821,7 @@ def _read_audit_log_entries(limit: int) -> list:
 async def get_firewall_audit_log(limit: int = 100):
     """Get recent firewall audit log entries (last N entries)"""
     try:
-        entries = await asyncio.to_thread(_read_audit_log_entries, limit)
+        entries = await asyncio.to_thread(_read_audit_log_entries)
         if not entries:
             return {"entries": [], "count": 0}
 

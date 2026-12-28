@@ -222,7 +222,7 @@ async def fetch_with_fallback(
             else:
                 logger.warning(f"Non-200 status from {url}: {resp.status}")
                 return fallback
-    except asyncio.TimeoutError:
+    except TimeoutError:
         logger.warning(f"Timeout fetching {url}")
         return fallback
     except Exception as e:
@@ -243,7 +243,7 @@ async def fetch_text_with_fallback(
                 return await resp.text()
             logger.warning(f"Non-200 status from {url}: {resp.status}")
             return fallback
-    except asyncio.TimeoutError:
+    except TimeoutError:
         logger.warning(f"Timeout fetching {url}")
         return fallback
     except Exception as e:
@@ -266,7 +266,7 @@ async def post_with_fallback(
             text = await resp.text()
             logger.warning("Non-200 status from %s: %s %s", url, resp.status, text)
             return None
-    except asyncio.TimeoutError:
+    except TimeoutError:
         logger.warning("Timeout posting to %s", url)
         return None
     except Exception as e:
@@ -932,7 +932,7 @@ async def _http_health_probe(url: str) -> tuple[bool, Optional[str]]:
             if 200 <= resp.status < 300:
                 return True, None
             return False, f"http_{resp.status}"
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return False, "timeout"
     except aiohttp.ClientConnectorError as exc:
         return False, f"connection_refused: {exc.os_error}"
@@ -975,7 +975,7 @@ async def _redis_ping_probe() -> Dict[str, Any]:
             "redis_latency_ms": latency_ms,
             "redis_error": None if ok else f"unexpected_response: {data[:32]!r}",
         }
-    except asyncio.TimeoutError:
+    except TimeoutError:
         result = {"redis_ping_ok": False, "redis_latency_ms": None, "redis_error": "timeout"}
     except Exception:  # noqa: BLE001
         logger.exception("redis ping probe failed")
@@ -1048,7 +1048,7 @@ async def _postgres_select1_probe() -> Dict[str, Any]:
             await asyncio.wait_for(conn.fetchval("SELECT 1"), timeout=2.0)
             latency_ms = round((time.monotonic() - t0) * 1000, 2)
             result = {"postgres_query_ok": True, "postgres_latency_ms": latency_ms, "postgres_error": None}
-        except asyncio.TimeoutError:
+        except TimeoutError:
             result = {"postgres_query_ok": False, "postgres_latency_ms": None, "postgres_error": "timeout"}
         except Exception:  # noqa: BLE001
             logger.exception("postgres probe failed")
@@ -3919,7 +3919,7 @@ def _local_direct_payload_valid(payload: Any) -> bool:
 def _local_direct_remaining(deadline: float) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
-        raise asyncio.TimeoutError("local_direct_deadline_expired")
+        raise TimeoutError("local_direct_deadline_expired")
     return remaining
 
 
@@ -3927,7 +3927,7 @@ async def _local_direct_await(awaitable: Any, deadline: float, *, cap_s: float |
     """Await one lifecycle operation without opening a second timeout window."""
     try:
         remaining = _local_direct_remaining(deadline)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         close = getattr(awaitable, "close", None)
         if callable(close):
             close()
@@ -3966,19 +3966,19 @@ async def _terminate_local_direct_child(proc: Any, deadline: float) -> None:
     if proc.returncode is None:
         try:
             await _local_direct_sync(proc.terminate, deadline)
-        except (AttributeError, ProcessLookupError, asyncio.TimeoutError) as exc:
+        except (TimeoutError, AttributeError, ProcessLookupError) as exc:
             raise RuntimeError("local_direct_cleanup_unconfirmed") from exc
         try:
             remaining = _local_direct_remaining(deadline)
             await _local_direct_await(proc.wait(), deadline, cap_s=min(0.25, remaining / 2.0))
-        except (asyncio.TimeoutError, ProcessLookupError):
+        except (TimeoutError, ProcessLookupError):
             try:
                 await _local_direct_sync(proc.kill, deadline)
-            except (AttributeError, ProcessLookupError, asyncio.TimeoutError) as exc:
+            except (TimeoutError, AttributeError, ProcessLookupError) as exc:
                 raise RuntimeError("local_direct_cleanup_unconfirmed") from exc
             try:
                 await _local_direct_await(proc.wait(), deadline)
-            except (asyncio.TimeoutError, ProcessLookupError) as exc:
+            except (TimeoutError, ProcessLookupError) as exc:
                 raise RuntimeError("local_direct_cleanup_unconfirmed") from exc
     if proc.returncode is None:
         raise RuntimeError("local_direct_cleanup_unconfirmed")
@@ -4092,7 +4092,7 @@ async def _refresh_local_direct_health() -> Dict[str, Any]:
         if proc is not None:
             await _terminate_local_direct_child(proc, deadline)
         raise
-    except (asyncio.TimeoutError, UnicodeError, json.JSONDecodeError, OSError, ValueError):
+    except (TimeoutError, UnicodeError, json.JSONDecodeError, OSError, ValueError):
         if proc is not None:
             await _terminate_local_direct_child(proc, deadline)
         return _local_direct_effective_cache(time.monotonic())
@@ -5675,7 +5675,15 @@ async def get_security_audit() -> Dict[str, Any]:
 
     if high_severity_alert:
         npm = report_data.get("summary", {}).get("npm", {})
-        if npm.get("high") == 0 and npm.get("critical") == 0:
+        if (
+            report_data.get("status") in ("ok", "findings")
+            and not report_data.get("degraded_reasons")
+            and npm.get("scanned", True)
+            and not npm.get("error")
+            and npm.get("status", "ok") in ("ok", "findings", "clean")
+            and npm.get("high") == 0
+            and npm.get("critical") == 0
+        ):
             try:
                 audit_time = datetime.fromisoformat(report_data["generated_at"].replace("Z", "+00:00"))
                 alert_time = datetime.fromisoformat(high_severity_alert["generated_at"].replace("Z", "+00:00"))
@@ -5794,7 +5802,7 @@ async def _hybrid_get(path: str) -> Any:
         async with session.get(url, headers=_hybrid_auth_headers(), timeout=REQUEST_TIMEOUT) as resp:
             resp.raise_for_status()
             return await resp.json()
-    except asyncio.TimeoutError as exc:
+    except TimeoutError as exc:
         raise HTTPException(status_code=504, detail=f"Coordinator timeout: {path}") from exc
 
 
@@ -6028,7 +6036,7 @@ async def get_orchestration_events(
                             limit=max(limit - len(events), 0),
                         )
                     )
-                except (aiohttp.ClientError, HTTPException, asyncio.TimeoutError) as exc:
+                except (TimeoutError, aiohttp.ClientError, HTTPException) as exc:
                     logger.warning("orchestration/events replay fetch failed for %s: %s", sid, exc)
                 if len(events) >= limit:
                     break
@@ -6042,7 +6050,7 @@ async def get_orchestration_events(
             "filters": filters,
             "events": events,
         }
-    except (aiohttp.ClientError, HTTPException, asyncio.TimeoutError) as exc:
+    except (TimeoutError, aiohttp.ClientError, HTTPException) as exc:
         logger.warning("orchestration/events unavailable: %s", exc)
         return {
             "available": False,
@@ -7265,7 +7273,7 @@ async def get_mcp_v2_tools() -> Dict[str, Any]:
     except Exception:
         logger.exception("MCP v2 tools error")
         result = {"available": False, "reason": "MCP v2 tools unavailable"}
-    if result.get("tools"):
+    if result.get("available") is False or result.get("tools"):
         return result
     path = _repo_root() / "config" / "system-capability-catalog.json"
     try:
@@ -7793,7 +7801,7 @@ async def get_advanced_runtime_summary() -> Dict[str, Any]:
                     resp.raise_for_status()
                     payload = await resp.json()
                     return payload if isinstance(payload, dict) else dict(fallback)
-            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            except (TimeoutError, aiohttp.ClientError) as exc:
                 logger.warning("advanced/runtime-summary sub-fetch %s failed: %s", path, exc)
                 return dict(fallback)
 
@@ -8500,7 +8508,7 @@ async def get_verify_self_results() -> Dict[str, Any]:
             stderr=asyncio.subprocess.PIPE,
         )
         stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=60)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         raise HTTPException(status_code=504, detail="verify-self timed out after 60s")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
@@ -9612,12 +9620,13 @@ async def get_collaboration_locks() -> Dict[str, Any]:
         headers=headers,
     )
 
+    available = result.get("available", True)
     locks = result.get("locks") or []
     integration = await asyncio.to_thread(_integration_guard_status, _repo_root())
     return {
-        "available": True,
-        "source": "hybrid-coordinator" if locks else "local_idle_fallback",
-        "traffic_state": "ACTIVE_TRAFFIC" if locks else "IDLE_HEARTBEAT",
+        "available": available,
+        "source": "hybrid-coordinator",
+        "traffic_state": ("ACTIVE_TRAFFIC" if locks else "IDLE_HEARTBEAT") if available else "UNAVAILABLE",
         "lock_count": len(locks),
         "locks": locks,
         "integration_guard": integration,

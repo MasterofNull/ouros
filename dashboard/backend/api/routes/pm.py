@@ -60,7 +60,7 @@ _REPO_ROOT = _resolve_repo_root()
 _TRACKER_CLI = _REPO_ROOT / "scripts" / "ai" / "aq-pm-tracker"
 _DEV_TRACKER_LIB_DIR = _REPO_ROOT / "scripts" / "ai" / "lib"
 _SUBPROCESS_TIMEOUT_SECONDS = 30
-_PROGRESS_CACHE_TTL_SECONDS = 60.0
+_PROGRESS_CACHE_TTL_SECONDS = 300.0
 
 _PROGRESS_CACHE: dict[str, Any] = {
     "data": None,
@@ -249,27 +249,28 @@ def _dev_tracker_summary_sync(
 
 @router.get("/pm/progress")
 async def get_pm_progress(refresh: int = 0) -> dict[str, Any]:
-    """Serve the last snapshot while a single background task refreshes it."""
-    task = _PROGRESS_CACHE.get("task")
+    fingerprint = await asyncio.to_thread(_compute_progress_fingerprint)
     cached = _PROGRESS_CACHE["data"]
-    age = time.monotonic() - float(_PROGRESS_CACHE["ts"])
-    if (refresh or cached is None or age >= _PROGRESS_CACHE_TTL_SECONDS) and (task is None or task.done()):
-        _PROGRESS_CACHE["task"] = asyncio.create_task(_refresh_progress())
-    if cached is None:
-        return {"status": "pending", "plans": []}
-    return {**cached, "dev_tracker": {**cached["dev_tracker"], "cache_hit": True}}
+    age = time.monotonic() - _PROGRESS_CACHE["ts"]
+    if (
+        not refresh
+        and cached is not None
+        and age < _PROGRESS_CACHE_TTL_SECONDS
+        and fingerprint == _PROGRESS_CACHE["fingerprint"]
+        and asyncio.create_subprocess_exec is _PROGRESS_CACHE["subprocess_fn"]
+    ):
+        return {**cached, "dev_tracker": {**cached["dev_tracker"], "cache_hit": True}}
 
-
-async def _refresh_progress() -> None:
     generation = _PROGRESS_CACHE.get("generation", 0)
-    try:
-        result = await _project_progress()
-    except Exception:
-        logger.exception("PM progress refresh failed")
-        return
+    result = await _project_progress()
     if generation == _PROGRESS_CACHE.get("generation", 0):
-        _PROGRESS_CACHE["data"] = result
-        _PROGRESS_CACHE["ts"] = time.monotonic()
+        _PROGRESS_CACHE.update(
+            data=result,
+            ts=time.monotonic(),
+            fingerprint=fingerprint,
+            subprocess_fn=asyncio.create_subprocess_exec,
+        )
+    return result
 
 
 async def _project_progress() -> dict[str, Any]:
