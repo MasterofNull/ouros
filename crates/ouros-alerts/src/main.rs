@@ -32,14 +32,16 @@ impl<'a> Parser<'a> {
                         b'u' => {
                             let mut n = self.hex()?;
                             if (0xd800..=0xdbff).contains(&n) {
-                                self.0 = self.0.strip_prefix("\\u")?;
-                                let low = self.hex()?.checked_sub(0xdc00)?;
-                                if low >= 1024 {
-                                    return None;
+                                if let Some(rest) = self.0.strip_prefix("\\u") {
+                                    let mut next = Parser(rest);
+                                    let low = next.hex()?;
+                                    if (0xdc00..=0xdfff).contains(&low) {
+                                        self.0 = next.0;
+                                        n = 65536 + (n - 0xd800) * 1024 + low - 0xdc00;
+                                    }
                                 }
-                                n = 65536 + (n - 0xd800) * 1024 + low;
                             }
-                            char::from_u32(n)?
+                            char::from_u32(n).unwrap_or(char::REPLACEMENT_CHARACTER)
                         }
                         b'n' => '\n',
                         b'r' => '\r',
@@ -90,7 +92,7 @@ impl<'a> Parser<'a> {
             }
         } else if self.0.starts_with('"') {
             self.string()?;
-        } else if let Some(rest) = ["null", "true", "false"]
+        } else if let Some(rest) = ["null", "true", "false", "NaN", "Infinity", "-Infinity"]
             .iter()
             .find_map(|s| self.0.strip_prefix(s))
         {
@@ -237,19 +239,19 @@ fn pending<'a>(input: &'a str, level: Option<&str>) -> Option<Vec<(String, Strin
     rows.sort_by(|a, b| a.0.cmp(&b.0));
     Some(rows)
 }
-fn run(mut args: impl Iterator<Item = String>) -> Option<(String, bool)> {
+fn run(mut args: impl Iterator<Item = String>) -> Result<(String, bool), String> {
     let mut dir = None;
     let mut level = None;
     let mut count = false;
     let mut json = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "-h" | "--help" => return Some((HELP.into(), false)),
-            "--dir" => dir = Some(PathBuf::from(args.next()?)),
-            "--severity" => level = Some(args.next()?),
+            "-h" | "--help" => return Ok((HELP.into(), false)),
+            "--dir" => dir = Some(PathBuf::from(args.next().ok_or(HELP)?)),
+            "--severity" => level = Some(args.next().ok_or(HELP)?),
             "--count" => count = true,
             "--json" => json = true,
-            _ => return None,
+            _ => return Err(HELP.into()),
         }
     }
     let dir = dir
@@ -257,8 +259,18 @@ fn run(mut args: impl Iterator<Item = String>) -> Option<(String, bool)> {
         .unwrap_or_else(|| {
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.agents/attention")
         });
-    let input = fs::read_to_string(dir.join("ATTENTION.json")).unwrap_or_default();
-    let rows = pending(&input, level.as_deref()).unwrap_or_default();
+    let path = dir.join("ATTENTION.json");
+    let input = match fs::read_to_string(&path) {
+        Ok(input) => Some(input),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(format!("Cannot read {}: {error}", path.display())),
+    };
+    let rows = if let Some(input) = &input {
+        pending(input, level.as_deref())
+            .ok_or_else(|| format!("Invalid alert queue JSON in {}", path.display()))?
+    } else {
+        Vec::new()
+    };
     let output = if count {
         rows.len().to_string()
     } else if json {
@@ -274,16 +286,16 @@ fn run(mut args: impl Iterator<Item = String>) -> Option<(String, bool)> {
             .collect::<Vec<_>>()
             .join("\n")
     };
-    Some((output, !rows.is_empty()))
+    Ok((output, !rows.is_empty()))
 }
 fn main() -> ExitCode {
     match run(env::args().skip(1)) {
-        Some((output, active)) => {
+        Ok((output, active)) => {
             println!("{output}");
             ExitCode::from(u8::from(active))
         }
-        None => {
-            eprintln!("{HELP}");
+        Err(error) => {
+            eprintln!("{error}");
             ExitCode::from(2)
         }
     }
@@ -292,6 +304,9 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
     fn cli(input: &str, args: &[&str]) -> String {
+        invoke(input, args).unwrap().0
+    }
+    fn invoke(input: &str, args: &[&str]) -> Result<(String, bool), String> {
         let dir = env::temp_dir().join(format!(
             "ouros-alerts-{}-{}",
             std::process::id(),
@@ -303,8 +318,6 @@ mod tests {
             .into_iter()
             .chain(args.iter().copied())
             .map(String::from))
-        .unwrap()
-        .0
     }
     const DATA: &str = r#"{"alerts":[{"status":"approved"},{"status":"pending","severity":"high","title":"a\"b"}]}"#;
     #[test]
@@ -331,15 +344,24 @@ mod tests {
     }
     #[test]
     fn malformed() {
-        assert_eq!(
-            cli(r#"{"alerts":[{"status":"pending"},]}"#, &["--json"]),
-            "[]"
-        )
+        for input in ["", r#"{"alerts":[{"status":"pending"},]}"#] {
+            assert!(invoke(input, &["--json"])
+                .unwrap_err()
+                .contains("Invalid alert queue JSON"));
+        }
+    }
+    #[test]
+    fn python_payload() {
+        let input = r#"{"alerts":[{"status":"pending","title":"\udcff","values":[NaN,Infinity,-Infinity]}]}"#;
+        assert_eq!(cli(input, &["--count"]), "1");
+        assert_eq!(Parser(r#""\udcff""#).string().unwrap(), "�");
     }
     #[test]
     fn missing() {
+        let dir = env::temp_dir().join(format!("ouros-alerts-missing-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            run(["--dir", "/dev/null/missing", "--count"]
+            run(["--dir", dir.to_str().unwrap(), "--count"]
                 .into_iter()
                 .map(String::from))
             .unwrap(),
