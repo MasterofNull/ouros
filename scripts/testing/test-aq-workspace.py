@@ -41,6 +41,7 @@ class TestAgenticWorkspace(unittest.TestCase):
         self.env = os.environ.copy()
         self.env.update({
             "HOME": str(home),
+            "OUROS_REPO_ROOT": str(REPO_ROOT),
             "XDG_CONFIG_HOME": str(home / ".config"),
             "XDG_CACHE_HOME": str(home / ".cache"),
             "XDG_DATA_HOME": str(home / ".local" / "share"),
