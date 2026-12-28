@@ -1,6 +1,6 @@
 # Warm VM and proto sync
 
-VM tests used dry runs and mocks. Git tests used temporary local repositories. Live QEMU and guest sudo remain unverified. The warm launcher releases the shared guest key file after verification. Concurrent boots require exclusive access to that file.
+VM tests used dry runs and mocks. Git tests used temporary local repositories. Live QEMU and guest sudo remain unverified. The warm launcher keeps `.ouros-vm-authorized-key` in the worktree while the warm VM is running (because the guest reads it on every SSH authentication) and removes it on `ouros-vm stop` or on failed/interrupted `start`. While a warm VM is running on a worktree, concurrent `ouros-vm verify` or `dev` runs on that same worktree fail closed with `FileExistsError` until `ouros-vm stop` clears the key file.
 
 ```text
 $ env XDG_CACHE_HOME=/tmp/ouros-vm-eval-y60i05 nix eval --no-update-lock-file --raw .#nixosConfigurations.ouros-vm-ai-dev.config.virtualisation.vmVariant.system.build.toplevel.outPath
