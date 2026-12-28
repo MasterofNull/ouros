@@ -1,6 +1,6 @@
 {...}:
 # ---------------------------------------------------------------------------
-# facts.nix — aqos-vm: disposable VM host for the P3 VM-dogfood activation
+# facts.nix — ouros-vm: disposable VM host for the P3 VM-dogfood activation
 # harness (scripts/testing/aqos-vm-dogfood.sh). NOT a real machine — hand
 # authored (not discover-system-facts.sh output) to describe a generic,
 # hardware-agnostic QEMU target for `nixos-rebuild build-vm`.
@@ -11,10 +11,10 @@
 # ---------------------------------------------------------------------------
 {
   mySystem = {
-    hostName = "aqos-vm";
+    hostName = "ouros-vm";
     primaryUser = "aqosvm";
-    # Documents intent only — nixosConfigurations.aqos-vm forces this profile
-    # directly in flake.nix (mkHost { hostName = "aqos-vm"; profile = "aqos-workstation"; }).
+    # Documents intent only — nixosConfigurations.ouros-vm forces this profile
+    # directly in flake.nix (mkHost { hostName = "ouros-vm"; profile = "aqos-workstation"; }).
     profile = "aqos-workstation";
     system = "x86_64-linux";
 
