@@ -44,7 +44,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
                     .filter(|s| !s.is_empty() && !s.starts_with("--"))
                     .ok_or_else(|| format!("{flag} requires PATH"))?;
                 if flag == "--bin-dir" {
-                    o.dir = path.into()
+                    let bin_dir = PathBuf::from(&path);
+                    o.dir = std::fs::canonicalize(&bin_dir)
+                        .map_err(|e| format!("--bin-dir {path}: {e}"))?;
                 } else {
                     o.receipt = Some(path.into())
                 }
@@ -257,6 +259,15 @@ fn receipt(path: &Path, json: &str) -> std::io::Result<()> {
     fs::rename(temp, path)
 }
 fn main() -> ExitCode {
+    if env::args()
+        .skip(1)
+        .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+    {
+        println!(
+            "Usage: ouros-live-flush [--dry-run] [--json] [--bin-dir PATH] [--write-receipt PATH]"
+        );
+        return ExitCode::SUCCESS;
+    }
     let o = match parse(env::args().skip(1)) {
         Ok(o) => o,
         Err(e) => {
@@ -298,6 +309,11 @@ mod tests {
         for flag in ["--unknown", "--bin-dir", "--write-receipt"] {
             assert!(parse([flag.to_string()].into_iter()).is_err())
         }
+    }
+    #[test]
+    fn relative_bin_dir() {
+        let o = parse(["--bin-dir", "."].map(String::from).into_iter()).unwrap();
+        assert_eq!(o.dir, env::current_dir().unwrap());
     }
     #[test]
     fn planned() {
