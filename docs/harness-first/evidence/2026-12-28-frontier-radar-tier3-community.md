@@ -44,3 +44,26 @@ PASS: aq-radar-ingest keeps updated_at in the state file, not the tracked regist
 ALL RUNTIME-STATE TESTS PASSED
 exit 0
 ```
+
+## Review fixes
+
+```text
+$ python3 scripts/testing/test-radar-ingest.py
+Scanning 1 radar sources across 5 engineering domains...
+  • llama: scanned 1 items (found 1 high-signal)
+
+Deep sweep finished: 1 newly ingested items.
+    - [305625663554f8f1] [runtime] Linux kernel regression... (signals: kernel)
+Scanning 1 radar sources across 5 engineering domains...
+  • llama: scanned 2 items (found 2 high-signal)
+
+Deep sweep finished: 2 newly ingested items.
+    - [233bd12503fcfe33] [runtime] Linux kernel regression... (signals: kernel)
+    - [82014d1ed63e4784] [runtime] Linux kernel regression... (signals: kernel)
+PASS: v2.2.0 schema, 10/64/8 active sources, trust weights, noise and review policy
+PASS: aq-radar-ingest lifecycle (list, discover, persistence) verified
+ALL RADAR INGEST TESTS PASSED
+$ python3 scripts/governance/check-python-types.py --staged
+PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within baseline
+$ python3 -m py_compile scripts/ai/aq-radar-ingest scripts/testing/test-radar-ingest.py
+```

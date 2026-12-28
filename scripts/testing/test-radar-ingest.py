@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-test-radar-ingest.py — Verification suite for aq-radar-ingest (list + discover).
+test-radar-ingest.py — Verification suite for aq-radar-ingest (list, discover and mocked scan).
 
 Runs against a temp copy of the registry so the tracked config is never touched.
-`scan` is excluded: it needs the network and writes under .agent/research/.
+`scan` uses mocked feeds and temporary output directories.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -110,6 +111,24 @@ def test_feeds():
             assert scan(argparse.Namespace(deep=True, auto_embed=True)) == 0
             signal, = (papers.parent / "community-signals").glob("*.json")
             assert json.loads(signal.read_text())["auto_promote"] is False
+            assert not list(papers.iterdir())
+            source["trust_tier"] = "tier3_community"
+            urls = ["https://example.com/post-a/", "https://example.com/post-b/"]
+            date = "Mon, 28 Dec 2026 10:00:00 GMT"
+            items = "".join(
+                f"<item><title>Linux kernel regression</title><link>{link}</link><pubDate>{date}</pubDate></item>"
+                for link in urls
+            )
+            fetch.return_value = BytesIO(f'<rss version="2.0"><channel>{items}</channel></rss>'.encode())
+            assert scan(argparse.Namespace(deep=True, auto_embed=True)) == 0
+            expected = {signal}
+            for link in urls:
+                path = signal.parent / f"{hashlib.sha256(link.encode()).hexdigest()[:16]}.json"
+                expected.add(path)
+                record = json.loads(path.read_text())
+                assert record["url"] == link and record["published"] == date
+                assert record["corroboration_required"] is True and record["auto_promote"] is False
+            assert set(signal.parent.glob("*.json")) == expected
             assert not list(papers.iterdir())
             embed.assert_not_called()
 
