@@ -2657,12 +2657,13 @@
         "scripts/testing/test-ouros-init-hw-agnostic.py",
         "scripts/testing/test-ouros-repo-identity.py",
         "scripts/testing/test-ouros-vm.py",
-        "scripts/testing/test-wave3-async-health-and-traffic.py",
+        "scripts/testing/test-ouros-cli-cutover.py",
         "scripts/testing/test-ouros-proto-sync.py",
         "scripts/testing/test-ouros-frontdoor-docs.py",
         "scripts/testing/test-peripherals-nix-module.py",
         "scripts/testing/test-no-hardcoded-identity-ratchet.py",
-        "scripts/testing/test-gherkin-hero-journeys.py"
+        "scripts/testing/test-gherkin-hero-journeys.py",
+        "scripts/testing/test-wave3-async-health-and-traffic.py"
       ]
     },
     {
