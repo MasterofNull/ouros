@@ -170,7 +170,13 @@ def fetch_arxiv_papers(feed_url: str, limit: int = 5) -> list[dict]:
         entries = root.findall("atom:entry", ns) or root.findall("channel/item")
         for entry in entries[:limit]:
             title = (entry.findtext("atom:title", "", ns) or entry.findtext("title", "")).strip()
-            id_val = (entry.findtext("atom:id", "", ns) or entry.findtext("link", "")).strip()
+            links = entry.findall("atom:link", ns)
+            hrefs = [(link.get("rel", "alternate"), link.get("href", "").strip()) for link in links]
+            hrefs = [(rel, href) for rel, href in hrefs if href]
+            preferred = next((href for rel, href in hrefs if rel == "alternate"), "")
+            id_val = preferred or (hrefs[0][1] if hrefs else "")
+            if not id_val:
+                id_val = (entry.findtext("link", "") or entry.findtext("atom:id", "", ns)).strip()
             if not title or not id_val:
                 continue
             summary = entry.findtext("atom:summary", "", ns) or entry.findtext("atom:content", "", ns) or entry.findtext("description", "")
@@ -290,7 +296,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
                     import hashlib
                     doc_id = hashlib.sha256(item["url"].encode()).hexdigest()
                 clean_id = re.sub(r"[^a-zA-Z0-9_\.-]", "_", doc_id)
-                doc_path = RESEARCH_DIR / f"{clean_id}.json"
+                review = item.get("auto_promote") is False or item.get("corroboration_required")
+                directory = RESEARCH_DIR.parent / "community-signals" if review else RESEARCH_DIR
+                directory.mkdir(parents=True, exist_ok=True)
+                doc_path = directory / f"{clean_id}.json"
                 if not doc_path.exists():
                     item["relevance_score"] = score
                     item["matched_keywords"] = matches
@@ -299,13 +308,14 @@ def cmd_scan(args: argparse.Namespace) -> int:
                     item["ingested_at"] = datetime.now(timezone.utc).isoformat()
                     doc_path.write_text(json.dumps(item, indent=2) + "\n", encoding="utf-8")
                     ingested_count += 1
-                    new_paper_paths.append(doc_path)
+                    if not review:
+                        new_paper_paths.append(doc_path)
                     high_signal_found.append((doc_id, item["title"], domains, matches))
 
         print(f"  • {s_id}: scanned {len(raw_items)} items (found {matched_for_source} high-signal)")
 
     if deep:
-        print(f"\nDeep sweep finished: {ingested_count} newly ingested items into .agent/research/papers/.")
+        print(f"\nDeep sweep finished: {ingested_count} newly ingested items.")
         for aid, title, domains, matches in high_signal_found[:8]:
             d_str = ", ".join(domains) if domains else "general"
             print(f"    - [{aid}] [{d_str}] {title[:60]}... (signals: {', '.join(matches[:3])})")
@@ -332,7 +342,7 @@ def main() -> int:
     p_disc.add_argument("--name", required=True, help="Display name")
     p_disc.add_argument("--category", required=True, choices=[
         "research_preprints", "frontier_labs", "cve_national_authorities",
-        "runtime_systems", "formal_verification", "design_ui_ux", "discovered_targets"
+        "runtime_systems", "formal_verification", "design_ui_ux", "community_discussions", "discovered_targets"
     ])
     p_disc.add_argument("--url", required=True, help="URL or endpoint")
     p_disc.add_argument("--type", default="rss", choices=["rss", "api", "git", "web_json"])

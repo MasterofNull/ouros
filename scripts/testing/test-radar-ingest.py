@@ -79,7 +79,43 @@ def test_community():
     print("PASS: v2.2.0 schema, 10/64/8 active sources, trust weights, noise and review policy")
 
 
+def test_feeds():
+    import argparse
+    import runpy
+    from io import BytesIO
+    from unittest.mock import Mock, patch
+
+    radar = runpy.run_path(str(CLI))
+    url = "https://github.com/ggml-org/llama.cpp/discussions/42"
+    atom = f"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <title>Linux kernel regression</title><id>tag:github.com,2026:42</id>
+        <link rel="self" href="feed"/><link rel="alternate" href="{url}"/>
+        </entry></feed>"""
+    rss = f"""<rss version="2.0"><channel><item><title>Linux kernel regression</title>
+        <link>{url}</link></item></channel></rss>"""
+    with patch("urllib.request.urlopen") as fetch:
+        for xml in (atom, atom.replace('rel="alternate" ', ""), rss):
+            fetch.return_value = BytesIO(xml.encode())
+            assert radar["fetch_arxiv_papers"](url)[0]["url"] == url
+
+        with tempfile.TemporaryDirectory() as tmp:
+            papers = Path(tmp) / "papers"
+            source = {"id": "llama", "url": url, "trust_tier": "tier3_community_signal"}
+            embed = Mock()
+            scan = radar["cmd_scan"]
+            scan.__globals__.update(RESEARCH_DIR=papers, load_registry=lambda: {"sources": [source]},
+                                    score_text_relevance=lambda *_: (1.0, ["kernel"], ["runtime"]),
+                                    auto_embed_findings=embed)
+            fetch.return_value = BytesIO(atom.encode())
+            assert scan(argparse.Namespace(deep=True, auto_embed=True)) == 0
+            signal, = (papers.parent / "community-signals").glob("*.json")
+            assert json.loads(signal.read_text())["auto_promote"] is False
+            assert not list(papers.iterdir())
+            embed.assert_not_called()
+
+
 def main():
+    test_feeds()
     test_community()
     test_radar_lifecycle()
     print("ALL RADAR INGEST TESTS PASSED")
