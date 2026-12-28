@@ -1,12 +1,14 @@
 # SAC-S3
 
+Origin filtering applies to VEX only. Lesson counts cover the entire ledger and default to zero when absent.
+
 VEX proxies count exploitable as overdue and in_triage as disputed. The snapshot has no deadline or dispute flag.
 
 ```text
 $ python3 scripts/testing/test-security-advisory-catalog.py
 ...
 ----------------------------------------------------------------------
-Ran 3 tests in 1.297s
+Ran 3 tests in 1.170s
 
 OK
 ```

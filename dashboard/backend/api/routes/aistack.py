@@ -7596,29 +7596,22 @@ def _durable_runtime_health_summary() -> Dict[str, Any]:
 
 
 def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
-    """Require both a validated VEX snapshot and a readable promotion ledger."""
+    """Filter VEX vulnerabilities by origin and count lessons across the ledger."""
     try:
         root = _live_repo_root()
-        script = _resolve_repo_file("scripts", "security", "aq-advisory-sync")
-        loader = importlib.machinery.SourceFileLoader("aq_advisory_sync_vis", str(script))
-        spec = importlib.util.spec_from_loader(loader.name, loader)
-        if spec is None:
-            raise ImportError("missing advisory sync loader")
-        module: Any = importlib.util.module_from_spec(spec)
-        loader.exec_module(module)
-        summary = module.summarize_advisory_catalog(repo_root=root)
-        if not summary["vex_valid"]:
-            raise ValueError("missing or invalid VEX snapshot")
-        doc = json.loads(Path(summary["vex_path"]).read_text(encoding="utf-8"))
-        if module.validate_cyclonedx_vex(doc):
+        vex = Path(os.environ.get("AQ_ADVISORY_VEX_PATH") or root / ".agent/state/latest.vex.json")
+        doc = json.loads(vex.read_text(encoding="utf-8"))
+        if (doc["bomFormat"] != "CycloneDX" or doc["specVersion"] != "1.5"
+                or not isinstance(doc["vulnerabilities"], list)):
             raise ValueError("invalid VEX snapshot")
         ledger = root / ".agent/state/advisory-promotions.json"
-        raw = json.loads(ledger.read_text(encoding="utf-8"))
+        try:
+            raw = json.loads(ledger.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            raw = {}
         entries = raw.get("entries", raw)
         lessons = dict.fromkeys(("promoted", "revoked", "draft"), 0)
         for entry in entries.values():
-            if origin and entry.get("origin") != origin:
-                continue
             lessons[entry["state"]] += 1
 
         now = datetime.now(UTC)
@@ -7644,7 +7637,7 @@ def _advisory_catalog_summary(origin: str | None = None) -> dict[str, Any]:
             "lesson_states": lessons,
         }
     except Exception as exc:
-        return {"available": False, "origin_filter": origin, "error": str(exc)}
+        return {"available": False, "origin_filter": origin, "error": type(exc).__name__}
 
 
 def _durable_sweeper_health_summary(origin: str | None = None) -> dict[str, Any]:

@@ -26,6 +26,7 @@ def _load_module():
 
 class TestSecurityAdvisoryCatalog(unittest.TestCase):
     def setUp(self) -> None:
+        self.addCleanup(sys.path.__setitem__, slice(None), sys.path.copy())
         self.mod = _load_module()
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name)
@@ -196,26 +197,36 @@ class TestSecurityAdvisoryCatalog(unittest.TestCase):
         from unittest.mock import patch
 
         sys.path.insert(0, str(REPO / "dashboard" / "backend"))
-        self.addCleanup(sys.path.pop, 0)
         routes = importlib.import_module("api.routes.aistack")
         ledger = self.tmp / ".agent/state/advisory-promotions.json"
         ledger.parent.mkdir(parents=True)
-        entries = {state: {"state": state, "origin": "osv"} for state in ("promoted", "revoked", "draft")}
+        entries = {state: {"state": state} for state in ("promoted", "revoked", "draft")}
         with patch.dict(os.environ, {"AQ_ADVISORY_VEX_PATH": str(vex_file), "REPO_ROOT": str(self.tmp)}):
-            def summary() -> dict[str, Any]:
-                return asyncio.run(routes.get_durable_sweeper(origin="osv"))["advisory_catalog"]
+            for prop in vex["vulnerabilities"][0]["properties"]:
+                if prop["name"] == "aq:origin":
+                    prop["value"] = "github"
+            vex_file.write_text(json.dumps(vex))
 
-            self.assertFalse(summary()["available"])
+            def summary(origin: str | None = "osv") -> dict[str, Any]:
+                return asyncio.run(routes.get_durable_sweeper(origin=origin))["advisory_catalog"]
+
+            missing = summary(None)
+            self.assertEqual(missing["lesson_states"], dict.fromkeys(entries, 0))
+            self.assertEqual(set(missing["per_source_age_seconds"]), {"osv", "github"})
+            self.assertEqual(missing["closure_coverage"], {"covered": 1, "total": 2})
             ledger.write_text(json.dumps({"entries": entries}))
             result = summary()
             self.assertTrue(result["available"], result)
             self.assertEqual(result["origin_filter"], "osv")
             self.assertGreaterEqual(result["per_source_age_seconds"]["osv"], 0)
-            self.assertEqual(result["closure_coverage"], {"covered": 1, "total": 2})
-            self.assertEqual(result["overdue_exposures"], 1)
+            self.assertEqual(result["closure_coverage"]["total"], 1)
+            self.assertEqual(result["overdue_exposures"] + summary("github")["overdue_exposures"], 1)
             self.assertEqual(result["disputed_exposures"], 0)
             self.assertEqual(result["lesson_states"], dict.fromkeys(entries, 1))
+            self.assertEqual(summary("github")["lesson_states"], result["lesson_states"])
+            self.assertEqual(summary("github")["closure_coverage"]["total"], 1)
             vex_file.write_text("{}")
+            self.assertEqual(summary()["error"], "KeyError")
             self.assertFalse(summary()["available"])
 
 
