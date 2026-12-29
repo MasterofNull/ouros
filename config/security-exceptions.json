@@ -10,14 +10,6 @@
       "expires": "2026-11-13"
     },
     {
-      "id": "PYSEC-2026-2447",
-      "package": "diskcache",
-      "reason": "CVE-2025-69872: pickle deserialization on cache read (needs cache-dir write access). diskcache is unmaintained (no release since 2023-08, OpenSSF Scorecard Maintained 0); upstream PRs #361/#364 unmerged. Resolution: replaced in nixos-docs by stdlib sqlite3 TextTTLCache (branch fix/nixos-docs-diskcache-no-pickle). Bridge only: remove this exception as soon as that branch merges (diskcache then leaves requirements and the Nix env).",
-      "owner": "hyperd",
-      "approved": "2026-10-14 chat",
-      "expires": "2026-11-13"
-    },
-    {
       "id": "CVE-2026-137940",
       "package": "pillow",
       "reason": "pillow 13.0.0 has no released fix version on PyPI yet (Fix versions: empty). Dependency Hygiene Ladder Step 2 time-boxed exception: pillow is not exposed to untrusted external image uploads on loopback-only AI stack services. Remove when fixed pillow release publishes.",

@@ -399,7 +399,11 @@ secrets_rotation_status="unavailable"
 if [[ -x "${SECRETS_ROTATION_PLAN_SCRIPT}" ]]; then
   : > "${secrets_rotation_report}"  # a prior run's report must never satisfy this run
   set +e
-  "${SECRETS_ROTATION_PLAN_SCRIPT}" --output "${secrets_rotation_report}" >"${tmp_root}/secrets-plan.stdout" 2>"${tmp_root}/secrets-plan.stderr"
+  host_args=()
+  if [[ -n "${SECURITY_AUDIT_HOST:-}" && -d "${REPO_ROOT}/nix/hosts/${SECURITY_AUDIT_HOST}" ]]; then
+    host_args=(--host "${SECURITY_AUDIT_HOST}")
+  fi
+  "${SECRETS_ROTATION_PLAN_SCRIPT}" --output "${secrets_rotation_report}" "${host_args[@]}" >"${tmp_root}/secrets-plan.stdout" 2>"${tmp_root}/secrets-plan.stderr"
   secrets_plan_rc=$?
   set -e
   if [[ ${secrets_plan_rc} -eq 0 ]]; then
