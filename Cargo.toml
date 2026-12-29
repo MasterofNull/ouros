@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/contract-validator", "crates/ouros-live-flush"]
+members = ["crates/contract-validator", "crates/ouros-live-flush", "crates/ouros-alerts"]
 resolver = "2"
 
 [workspace.lints.clippy]
