@@ -241,7 +241,7 @@ class Ctx:
         (d / "body.md").write_text(f"""## Details
 Flake lock refresh by `aq-update` run {self.run_id}: every input updated in a worktree off origin/main {base[:8]}.
 Inputs changed: {', '.join(changed)}.
-Verified before landing: `nix flake check --all-systems --no-build`, `nix flake show` and `nix flake check --offline --no-build --no-write-lock-file`, the hyperd-ai-dev toplevel drvPath eval, and no unlocked node in flake.lock.
+Verified before landing: `nix flake check --all-systems --no-build`, `nix flake show` and `nix flake check --offline --no-build --no-write-lock-file`, the host toplevel drvPath eval, and no unlocked node in flake.lock.
 
 ### Review record
 Author-lane: claude
