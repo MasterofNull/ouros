@@ -1028,6 +1028,7 @@
         "scripts/testing/test-aq-index-logic-patterns-backoff.py",
         "scripts/testing/test-aq-inference-bench.py",
         "scripts/testing/test-aq-integrity-scan-contract.py",
+        "scripts/testing/test-aq-land-yield-breaker.py",
         "scripts/testing/test-aq-land.py",
         "scripts/testing/test-aq-land-pre-review-gate.py",
         "scripts/testing/test-aq-land-claim.py",
@@ -1194,6 +1195,7 @@
         "scripts/testing/test-aq-integrity-scan-contract.py",
         "scripts/testing/test-aq-land-claim.py",
         "scripts/testing/test-aq-land-pre-review-gate.py",
+        "scripts/testing/test-aq-land-yield-breaker.py",
         "scripts/testing/test-aq-land.py",
         "scripts/testing/test-aq-ledger-sync.py",
         "scripts/testing/test-aq-live-oracle-and-yield.py",
@@ -1421,6 +1423,7 @@
       "paths": [
         "dashboard.html",
         "assets/dashboard.js",
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/run-test-group.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
@@ -1455,6 +1458,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
         "scripts/testing/test-dashboard-approval-inbox.py",
