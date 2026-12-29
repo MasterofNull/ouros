@@ -4363,6 +4363,17 @@
           <p class="secrets-access-intro">Checking whether your protected accounts and service access are ready…</p>
         </div>
       </section>
+      <div class="card" id="netwatchEgressCard">
+        <div class="card-hd"><span class="card-title">Egress &amp; Telemetry (Ouros NetWatch)</span>
+          <span class="card-badge badge-warn" id="netwatchActivityBadge">UNAVAILABLE</span>
+        </div>
+        <div class="fw-row"><span class="fk">Live flows</span><span class="fv" id="netwatchFlowCount">--</span></div>
+        <div class="fw-row"><span class="fk">Anomalies</span><span class="fv" id="netwatchAnomalyCount">--</span></div>
+        <div class="fw-row"><span class="fk">Active sources</span><span class="fv" id="netwatchSources">--</span></div>
+        <div id="netwatchAnomalyList">Unavailable</div>
+        <button type="button" id="netwatchEbomBtn">Download EBOM JSON</button>
+        <span id="netwatchDownloadStatus" role="status"></span>
+      </div>
       <div class="card" id="section-active-defense">
         <div class="card-hd"><span class="card-title">Active Defense &amp; Deception</span><span class="card-badge badge-info"
             id="activeDefenseBadge">--</span></div>
