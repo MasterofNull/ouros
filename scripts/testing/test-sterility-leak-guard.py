@@ -33,7 +33,9 @@ with tempfile.TemporaryDirectory() as directory:
     secrets.extend(["redis:" + "//:mysecretpw@localhost", "postgres:" + "//admin:s3cr3t@db.local",
                     "AKIA" + "A" * 16, "ASIA" + "B" * 16, "sk-" + "a" * 16])
     samples = list(cases.items()) + [("secret_or_key_material", value) for value in secrets]
-    samples.extend([("local_home_path", "HOME=/home/" + "privateuser"),
+    clean = clean.rstrip() + " nix/home/base.nix docs/home/guide.md\n"
+    samples.extend([("local_home_path", "/home/" + "jdoe/project"),
+                    ("local_home_path", "HOME=/home/" + "privateuser"),
                     ("secret_or_key_material", "redis:" + "//:hunter2@host")])
     for name, value in [("", ""), *samples]:
         body.write_text(clean + value)
