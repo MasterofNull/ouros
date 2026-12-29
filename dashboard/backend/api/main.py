@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import logging
 import os
@@ -20,7 +20,7 @@ import time
 from typing import Dict, List
 from pathlib import Path
 
-from api.routes import metrics, services, containers, config, websockets, actions, aistack, adk, audit, deployments, health, insights, workflows, collaboration, firewall, testing, models as models_mod, security_settings
+from api.routes import metrics, services, containers, config, actions, aistack, adk, audit, deployments, health, insights, workflows, collaboration, firewall, testing, models as models_mod, security_settings
 from api.services.metrics_collector import MetricsCollector
 from api.services.ai_insights import get_insights_service
 from api.services.runtime_controls import get_dashboard_rate_limiter, get_operator_audit_log
@@ -277,7 +277,8 @@ app.include_router(firewall.router, prefix="/api/firewall", tags=["firewall"])
 app.include_router(adk.router, prefix="/api/adk", tags=["adk"])
 app.include_router(testing.router, prefix="/api/testing", tags=["testing"])
 app.include_router(security_settings.router, prefix="/api", tags=["security-settings"])
-from .routes import topology as topology_mod  # noqa: E402
+from .routes import topology as topology_mod
+
 app.include_router(topology_mod.router, prefix="/api", tags=["topology"])
 app.include_router(models_mod.router, prefix="/api", tags=["models"])
 # MAEAH AM-C1: canonical admin namespace aliases for model lifecycle.
@@ -288,7 +289,8 @@ app.include_router(models_mod.router, prefix="/admin/v1", tags=["admin-models"])
 # request store are the deferred hardening step (owner-directed 2026-08-17:
 # deploy UI/UX functioning now, lock down crypto/human-in-the-loop later). Real
 # runbook effects stay STUBBED, so the dev-mode surface performs nothing unsafe.
-from .routes import approvals as approvals_mod  # noqa: E402
+from .routes import approvals as approvals_mod
+
 app.include_router(approvals_mod.router, prefix="/api", tags=["approvals"])
 app.include_router(approvals_mod.view_router, tags=["approvals-view"])
 
@@ -296,23 +298,27 @@ app.include_router(approvals_mod.view_router, tags=["approvals-view"])
 # (assets/aqos-progress-tracker.html) — GET /api/pm/progress. See
 # dashboard/backend/api/routes/pm.py module docstring for why it shells out
 # to `scripts/ai/aq-pm-tracker --all-json` instead of importing it.
-from .routes import pm as pm_mod  # noqa: E402
+from .routes import netwatch
+from .routes import pm as pm_mod
+
 app.include_router(pm_mod.router, prefix="/api", tags=["pm"])
+app.include_router(netwatch.router, prefix="/api", tags=["netwatch"])
 
 # Understand-Anything graph summary (assets/modules/understand-anything.html + dashboard tile dot)
-from .routes import understand as understand_mod  # noqa: E402
+from .routes import understand as understand_mod
+
 app.include_router(understand_mod.router, prefix="/api", tags=["understand"])
 
-from .routes import approval_inbox as approval_inbox_mod  # noqa: E402
+from .routes import approval_inbox as approval_inbox_mod
 app.include_router(approval_inbox_mod.router, prefix="/api", tags=["approval-inbox"])
 
-from .routes import factory_scorecard as factory_scorecard_mod  # noqa: E402
+from .routes import factory_scorecard as factory_scorecard_mod
 app.include_router(factory_scorecard_mod.router, prefix="/api", tags=["factory-scorecard"])
 
-from .routes import observability as observability_mod  # noqa: E402
+from .routes import observability as observability_mod
 app.include_router(observability_mod.router, prefix="/api", tags=["observability"])
 
-from .routes import momentum as momentum_mod  # noqa: E402
+from .routes import momentum as momentum_mod
 app.include_router(momentum_mod.router, prefix="/api", tags=["momentum"])
 
 
@@ -384,7 +390,7 @@ def _parse_event_ts(value: object) -> float:
     try:
         dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt.timestamp()
     except ValueError:
         return 0.0
