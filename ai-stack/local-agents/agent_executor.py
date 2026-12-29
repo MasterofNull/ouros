@@ -2693,6 +2693,7 @@ class LocalAgentExecutor:
 
         _ctrl_cursor = 0  # operator control-channel read cursor (messages consumed)
         _budget_phase = "ok"
+        agent_budget_phase_counts: Counter[str] = Counter()
         _budget_hard_reached = False
         _budget_signal_disabled = False
         while True:
@@ -2863,13 +2864,16 @@ class LocalAgentExecutor:
             _call_messages = messages
             if not _budget_signal_disabled:
                 try:
-                    import sys as _bp_sys
-                    _bp_lib = str(Path(__file__).resolve().parents[2] / "scripts" / "ai" / "lib")
-                    if _bp_lib not in _bp_sys.path:
-                        _bp_sys.path.insert(0, _bp_lib)
+                    _bp_lib = _AI_LIB_PATH
+                    if _bp_lib not in sys.path:
+                        sys.path.insert(0, _bp_lib)
                     from context_boundary import (
                         apply_budget_notice as _apply_budget_notice,
+                    )
+                    from context_boundary import (
                         compute_budget_phase as _compute_budget_phase,
+                    )
+                    from context_boundary import (
                         load_budget_config as _load_budget_config,
                     )
                     _bp_cfg = _load_budget_config()
@@ -2891,10 +2895,12 @@ class LocalAgentExecutor:
                         _budget_hard_reached = True
                     if _new_phase != _budget_phase:
                         _budget_phase = _new_phase
+                        agent_budget_phase_counts[_new_phase] += 1
                         await self._emit_agent_event(
                             task.id, "agent_budget_phase",
                             {
                                 "phase": _new_phase,
+                                "transition_count": agent_budget_phase_counts[_new_phase],
                                 "dimensions": _bp_res["dimensions"],
                                 "triggered": _bp_res["triggered"],
                                 "tool_call_count": tool_call_count,
@@ -4518,7 +4524,7 @@ class LocalAgentExecutor:
         # monitoring in aq-tui-dashboard --matrix (reads .agents/delegation/streams/<id>.txt).
         # Throttled ~0.7s; independent of AGENT_PROGRESS_FILE. This is what lets the operator
         # watch a local agent's thoughts/output live, like its native CLI.
-        _stream_dir = Path(__file__).resolve().parents[2] / ".agents" / "delegation" / "streams"
+        _stream_dir = Path(_AI_LIB_PATH).parents[2] / ".agents" / "delegation" / "streams"
         _stream_file = _stream_dir / f"{task_id}.txt"
         _last_stream_write = [0.0]
 
