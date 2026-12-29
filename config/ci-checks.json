@@ -2681,6 +2681,7 @@
         "scripts/testing/test-ouros-init-hw-agnostic.py",
         "scripts/testing/test-ouros-repo-identity.py",
         "scripts/testing/test-ouros-vm.py",
+        "scripts/testing/test-ouros-live-flush.py",
         "scripts/testing/test-ouros-cli-cutover.py",
         "scripts/testing/test-ouros-proto-sync.py",
         "scripts/testing/test-ouros-frontdoor-docs.py",
