@@ -442,8 +442,8 @@ class NixTimerAndPackagingContractTests(unittest.TestCase):
         self.assertIn("Nice = 19;", block)
         self.assertIn('wantedBy = ["timers.target"];', block)
 
-    def test_ouros_branding_packages_clis(self) -> None:
-        text = (REPO_ROOT / "nix" / "modules" / "core" / "ouros-branding.nix").read_text(encoding="utf-8")
+    def test_ouros_cli_packages_clis(self) -> None:
+        text = (REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix").read_text(encoding="utf-8")
         self.assertIn("aq-temporal-run", text)
         self.assertIn("temporal_runner.py", text)
         self.assertIn("aq-trajectory-collect", text)
