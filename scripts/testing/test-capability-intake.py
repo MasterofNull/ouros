@@ -13,7 +13,6 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CMD = REPO_ROOT / "scripts" / "ai" / "aq-capability-intake"
 REGISTRY_PATH = REPO_ROOT / "config" / "agent-capability-intake-candidates.json"
@@ -25,8 +24,7 @@ def run_json(*args: str) -> dict:
         [str(CMD), *args],
         cwd=REPO_ROOT,
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=True,
     )
     return json.loads(proc.stdout)
@@ -199,8 +197,7 @@ def main() -> int:
         [str(REPO_ROOT / "scripts" / "ai" / "mcp-playwright-sandboxed"), "--check-admission"],
         cwd=REPO_ROOT,
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
         timeout=5,
     )
@@ -264,7 +261,7 @@ def test_registry_schema() -> None:
         "nixos-specialist-tool-pack", "code-intelligence-graph-layer", "t3mp3st",
         "piyaz-patterns", "sn1per-reference", "raptor-loop-hunt-reference",
         "herdr-agent-multiplexer", "ecc-reference", "rea-reverse-engineering",
-        "artex-defensive", "openclaw-nix",
+        "artex-defensive", "openclaw-nix", "beads", "synthadoc",
     }
     assert len(candidates[:11]) == 11
     assert candidates[10]["id"] == "t3mp3st"
@@ -343,8 +340,7 @@ def test_production_registry_rejections() -> None:
                 [str(CMD), "--registry", str(path), *command],
                 cwd=REPO_ROOT,
                 text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 check=False,
             )
         assert proc.returncode == 2
@@ -385,7 +381,6 @@ def test_production_registry_rejections() -> None:
 
 
 def test_auditor_fuzzy() -> None:
-    import sys
     sys.path.insert(0, str(REPO_ROOT / "ai-stack" / "mcp-servers"))
     from shared.tool_security_auditor import ToolSecurityAuditor
 
