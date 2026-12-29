@@ -969,6 +969,7 @@
         "scripts/ai/aq-ledger-sync",
         "config/ledger-sync.json",
         "scripts/testing/test-no-tmpfs-guard.py",
+        "scripts/testing/test-sterility-leak-guard.py",
         "scripts/testing/run-test-group.py",
         "scripts/ai/lib/delegation-dir.sh",
         "scripts/ai/lib/delegation_dir.py",
@@ -1144,6 +1145,7 @@
       "tests": [
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
+        "scripts/testing/test-sterility-leak-guard.py",
         "scripts/testing/test-approval-recovery.py",
         "scripts/testing/test-approval-runbook-engine.py",
         "scripts/testing/test-approval-signer.py",
@@ -1246,6 +1248,7 @@
         "scripts/testing/test-checkout-dirt-alert.py",
         "scripts/testing/test-ctx-freshness-single-flight.sh",
         "scripts/testing/test-no-tmpfs-guard.py",
+        "scripts/testing/test-sterility-leak-guard.py",
         "scripts/testing/test-payload-audit-routine.py",
         "scripts/testing/test-payload-audit-tz.py",
         "scripts/testing/test-pr972-exhaustive-fixes.py",
