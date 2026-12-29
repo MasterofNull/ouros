@@ -24,7 +24,7 @@ OK
 $ python3 scripts/testing/test-dp3-kernel-hardening.py
 ..
 ----------------------------------------------------------------------
-Ran 2 tests in 0.576s
+Ran 2 tests in 5.958s
 
 OK
 $ python3 scripts/testing/test-dp4-zero-stale-upgrades.py

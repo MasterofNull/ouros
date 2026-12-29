@@ -45,6 +45,12 @@ class Hardening(unittest.TestCase):
                 profile.write_text(f"profile s {{ {rule}, }}")
                 self.check_profile(unit, profile, "")
             for probe in (
+                "profile s { profile c { /bin/sh ux, } }",
+                "profile s { ^h { /bin/sh ux, } }",
+                "profile s { @{HOME}/{,**} rw, }",
+                "profile s { @{ROOT}/** rw, }",
+                "profile s { /{*,x}/* rw, }",
+                "profile s { link, }",
                 "profile s { all, }",
                 "profile s flags=(enforce) { allow all, }",
                 "profile s (complain) { /bin/a ix, }",
