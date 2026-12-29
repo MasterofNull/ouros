@@ -15,8 +15,15 @@ Bounded 2-file Nix desktop-entry and branding fix delegated to Codex (`--role im
 - `nix-instantiate --parse nix/modules/services/aq-help-center.nix >/dev/null`
 
 ## Validation Evidence
-- Both Nix parses exited 0.
-- `xdg.desktopEntries.ouros-help-center` declares `Ouros System & User Manual` launching `xdg-open http://127.0.0.1:8890`.
+- Both parse commands above exited 0 with empty stderr and stdout redirected to `/dev/null`.
+- The manual launcher reads `mySystem.services.helpCenter.port` from `systemConfig` with fallback 8890.
+- `desktop-file-validate` exited 1 for `Categories=Documentation;Help;System;` with this output.
+
+```text
+/tmp/tmp62ewza50.desktop: error: value "Documentation;Help;System;" for key "Categories" in group "Desktop Entry" contains an unregistered value "Help"; values extending the format should start with "X-"
+```
+
+The generated entry with `Categories=Documentation;System;` exited 0 with empty stdout and stderr.
 
 ## Rollback Plan
 Revert `nix/home/base.nix` and `nix/modules/services/aq-help-center.nix` and remove this evidence file.
