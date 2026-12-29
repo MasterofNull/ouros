@@ -33,3 +33,10 @@ PASS: test-battery-care.py
 [tier0.d/check-ci-test-coverage] PASS (1025 tests: 937 declared, 88 exempt)
 alejandra --check nix/modules/core/ouros-cli.nix nix/modules/core/ouros-branding.nix -> OK
 ```
+
+```text
+python3 scripts/testing/test-sterility-leak-guard.py
+PASS
+bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
+[tier0.d/check-sterility-leak-guard] PASS
+```
