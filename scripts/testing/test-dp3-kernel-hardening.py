@@ -41,6 +41,15 @@ class Hardening(unittest.TestCase):
                 rule = mode if " " in mode else f"/bin/tool {mode}"
                 profile.write_text(f"profile sample {{ {rule}, }}")
                 self.check_profile(unit, profile, violation)
+            for probe in (
+                "profile s (complain) { /bin/a ix, }",
+                "profile s flags=(default_allow) { }",
+                "profile s { audit file, }",
+                "profile s { owner file, }",
+                "profile s { ux @{bin}/sh, }",
+            ):
+                profile.write_text(probe)
+                self.check_profile(unit, profile, "AppArmor")
             for declaration in ("flags=(complain) { /bin/tool ix, }", "{ file, }", "{ capability, }"):
                 profile.write_text("profile sample " + declaration)
                 self.check_profile(unit, profile, "AppArmor")
