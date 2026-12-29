@@ -1421,6 +1421,7 @@
       "paths": [
         "dashboard.html",
         "assets/dashboard.js",
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/run-test-group.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
@@ -1455,6 +1456,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
         "scripts/testing/test-dashboard-approval-inbox.py",

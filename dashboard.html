@@ -2634,6 +2634,7 @@
       <button id="uiMode" type="button" class="ctrl-btn" aria-pressed="false" aria-label="Starter mode">
         Starter / Operator · <span id="currentMode">Operator</span>
       </button>
+      <a class="ctrl-btn" id="manualLink" href="http://127.0.0.1:8890" target="_blank" rel="noopener noreferrer">Manual</a>
       <div class="hdr-meta">
         <span id="hostname">local-node</span>
         <span id="lastUpdate">READY</span>
@@ -2708,9 +2709,9 @@
 
   <!-- ── AQ-DECIDE ORACLE STRIP — DEC-S8 ── -->
   <div id="section-aq-decide" style="display:flex;gap:.75rem;padding:.45rem 1.5rem;background:rgba(0,180,255,.04);border-bottom:1px solid rgba(0,180,255,.12);font-size:.8rem;align-items:center;">
-    <div class="rag-kpi"><span class="rl">Decision Engine:</span><span class="rv" id="decideEngineStatus" style="color:var(--fg3);font-weight:600;" title="Unavailable: no backend route reports this yet">--</span></div>
-    <div class="rag-kpi"><span class="rl">PSI Drift:</span><span class="rv" id="decidePsiDrift" style="color:var(--fg3);" title="Unavailable: no backend route reports this yet">--</span></div>
-    <div class="rag-kpi"><span class="rl">Calibration:</span><span class="rv" id="decideCalibrationStatus" style="color:var(--fg3);" title="Unavailable: no backend route reports this yet">--</span></div>
+    <div class="rag-kpi"><span class="rl">Decision Engine:</span><span class="rv" id="decideEngineStatus" style="color:var(--fg3);font-weight:600;" title="Coordinator status">--</span></div>
+    <div class="rag-kpi"><span class="rl">PSI Drift:</span><span class="rv" id="decidePsiDrift" style="color:var(--fg3);" title="Coordinator PSI drift when reported">--</span></div>
+    <div class="rag-kpi"><span class="rl">Calibration:</span><span class="rv" id="decideCalibrationStatus" style="color:var(--fg3);" title="Coordinator calibration when reported">--</span></div>
     <div class="rag-kpi"><span class="rl">Oracle Scope:</span><span class="rv" id="decideScopeStatus">Restricted (decide)</span></div>
   </div>
 
@@ -3164,7 +3165,7 @@
                 </tr>
                 <tr>
                   <td style="padding:0.45rem 0.6rem;font-weight:600;color:#fff">Tier-0 Pre-Commit Gates</td>
-                  <td style="padding:0.45rem 0.6rem"><span id="histCurGates" title="Not measured yet: no data source is wired to this value">--</span></td>
+                  <td style="padding:0.45rem 0.6rem"><span id="histCurGates" title="Passing security controls">--</span></td>
                   <td style="padding:0.45rem 0.6rem">53 / 53 (100%)</td>
                   <td style="padding:0.45rem 0.6rem">51 / 52 (98.1%)</td>
                   <td style="padding:0.45rem 0.6rem"><span class="delta-pos">▲ +1.9% gate</span></td>
@@ -3223,7 +3224,7 @@
               </div>
               <div class="exec-kpi-item">
                 <span class="ek-label">Governance</span>
-                <span class="ek-val" id="execGovernanceScore" style="color:var(--fg3)" title="Not measured yet: no data source is wired to this value">--</span>
+                <span class="ek-val" id="execGovernanceScore" style="color:var(--fg3)" title="Percentage of passing security controls">--</span>
               </div>
               <div class="exec-kpi-item">
                 <span class="ek-label">Local Ratio</span>
@@ -4318,7 +4319,7 @@
           <span class="subsystem-plane-badge">Plane 03 · Governance &amp; Safety</span>
         </div>
         <div class="card-badges">
-          <span class="gauge-status-badge" id="secHeroBadge" title="Not measured yet: no data source is wired to this value">GATES NOT MEASURED</span>
+          <span class="gauge-status-badge" id="secHeroBadge" title="Passing security controls">--</span>
         </div>
       </div>
       <div class="subsystem-hero-primer">
@@ -4327,7 +4328,7 @@
       <div class="subsystem-vitals-grid">
         <div class="subsystem-vital-tile">
           <span class="subsystem-vital-label">Pre-Commit Verification</span>
-          <span class="subsystem-vital-value" style="color:var(--fg3)" id="secHeroGates" title="Not measured yet: no data source is wired to this value">--</span>
+          <span class="subsystem-vital-value" style="color:var(--fg3)" id="secHeroGates" title="Passing security controls">--</span>
           <span class="subsystem-vital-delta">not measured yet</span>
         </div>
         <div class="subsystem-vital-tile">
@@ -4527,7 +4528,7 @@
           <span class="subsystem-plane-badge">Plane 02 · System &amp; Hardware Foundation</span>
         </div>
         <div class="card-badges">
-          <span class="gauge-status-badge" id="opsHeroBadge" title="Not measured yet: no data source is wired to this value">SERVICES NOT MEASURED</span>
+          <span class="gauge-status-badge" id="opsHeroBadge" title="Layered health checks">--</span>
         </div>
       </div>
       <div class="subsystem-hero-primer">
@@ -4536,7 +4537,7 @@
       <div class="subsystem-vitals-grid">
         <div class="subsystem-vital-tile">
           <span class="subsystem-vital-label">Microservice Mesh</span>
-          <span class="subsystem-vital-value" style="color:var(--fg3)" id="opsHeroServices" title="Not measured yet: no data source is wired to this value">--</span>
+          <span class="subsystem-vital-value" style="color:var(--fg3)" id="opsHeroServices" title="Healthy services from aggregate health">--</span>
           <span class="subsystem-vital-delta">not measured yet</span>
         </div>
         <div class="subsystem-vital-tile">
@@ -4914,7 +4915,7 @@
         </div>
         <div class="subsystem-vital-tile">
           <span class="subsystem-vital-label">Consensus Quorum</span>
-          <span class="subsystem-vital-value" style="color:var(--fg3)" id="fleetHeroConsensus" title="Not measured yet: no data source is wired to this value">--</span>
+          <span class="subsystem-vital-value" style="color:var(--fg3)" id="fleetHeroConsensus" title="Active fleet agents">--</span>
           <span class="subsystem-vital-delta">Multi-Model Peer Review</span>
         </div>
       </div>
@@ -5085,7 +5086,7 @@
       </div>
       <div class="card" id="section-capabilities-overview">
         <div class="card-hd">
-          <span class="card-title">AQ-OS Capability Surface &amp; Shared Toolchain</span>
+          <span class="card-title">OUROS CAPABILITY SURFACE &amp; SHARED TOOLCHAIN</span>
           <span class="card-badge badge-info" id="capabilitiesBadge">Loading...</span>
         </div>
         <div id="capabilitiesOverviewDetails">

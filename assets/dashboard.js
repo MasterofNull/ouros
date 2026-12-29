@@ -344,6 +344,8 @@ async function loadFleet() {
     apiFetch("/fleet/status").catch(() => ({ agents: [], sessions: [] })),
     apiFetch("/collaboration/locks").catch(() => ({ locks: [] })),
   ]);
+  setText("fleetHeroConsensus", fleet?.available !== false && Array.isArray(fleet?.agents)
+    ? `${fleet.agents.length} active` : "offline");
 
   loadCapabilities();
   loadAcpRunbooks();
@@ -1175,10 +1177,11 @@ async function loadKPIs() {
 
 // ─── RAG QUALITY (always visible, aq-qa 60.7.3 contract) ─────────────────────
 async function loadAqDecide() {
-  // No backend route reports decision-engine status, PSI drift or calibration
-  // (the old GET /api/status does not exist), so these stay unavailable.
-  const why = "no backend route reports this yet";
-  ["decideEngineStatus", "decidePsiDrift", "decideCalibrationStatus"].forEach((id) => setUnavailable(id, why));
+  const d = await apiFetch("/coordinator/ai-status");
+  const online = d && d.available !== false;
+  setText("decideEngineStatus", online ? d.status : "offline");
+  setText("decidePsiDrift", online ? d.psi_drift ?? "not reported" : "offline");
+  setText("decideCalibrationStatus", online ? d.calibration_status ?? "not reported" : "offline");
 }
 
 async function loadRagQuality() {
@@ -1727,16 +1730,6 @@ async function loadServices() {
     }
     if (services.length > 0) {
       setText("cockpitApiHealth", `${up}/${services.length} UP`);
-      const opsSvcEl = document.getElementById("opsHeroServices");
-      if (opsSvcEl && opsSvcEl.textContent === "--") {
-        setText("opsHeroServices", `${up}/${services.length} UP`);
-        opsSvcEl.style.color = up === services.length ? "var(--grn)" : degraded > 0 ? "var(--yel)" : "var(--red)";
-      }
-      const opsBadgeEl = document.getElementById("opsHeroBadge");
-      if (opsBadgeEl && opsBadgeEl.textContent === "SERVICES NOT MEASURED") {
-        opsBadgeEl.textContent = `${up}/${services.length} SERVICES UP`;
-        opsBadgeEl.className = `gauge-status-badge ${up === services.length ? "badge-healthy" : degraded > 0 ? "badge-warning" : "badge-critical"}`;
-      }
     }
 
     const portMap = {};
@@ -2047,6 +2040,8 @@ async function loadDatabase() {
 // ─── OVERVIEW: OSI HEALTH ─────────────────────────────────────────────────────
 async function loadOSI() {
   const data = await apiFetch("/health/layered", {}, T_SLOW);
+  const checks = data?.pending ? "pending" : data ? `${data.passed}/${data.passed + data.failed} checks` : "offline";
+  setText("opsHeroBadge", checks);
   const badge = document.getElementById("osiBadge");
   if (!data) {
     if (badge) badge.textContent = "unavailable";
@@ -3016,6 +3011,13 @@ async function loadPerfHotspots() {
 // ─── SECURITY: COMPLIANCE CONTROLS ───────────────────────────────────────────
 async function loadSecCompliance() {
   const d = await apiFetch("/insights/security/compliance");
+  const values = Object.values(d?.controls || {});
+  const passed = values.filter(value => value === true).length;
+  const gates = values.length ? `${passed}/${values.length}` : "offline";
+  setText("secHeroBadge", gates);
+  setText("secHeroGates", gates);
+  setText("histCurGates", gates);
+  setText("execGovernanceScore", values.length ? `${Math.round(100 * passed / values.length)}%` : "offline");
   const el = document.getElementById("secComplianceDetails");
   const badge = document.getElementById("secComplianceBadge");
   if (!el) return;
@@ -7569,6 +7571,7 @@ async function loadPortsRegistry() {
 // ─── OPERATIONS: HEALTH AGGREGATE ────────────────────────────────────────────
 async function loadHealthAggregate() {
   const d = await apiFetch("/health/aggregate");
+  if (!d) setText("opsHeroServices", "offline");
   const el = document.getElementById("healthAggDetails");
   const badge = document.getElementById("healthAggBadge");
   if (!el) return;
@@ -7587,23 +7590,13 @@ async function loadHealthAggregate() {
   const summary = d.summary || {};
   const healthyN = summary.healthy ?? Object.values(svcs).filter((s) => s.status === "healthy").length;
   const totalN = summary.total ?? Object.keys(svcs).length;
+  setText("opsHeroServices", totalN ? `${healthyN}/${totalN} UP` : "offline");
   if (totalN > 0) {
-    const opsSvcEl = document.getElementById("opsHeroServices");
-    if (opsSvcEl) {
-      setText("opsHeroServices", `${healthyN}/${totalN} UP`);
-      opsSvcEl.style.color = overall === "healthy" ? "var(--grn)" : overall === "degraded" ? "var(--yel)" : "var(--red)";
-    }
-    const opsBadgeEl = document.getElementById("opsHeroBadge");
-    if (opsBadgeEl) {
-      opsBadgeEl.textContent = `${overall.toUpperCase()} · ${healthyN}/${totalN}`;
-      opsBadgeEl.className = `gauge-status-badge ${overall === "healthy" ? "badge-healthy" : overall === "degraded" ? "badge-warning" : "badge-critical"}`;
-    }
     setText("cockpitApiHealth", `${healthyN}/${totalN} UP`);
   }
   el.innerHTML = [
     fwRow("Overall", overall, color),
     fwRow(
-      "Healthy",
       summary.healthy ??
       Object.values(svcs).filter((s) => s.status === "healthy").length,
       "ok"
@@ -8201,16 +8194,6 @@ async function loadAuditIntegrity() {
         : "BROKEN";
     badge.className = `card-badge badge-${d.fully_sealed ? "ok" : d.valid ? "warn" : "err"
       }`;
-  }
-  const secGatesEl = document.getElementById("secHeroGates");
-  if (secGatesEl && d.checked_events != null && d.sealed_events != null) {
-    setText("secHeroGates", `${d.sealed_events}/${d.checked_events} SEALED`);
-    secGatesEl.style.color = d.fully_sealed ? "var(--grn)" : d.valid ? "var(--yel)" : "var(--red)";
-  }
-  const secBadgeEl = document.getElementById("secHeroBadge");
-  if (secBadgeEl && d.valid != null) {
-    secBadgeEl.textContent = d.fully_sealed ? "AUDIT CHAIN SEALED" : d.valid ? "AUDIT CHAIN VALID" : "AUDIT CHAIN BROKEN";
-    secBadgeEl.className = `gauge-status-badge ${d.fully_sealed ? "badge-healthy" : d.valid ? "badge-warning" : "badge-critical"}`;
   }
   el.innerHTML = [
     fwRow("Algorithm", d.seal_algorithm || "--", "info"),
