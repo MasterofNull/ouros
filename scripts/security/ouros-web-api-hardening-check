@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Audit HTTP headers and service bind/auth settings offline."""
+import argparse
+import ipaddress
+import json
+import re
+from pathlib import Path
+
+
+def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def read(path: Path) -> dict:
+    data = json.loads(path.read_text(), object_pairs_hook=unique_object)
+    if not isinstance(data, dict):
+        raise ValueError("expected JSON object")
+    return data
+
+
+def audit(headers: dict, config: dict) -> list[str]:
+    values = {}
+    for key, value in headers.items():
+        name = key.lower()
+        if name in values or not isinstance(value, str):
+            raise ValueError(f"invalid or duplicate header {key}")
+        values[name] = value.strip().lower()
+
+    errors = []
+    for name in ("Content-Security-Policy", "Referrer-Policy"):
+        if not values.get(name.lower()):
+            errors.append(f"missing {name}")
+    if values.get("x-content-type-options") != "nosniff":
+        errors.append("X-Content-Type-Options requires nosniff")
+    if values.get("x-frame-options") not in ("deny", "sameorigin"):
+        errors.append("X-Frame-Options requires DENY or SAMEORIGIN")
+    if (values.get("access-control-allow-origin") == "*"
+            and values.get("access-control-allow-credentials") == "true"):
+        errors.append("wildcard CORS with credentials")
+
+    pending = [config]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            pending.extend(node.values())
+            check_bindings(node, errors)
+    return errors
+
+
+def check_bindings(config: dict, errors: list[str]) -> None:
+    for name, host in config.items():
+        key = re.sub(r"[_-]", "", name).lower()
+        if key not in {"host", "hostname", "bind", "bindaddr", "bindaddress", "listen",
+                       "listenaddr", "listenaddress", "address", "serverhost", "bindhost", "listenhost"}:
+            continue
+        if not isinstance(host, str):
+            raise ValueError(f"invalid {key}")
+        host = host.strip()
+        endpoint = re.fullmatch(r"(?:\[([^\]]+)\]|([^:]+)):[0-9]+", host)
+        if endpoint:
+            host = endpoint.group(1) or endpoint.group(2)
+        try:
+            local = ipaddress.ip_address(host.strip()).is_loopback
+        except ValueError:
+            local = host.strip().lower() == "localhost"
+        if not local and not any(config.get(flag) is True for flag in (
+                "auth", "auth_enabled", "auth_required", "require_auth")):
+            errors.append(f"non-loopback {key} without auth")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--headers-json", required=True, type=Path)
+    parser.add_argument("--config-json", type=Path)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    try:
+        errors = audit(read(args.headers_json), read(args.config_json) if args.config_json else {})
+    except (ValueError, OSError, RecursionError) as exc:
+        errors = [str(exc)]
+    if args.json or errors:
+        print(json.dumps({"ok": not errors, "violations": errors}))
+    else:
+        print("PASS")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
