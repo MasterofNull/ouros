@@ -12,7 +12,7 @@ import sys
 
 owner = "hyper" + "d"
 patterns = {
-    "local_home_path": r"(?:/(?:home|Users)/|[Cc]:\\Users\\)(?!(?:\$\{[^}]+\}|\$\w+|\{[^}]+\}|<[^>]+>|(?:alice|bob|example|aqosvm|user|ai-user)\.*)(?![\w.-]))[\w.-]+",
+    "local_home_path": r"(?:(?<![A-Za-z0-9_.-])/(?:home|Users)/|[Cc]:\\Users\\)(?!(?:\$\{[^}]+\}|\$\w+|\{[^}]+\}|<[^>]+>|(?:alice|bob|example|aqosvm|user|ai-user)\.*)(?![\w.-]))[\w.-]+",
     "personal_username": rf"\b{owner}\b",
     "worktree_or_scratch_path": r"\.agents/delegation/" + r"worktrees/|/\.gemini/|/tmp/rv\.",
     "legacy_repo_path": "Documents/" + "NixOS-Dev-Quick-Deploy",

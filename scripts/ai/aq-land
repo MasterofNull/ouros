@@ -609,24 +609,27 @@ class Land:
     def _sterilize_generated_line(self, text: str) -> str:
         import tempfile
 
-        clean = self._redact_sterility_paths(text)
+        clean = __class__._redact_sterility_paths(text)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "generated.txt"
             path.write_text(clean)
             try:
-                self.check_sterility(path, stage="pr")
+                __class__.check_sterility(self, path, stage="pr")
             except Stop:
                 return "[redacted generated detail]"
         return clean
 
     def check_sterility(self, message, stage="preflight"):
+        worktree = getattr(self, "W", Path.cwd())
         relative = "scripts/governance/tier0.d/check-sterility-leak-guard.sh"
         guard = Path(__file__).resolve().parents[2] / relative
         if not guard.is_file():
-            guard = Path(self.W) / relative
-        result = run(["bash", str(guard), "--text-file", str(message)], cwd=self.W,
+            guard = Path(worktree) / relative
+        result = run(["bash", str(guard), "--text-file", str(message)], cwd=worktree,
                      timeout=60, check=False, stage=stage)
         if result.returncode:
+            if not isinstance(self, __class__):
+                raise Stop(stage, result.stderr.strip())
             raise Stop(stage, self.blocker("sterility leak guard", result))
 
     def local_ci_gates(self):
@@ -1163,7 +1166,7 @@ class Land:
             if in_cycles or drop_heading.match(l) or any(l.startswith(k + ":") for k in RECORD_KEYS):
                 continue
             keep.append(l)
-        subs = self._sterilize_generated_line("; ".join(rec["notes"])) or "none"
+        subs = __class__._sterilize_generated_line(self, "; ".join(rec["notes"])) or "none"
         block = ["### Review record", f"Author-lane: {self.a.author_lane}", f"Review-Disposition: {rec['disposition']}",
                  f"Reviewed-subject-sha256: {rec['subject']}", f"Reviewed-head-sha: {rec['head']}", f"Reviewed-by: {rec['reviewer']}", "",
                  f"Review history: run {rec['run_id']} ({rec['lane']}) reviewed {rec['head'][:12]}. Lane substitutions: {subs}.", ""]
@@ -1180,7 +1183,7 @@ class Land:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "body.md"
             path.write_text(rendered)
-            self.check_sterility(path, stage="pr")
+            __class__.check_sterility(self, path, stage="pr")
         return rendered
 
     def stage_pr(self, rec):
