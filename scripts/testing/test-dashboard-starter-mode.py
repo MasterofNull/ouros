@@ -30,7 +30,7 @@ def main() -> None:
     assert "<details>" in html and "<summary>" in html
     script = ROOT / "assets/dashboard.js"
     js = script.read_text()
-    for token in ("ouros_ui_mode", "localStorage.getItem", "localStorage.setItem",
+    for token in ("ouros_ui_mode", "sessionStorage.getItem", "sessionStorage.setItem",
                   'modeButton.addEventListener("click"', "dataset.uiMode", "aria-pressed"):
         assert token in js, token
     if shutil.which("node"):
