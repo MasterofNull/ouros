@@ -127,7 +127,17 @@
       install -m 0755 ${../../../scripts/system/ouros-proto-sync} "$out/bin/ouros-proto-sync"
       install -m 0755 ${../../../scripts/system/ouros-welcome} "$out/bin/ouros-welcome"
       install -m 0755 ${../../../scripts/system/ouros-starter} "$out/bin/ouros-starter"
-      patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" "$out/bin/ouros-welcome" "$out/bin/ouros-starter"
+      install -m 0755 ${../../../scripts/security/ouros-exploit-closure-rehearsal} "$out/bin/ouros-exploit-closure-rehearsal"
+      install -m 0755 ${../../../scripts/security/ouros-confinement-profile-check} "$out/bin/ouros-confinement-profile-check"
+      install -m 0755 ${../../../scripts/governance/ouros-upgrade-diff-check} "$out/bin/ouros-upgrade-diff-check"
+      install -m 0755 ${../../../scripts/security/ouros-web-api-hardening-check} "$out/bin/ouros-web-api-hardening-check"
+      install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"
+      install -m 0755 ${../../../scripts/security/ouros-defensive-commons-export} "$out/bin/ouros-defensive-commons-export"
+      patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
+        "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
+        "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" \
+        "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
+        "$out/bin/ouros-arena-isolation-check" "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
       install -m 0755 ${../../../scripts/system/ouros-update-available} "$out/bin/ouros-update-available"

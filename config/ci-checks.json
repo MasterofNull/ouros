@@ -1558,7 +1558,25 @@
         "scripts/testing/test-factory-start-enforcement.py",
         "scripts/ai/aq-model-ab-bench",
         "scripts/testing/test-model-ab-bench.py",
-        "scripts/testing/test-factory-domain-packs.py"
+        "scripts/testing/test-factory-domain-packs.py",
+        "factory/packs/dp2-exploit-closure-reciprocity.json",
+        "scripts/security/ouros-exploit-closure-rehearsal",
+        "factory/packs/dp3-kernel-os-hardening.json",
+        "scripts/security/ouros-confinement-profile-check",
+        "factory/packs/dp4-zero-stale-upgrades.json",
+        "scripts/governance/ouros-upgrade-diff-check",
+        "factory/packs/dp5-web-api-network-infra.json",
+        "scripts/security/ouros-web-api-hardening-check",
+        "factory/packs/dp6-games-as-security.json",
+        "scripts/security/ouros-arena-isolation-check",
+        "factory/packs/dp7-shared-defensive-commons.json",
+        "scripts/security/ouros-defensive-commons-export",
+        "scripts/testing/test-dp2-exploit-closure.py",
+        "scripts/testing/test-dp3-kernel-hardening.py",
+        "scripts/testing/test-dp4-zero-stale-upgrades.py",
+        "scripts/testing/test-dp5-web-api-hardening.py",
+        "scripts/testing/test-dp6-games-as-security.py",
+        "scripts/testing/test-dp7-defensive-commons.py"
       ],
       "needs": [
         "python3",
@@ -1608,7 +1626,13 @@
         "scripts/testing/test-wave6b-tla-and-nats.py",
         "scripts/testing/test-wave6c-deploy-and-cosmic-iso.py",
         "scripts/testing/test-wave7a-artex-module.py",
-        "scripts/testing/test-wave7c-litellm-temporal.py"
+        "scripts/testing/test-wave7c-litellm-temporal.py",
+        "scripts/testing/test-dp2-exploit-closure.py",
+        "scripts/testing/test-dp3-kernel-hardening.py",
+        "scripts/testing/test-dp4-zero-stale-upgrades.py",
+        "scripts/testing/test-dp5-web-api-hardening.py",
+        "scripts/testing/test-dp6-games-as-security.py",
+        "scripts/testing/test-dp7-defensive-commons.py"
       ]
     },
     {
