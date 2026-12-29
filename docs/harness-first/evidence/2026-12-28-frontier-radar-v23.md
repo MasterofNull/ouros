@@ -18,9 +18,9 @@ Python requests GET with a nine-second timeout and ElementTree XML title extract
 
 ## Validation Evidence
 
-All 21 added endpoints returned HTTP 200 with XML titles. OpenReview returned 403 and was excluded. Schema validation covered every source and the duplicate ID check passed.
+All 20 verified endpoints returned HTTP 200 with XML titles. OpenReview returned 403 and was excluded. Schema validation covered every source and the duplicate ID check passed.
 
-@AILabs returned HTTP 200 with 13 Atom entries.
+AI Labs was dropped pending a verified channel ID. The original ID pointed to an unrelated channel active from 2006 to 2010.
 
 ```text
 PASS: YouTube Media RSS descriptions pass relevance and trust checks
@@ -41,7 +41,7 @@ Scanning 1 radar sources across 5 engineering domains...
 Deep sweep finished: 2 newly ingested items.
     - [305625663554f8f1] [runtime] Linux kernel regression... (signals: kernel)
     - [2610.22043v1] [runtime] Linux kernel regression... (signals: kernel)
-PASS: v2.3.0 schema, 10/71/22 active sources, trust weights, noise and review policy
+PASS: v2.3.0 schema, 10/71/21 active sources, trust weights, noise and review policy
 PASS: aq-radar-ingest lifecycle (list, discover, persistence) verified
 ALL RADAR INGEST TESTS PASSED
 PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within baseline

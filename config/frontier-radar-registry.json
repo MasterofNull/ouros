@@ -776,18 +776,6 @@
       "active": true
     },
     {
-      "id": "ai-labs",
-      "name": "AI Labs",
-      "category": "video_high_snr",
-      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCk_YBzczzT8uxlMUw-xDgNA",
-      "type": "rss",
-      "trust_tier": "tier3_community_signal",
-      "corroboration_required": true,
-      "auto_promote": false,
-      "min_corroborating_sources": 2,
-      "active": true
-    },
-    {
       "id": "ibm-technology",
       "name": "IBM Technology",
       "category": "video_high_snr",
