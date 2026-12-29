@@ -956,7 +956,7 @@
     },
     {
       "id": "tests-aq",
-      "cmd": "scripts/testing/run-test-group.py tests-aq",
+      "cmd": "scripts/testing/run-test-group.py tests-aq && python3 scripts/testing/test-aq-help-center-sota.py",
       "paths": [
         "scripts/ai/aq-threat-attrib",
         "scripts/testing/test-aq-threat-attrib.py",
@@ -1023,6 +1023,8 @@
         "scripts/testing/test-aq-eval.py",
         "scripts/testing/test-aq-evidence-collector.py",
         "scripts/testing/test-aq-gap-import.py",
+        "scripts/ai/aq-help-center",
+        "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-aq-help-center.py",
         "scripts/testing/test-aq-index-knowledge-graph.py",
         "scripts/testing/test-aq-index-logic-patterns-backoff.py",
