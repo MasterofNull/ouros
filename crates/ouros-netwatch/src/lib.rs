@@ -1,0 +1,371 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    net::Ipv4Addr,
+    path::Path,
+};
+#[derive(Default, Debug)]
+pub struct Flow {
+    pub binary: String,
+    pub pid: u64,
+    pub uid: u64,
+    pub dst_ip: String,
+    pub dst_host: String,
+    pub dst_port: u16,
+    pub action: String,
+    pub bytes_out: u64,
+    pub path: String,
+    pub timestamp: String,
+    pub is_external: bool,
+    pub state: String,
+}
+#[must_use]
+pub fn quote(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(c)
+            }
+            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+type Fields = BTreeMap<String, String>;
+fn string(s: &mut &str) -> Option<String> {
+    *s = s.strip_prefix('"')?;
+    let mut out = String::new();
+    while let Some(c) = s.chars().next() {
+        *s = &s[c.len_utf8()..];
+        match c {
+            '"' => return Some(out),
+            '\\' => {
+                let e = s.chars().next()?;
+                *s = &s[e.len_utf8()..];
+                out.push(match e {
+                    'n' => '\n',
+                    't' => '\t',
+                    'r' => '\r',
+                    'b' => '\x08',
+                    'f' => '\x0c',
+                    '"' | '/' | '\\' => e,
+                    'u' => {
+                        let v = u32::from_str_radix(s.get(..4)?, 16).ok()?;
+                        *s = &s[4..];
+                        char::from_u32(v)?
+                    }
+                    _ => return None,
+                })
+            }
+            c if c < ' ' => return None,
+            _ => out.push(c),
+        }
+    }
+    None
+}
+fn value(s: &mut &str, key: &str, m: &mut Fields, depth: u8) -> Option<()> {
+    if depth > 32 {
+        return None;
+    }
+    *s = s.trim_start();
+    let object = s.starts_with('{');
+    if object || s.starts_with('[') {
+        let close = if object { '}' } else { ']' };
+        *s = s[1..].trim_start();
+        if !s.starts_with(close) {
+            loop {
+                let child = if object {
+                    let name = string(s)?;
+                    *s = s.trim_start().strip_prefix(':')?;
+                    format!("{key}.{name}")
+                } else {
+                    key.to_owned()
+                };
+                value(s, &child, m, depth + 1)?;
+                *s = s.trim_start();
+                if s.starts_with(close) {
+                    break;
+                }
+                *s = s.strip_prefix(',')?.trim_start();
+            }
+        }
+        *s = s.strip_prefix(close)?;
+    } else {
+        let v = if s.starts_with('"') {
+            string(s)?
+        } else {
+            let n = s.find([',', ']', '}']).unwrap_or(s.len());
+            let v = s[..n].trim();
+            if !matches!(v, "true" | "false" | "null") && v.parse::<f64>().is_err() {
+                return None;
+            }
+            *s = &s[n..];
+            v.to_owned()
+        };
+        m.entry(key.to_owned()).or_insert(v);
+    }
+    Some(())
+}
+fn external(ip: &str) -> bool {
+    !ip.is_empty()
+        && ip != "::1"
+        && ip != "::"
+        && ip
+            .parse::<Ipv4Addr>()
+            .map_or(true, |x| !x.is_loopback() && !x.is_unspecified())
+}
+#[must_use]
+pub fn parse(line: &str, tetragon: bool) -> Option<Flow> {
+    let mut m = Fields::new();
+    let mut s = line.trim();
+    if s.len() > 1048576 || !s.starts_with('{') {
+        return None;
+    }
+    value(&mut s, "", &mut m, 0)?;
+    if !s.trim().is_empty() {
+        return None;
+    }
+    let get = |keys: &[&str]| {
+        keys.iter()
+            .find_map(|k| m.get(*k))
+            .cloned()
+            .unwrap_or_default()
+    };
+    let prefix = if line.contains("process_kprobe") {
+        ".process_kprobe"
+    } else {
+        ".process_exec"
+    };
+    let field = |k: &str| {
+        get(&[
+            &format!("{prefix}.process.{k}"),
+            &format!("{prefix}.{k}"),
+            &format!(".{k}"),
+        ])
+    };
+    let mut f = Flow {
+        binary: field("binary"),
+        pid: field("pid").parse().unwrap_or_default(),
+        uid: field("uid").parse().unwrap_or_default(),
+        timestamp: get(&[".time", ".timestamp"]),
+        dst_ip: field("dst_ip"),
+        dst_host: field("dst_host"),
+        dst_port: field("dst_port").parse().unwrap_or_default(),
+        bytes_out: field("bytes_out").parse().unwrap_or_default(),
+        action: field("action"),
+        path: field("path"),
+        ..Default::default()
+    };
+    if tetragon {
+        if prefix == ".process_kprobe" {
+            f.action = field("function_name");
+            match f.action.as_str() {
+                "tcp_connect" | "udp_sendmsg" => {
+                    if f.dst_ip.is_empty() {
+                        f.dst_ip = get(&[
+                            ".process_kprobe.args.sock_arg.daddr",
+                            ".process_kprobe.args.sock_arg.dst_ip",
+                        ])
+                    }
+                    if f.dst_port == 0 {
+                        f.dst_port = get(&[".process_kprobe.args.sock_arg.dport"])
+                            .parse()
+                            .unwrap_or_default()
+                    }
+                }
+                "security_file_open" => {
+                    if f.path.is_empty() {
+                        f.path = get(&[".process_kprobe.args.file_arg.path"])
+                    }
+                    f.dst_ip.clear();
+                    f.dst_host.clear()
+                }
+                _ => return None,
+            }
+        } else {
+            f.action = "process_exec".into()
+        }
+    } else {
+        f.binary = get(&[".process", ".process.path", ".binary"])
+    }
+    if f.binary.is_empty() {
+        return None;
+    }
+    f.is_external = if f.dst_ip.is_empty() {
+        !f.dst_host.is_empty() && f.dst_host != "localhost"
+    } else {
+        external(&f.dst_ip)
+    };
+    Some(f)
+}
+#[must_use]
+pub fn socket(line: &str) -> Option<Flow> {
+    let mut cols = line.split_whitespace();
+    let (ip, port) = cols.nth(2)?.split_once(':')?;
+    if ip.len() != 8 || port.len() != 4 {
+        return None;
+    }
+    let dst_ip = Ipv4Addr::from(u32::from_str_radix(ip, 16).ok()?.to_le_bytes()).to_string();
+    let state = match cols.next()? {
+        "01" => "ESTABLISHED",
+        "02" => "SYN_SENT",
+        "03" => "SYN_RECV",
+        "04" => "FIN_WAIT1",
+        "05" => "FIN_WAIT2",
+        "06" => "TIME_WAIT",
+        "07" => "CLOSE",
+        "08" => "CLOSE_WAIT",
+        "09" => "LAST_ACK",
+        "0A" => "LISTEN",
+        "0B" => "CLOSING",
+        "0C" => "NEW_SYN_RECV",
+        _ => return None,
+    };
+    Some(Flow {
+        is_external: external(&dst_ip),
+        dst_ip,
+        dst_port: u16::from_str_radix(port, 16).ok()?,
+        state: state.into(),
+        uid: cols.nth(3)?.parse().ok()?,
+        ..Default::default()
+    })
+}
+#[derive(Debug, PartialEq)]
+pub enum Rule {
+    NonStoreExecEgress,
+    UnusualProcAccess,
+    FirstSeenDestination,
+    HighEgressSpike,
+}
+pub struct Finding {
+    pub rule: Rule,
+    pub binary: String,
+    pub destination: String,
+}
+#[derive(Default)]
+pub struct Entry {
+    pub destinations: BTreeSet<String>,
+    pub count: usize,
+    pub bytes: u128,
+}
+#[must_use]
+pub fn audit(
+    flows: &[Flow],
+    baseline: Option<&BTreeSet<String>>,
+    limit: u64,
+) -> (Vec<Finding>, BTreeMap<String, Entry>) {
+    let mut findings = Vec::new();
+    let mut bom = BTreeMap::<String, Entry>::new();
+    for f in flows {
+        let dst = if f.dst_ip.is_empty() {
+            &f.dst_host
+        } else {
+            &f.dst_ip
+        };
+        let mut emit = |rule| {
+            findings.push(Finding {
+                rule,
+                binary: f.binary.clone(),
+                destination: dst.clone(),
+            })
+        };
+        let name = Path::new(&f.binary)
+            .file_name()
+            .and_then(|x| x.to_str())
+            .unwrap_or_default();
+        if let ["", "proc", pid, "cmdline" | "comm"] =
+            f.path.split('/').collect::<Vec<_>>().as_slice()
+        {
+            if !pid.is_empty()
+                && pid.bytes().all(|x| x.is_ascii_digit())
+                && !matches!(
+                    name,
+                    "ps" | "top"
+                        | "htop"
+                        | "btop"
+                        | "systemd"
+                        | "tetragon"
+                        | "opensnitchd"
+                        | "ouros-netwatch"
+                )
+            {
+                emit(Rule::UnusualProcAccess)
+            }
+        }
+        if !f.is_external
+            || f.binary.is_empty()
+            || matches!(f.action.as_str(), "deny" | "block" | "reject")
+        {
+            continue;
+        }
+        if !f.binary.starts_with("/nix/store/") && !f.binary.starts_with("/run/current-system/") {
+            emit(Rule::NonStoreExecEgress)
+        }
+        if baseline.is_some_and(|b| !b.contains(dst) && !b.contains(&f.dst_host)) {
+            emit(Rule::FirstSeenDestination)
+        }
+        let entry = bom.entry(f.binary.clone()).or_default();
+        entry.count += 1;
+        entry.bytes += u128::from(f.bytes_out);
+        entry.destinations.insert(dst.clone());
+    }
+    for (binary, e) in &bom {
+        if e.bytes > u128::from(limit) {
+            findings.push(Finding {
+                rule: Rule::HighEgressSpike,
+                binary: binary.clone(),
+                destination: String::new(),
+            })
+        }
+    }
+    (findings, bom)
+}
+/// # Errors
+/// Returns IO errors other than missing files.
+pub fn read(path: &Path) -> std::io::Result<String> {
+    match std::fs::read_to_string(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        r => r,
+    }
+}
+#[test]
+fn missing() {
+    assert_eq!(read(Path::new("missing-netwatch-log")).unwrap(), "")
+}
+#[test]
+fn sockets() {
+    let f = socket("0: 00000000:0000 08080808:01BB 01 0 0 0 42").unwrap();
+    assert_eq!((f.dst_ip.as_str(), f.dst_port), ("8.8.8.8", 443));
+    assert!(!socket("0: x 0200007F:0001 07 0 0 0 0").unwrap().is_external);
+    assert!(socket("bad").is_none())
+}
+#[test]
+fn rules() {
+    let f = parse(
+        r#"{"process":"/tmp/a","dst_ip":"8.8.8.8","bytes_out":7}"#,
+        false,
+    )
+    .unwrap();
+    let g=parse(r#"{"process_kprobe":{"process":{"binary":"/tmp/a"},"function_name":"security_file_open","args":[{"file_arg":{"path":"/proc/12/comm"}}]}}"#,true).unwrap();
+    let (a, b) = audit(
+        &[
+            g,
+            parse(r#"{"process":"/tmp/a","dst_ip":"8.8.8.8"}"#, false).unwrap(),
+            f,
+        ],
+        Some(&BTreeSet::new()),
+        6,
+    );
+    for rule in [
+        Rule::HighEgressSpike,
+        Rule::FirstSeenDestination,
+        Rule::NonStoreExecEgress,
+        Rule::UnusualProcAccess,
+    ] {
+        assert!(a.iter().any(|x| x.rule == rule))
+    }
+    assert_eq!(b["/tmp/a"].destinations.len(), 1)
+}
