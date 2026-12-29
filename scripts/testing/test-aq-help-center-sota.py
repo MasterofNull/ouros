@@ -12,7 +12,15 @@ from typing import Any
 
 def main() -> None:
     script = Path(__file__).resolve().parents[1] / "ai" / "aq-help-center"
-    handler = runpy.run_path(str(script))["HelpHandler"]
+    module = runpy.run_path(str(script))
+    handler = module["HelpHandler"]
+    assert module["discover_docs"]()["workflow-canon"]["category"] == "explanation"
+    render = module["markdown_to_html"]
+    code = render("```\n&<>\n```")
+    assert "&amp;&lt;&gt;" in code and "&amp;amp;" not in code
+    assert "<blockquote>quote</blockquote>" in render("> quote")
+    assert "href=" not in render("[bad](javascript:alert(1)) [bad](data:text/html,x)")
+    assert 'href="/a&quot;b"' in render('[safe](/a"b)')
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         handler.do_GET.__globals__.update(REPO_ROOT=root, DOCS_DIR=root / "docs")
@@ -26,10 +34,10 @@ def main() -> None:
         cli.parent.mkdir()
         cli.write_text("#!/bin/sh\n# Demo summary\n")
         cli.chmod(0o755)
-        with HTTPServer(("localhost", 0), handler) as server:
+        with HTTPServer(("127.0.0.1", 0), handler) as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
-            connection = http.client.HTTPConnection("localhost", server.server_port, timeout=5)
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
 
             def request(path: str, method: str = "GET") -> Any:
                 connection.request(method, path)

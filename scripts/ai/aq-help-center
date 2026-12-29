@@ -323,7 +323,7 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
 
 def markdown_to_html(md_text: str) -> str:
     """Minimal, robust markdown-to-HTML parser for local rendering."""
-    lines = html.escape(md_text, quote=False).splitlines()
+    lines = md_text.splitlines()
     html_lines = []
     in_code_block = False
     in_table = False
@@ -343,6 +343,11 @@ def markdown_to_html(md_text: str) -> str:
             safe = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             html_lines.append(safe)
             continue
+
+        if line.startswith("> "):
+            html_lines.append(f"<blockquote>{html.escape(line[2:])}</blockquote>")
+            continue
+        line = html.escape(line, quote=False)
 
         # Tables
         if "|" in line:
@@ -386,13 +391,20 @@ def markdown_to_html(md_text: str) -> str:
             html_lines.append(f"<h2>{line[3:]}</h2>")
         elif line.startswith("### "):
             html_lines.append(f"<h3>{line[4:]}</h3>")
-        elif line.startswith("> "):
-            html_lines.append(f"<blockquote>{line[2:]}</blockquote>")
         elif line.strip() != "":
             content = line
             content = re.sub(r"`([^`]+)`", r"<code>\1</code>", content)
             content = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", content)
-            content = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2" target="_blank" style="color: #10b981;">\1</a>', content)
+            def link(match):
+                label, href = match.groups()
+                if not href.startswith(("http://", "https://", "/", "#")) and (
+                    ":" in href.split("/", 1)[0] or any(ch.isspace() for ch in href)
+                ):
+                    return label
+                href = href.replace(chr(34), "&quot;").replace(chr(39), "&#x27;")
+                return f'<a href="{href}" target="_blank" style="color: #10b981;">{label}</a>'
+
+            content = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, content)
             html_lines.append(f"<p>{content}</p>")
 
     if in_code_block:
@@ -448,7 +460,7 @@ def discover_docs():
             category = "tutorials"
         elif key in ("install-guide", "clean-setup"):
             category = "how-to"
-        elif key in ("definition-of-done", "canonical-workflow"):
+        elif key in ("definition-of-done", "workflow-canon"):
             category = "explanation"
         body = path.read_text(errors="replace") if path.is_file() else "Document unavailable"
         add(key, item["title"], category, body, path.stat().st_mtime if path.is_file() else 0)
