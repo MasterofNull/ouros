@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Create and check offline Ouros starter projects."""
+import argparse
+import ast
+import json
+import subprocess
+from pathlib import Path
+
+PACKS = {
+    "web": ("Static website", "Open index.html", "Add a navigation menu", {
+        "index.html": "<!doctype html>\n<html lang='en'><title>Hello</title><body>Hello!</body></html>\n"}),
+    "game": ("Number guessing game", "python3 game.py", "Add a score", {
+        "game.py": """import random
+
+answer = str(random.randint(1, 5))
+while input("Guess from 1 to 5: ") != answer:
+    print("Try again")
+print("You win!")
+"""}),
+    "python-rust": ("Python calls a Rust executable", "python3 main.py", "Pass a name to Rust", {
+        "main.py": """import subprocess
+
+subprocess.run(["rustc", "main.rs", "-o", "hello"], check=True)
+subprocess.run(["./hello"], check=True)
+""",
+        "main.rs": 'fn main() { println!("Hello from Rust!"); }\n'}),
+    "embedded": ("LED simulator", "python3 blink.py", "Change the blink interval", {
+        "blink.py": """import time
+
+for tick in range(6):
+    print("LED on" if tick % 2 == 0 else "LED off")
+    time.sleep(0.5)
+"""}),
+    "ai-lab": ("Train a tiny word classifier", "python3 lab.py", "Add training examples", {
+        "lab.py": """from collections import Counter
+
+training = {"fruit": "apple pear apple", "pet": "cat dog cat"}
+counts = {label: Counter(words.split()) for label, words in training.items()}
+word = input("Try apple or dog: ").lower()
+scores = {label: counts[label][word] for label in counts}
+print(max(scores, key=scores.__getitem__) if any(scores.values()) else "Unknown")
+"""}),
+}
+
+
+def files(pack):
+    title, run, hint, sources = PACKS[pack]
+    return {"README.md": f"# {title}\n\n{run}\n\nLocal AI prompt: {hint}\n",
+            ".gitignore": "__pycache__/\n/hello\n", ".ouros-starter": pack + "\n", **sources}
+
+
+def validate(root):
+    pack = (root / ".ouros-starter").read_text().strip()
+    if pack not in PACKS:
+        raise ValueError("Unknown starter")
+    for name in files(pack):
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Invalid file: {name}")
+        source = path.read_text().strip()
+        if not source:
+            raise ValueError(f"Empty file: {name}")
+        if name.endswith(".py"):
+            ast.parse(source, name)
+        if name.endswith(".html") and not all(tag in source.lower() for tag in ("<html", "</html>")):
+            raise ValueError("Missing HTML root")
+        if name.endswith(".rs") and ("fn main()" not in source or source.count("{") != source.count("}")):
+            raise ValueError("Invalid Rust entrypoint")
+    print(f"Valid: {pack}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("list").add_argument("--json", action="store_true")
+    init = commands.add_parser("init")
+    init.add_argument("pack", choices=PACKS)
+    init.add_argument("--force", action="store_true")
+    init.add_argument("--git-checkpoint", action="store_true")
+    for command in (init, commands.add_parser("validate")):
+        command.add_argument("target", type=Path)
+    args = parser.parse_args()
+    if args.action == "list":
+        catalog = [{"pack": key, "description": entry[0], "files": list(files(key)),
+                    "prompt": entry[2]} for key, entry in PACKS.items()]
+        if args.json:
+            print(json.dumps(catalog))
+        else:
+            for item in catalog:
+                print(item["pack"], item["description"], ", ".join(item["files"]), item["prompt"])
+        return
+    root = args.target
+    if ".." in root.parts or root.is_symlink() or root.resolve().parent == root.resolve():
+        parser.error("Unsafe target")
+    if args.action == "validate":
+        validate(root)
+        return
+    root.mkdir(parents=True, exist_ok=True)
+    if any(root.iterdir()) and not args.force:
+        parser.error("Target is non-empty")
+    if args.git_checkpoint and (root / ".git").exists():
+        parser.error("Existing Git repository")
+    project = files(args.pack)
+    for name in project:
+        path = root / name
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            parser.error(f"Unsafe file: {name}")
+    for name, content in project.items():
+        with (root / name).open("w" if args.force else "x") as output:
+            output.write(content)
+    if args.git_checkpoint:
+        for command in (["init"], ["add", "-f", "--", *project],
+                        ["-c", "user.name=Ouros", "-c", "user.email=starter@localhost",
+                         "commit", "-m", "Initial starter"]):
+            subprocess.run(["git", *command], cwd=root, check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, SyntaxError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error)) from error
