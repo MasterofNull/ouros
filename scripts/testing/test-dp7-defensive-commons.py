@@ -8,12 +8,28 @@ import tempfile
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class Commons(unittest.TestCase):
     def test_catalog(self) -> None:
-        subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
-        entries = json.loads(Path("factory/packs/packs-catalog.json").read_text())["packs"]
-        self.assertTrue(any(item["pack_id"] == "dp7-shared-defensive-commons" and item["status"] == "planned" for item in entries))
+        entries = json.loads((ROOT / "factory/packs/packs-catalog.json").read_text())["packs"]
+        matches = [entry for entry in entries if entry["pack_id"] == "dp7-shared-defensive-commons"]
+        self.assertEqual(len(matches), 1)
+        entry = matches[0]
+        self.assertEqual(entry["status"], "planned")
+        self.assertEqual(entry["manifest"], "factory/packs/dp7-shared-defensive-commons.json")
+        manifest = json.loads((ROOT / entry["manifest"]).read_text())
+        contract = json.loads((ROOT / "contracts/factory-domain-pack-v1.json").read_text())
+        self.assertFalse(set(contract["required"]) - manifest.keys())
+        if not contract["additionalProperties"]:
+            self.assertFalse(manifest.keys() - contract["properties"].keys())
+        self.assertEqual(manifest["pack_id"], entry["pack_id"])
+        self.assertEqual(manifest["status"], "planned")
+        self.assertEqual(manifest["prerequisites"], entry["prerequisites"])
+        for path in [manifest["entry_manifest"], manifest["parity_test"], *manifest["layers"]]:
+            target = (ROOT / path).resolve()
+            self.assertTrue(target.is_relative_to(ROOT) and target.is_file(), path)
 
     def test_export(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -22,7 +38,7 @@ class Commons(unittest.TestCase):
             rules.mkdir()
             rule = rules / "test.yml"
             out = root / "manifest.json"
-            command = ["scripts/security/ouros-defensive-commons-export", "--rules-dir", str(rules), "--out", str(out), "--license"]
+            command = [str(ROOT / "scripts/security/ouros-defensive-commons-export"), "--rules-dir", str(rules), "--out", str(out), "--license"]
             rule.write_text("rules: [disk-check, risk-free, task-id]\n")
             for license_id in ("MIT", "Apache-2.0"):
                 subprocess.run([*command, license_id], check=True)

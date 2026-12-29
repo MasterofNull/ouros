@@ -7,13 +7,28 @@ import tempfile
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class Hardening(unittest.TestCase):
     def test_catalog(self) -> None:
-        subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
-        entries = json.loads(Path("factory/packs/packs-catalog.json").read_text())["packs"]
-        self.assertIn("dp3-kernel-os-hardening",
-                      [entry["pack_id"] for entry in entries if entry["status"] == "planned"])
+        entries = json.loads((ROOT / "factory/packs/packs-catalog.json").read_text())["packs"]
+        matches = [entry for entry in entries if entry["pack_id"] == "dp3-kernel-os-hardening"]
+        self.assertEqual(len(matches), 1)
+        entry = matches[0]
+        self.assertEqual(entry["status"], "planned")
+        self.assertEqual(entry["manifest"], "factory/packs/dp3-kernel-os-hardening.json")
+        manifest = json.loads((ROOT / entry["manifest"]).read_text())
+        contract = json.loads((ROOT / "contracts/factory-domain-pack-v1.json").read_text())
+        self.assertFalse(set(contract["required"]) - manifest.keys())
+        if not contract["additionalProperties"]:
+            self.assertFalse(manifest.keys() - contract["properties"].keys())
+        self.assertEqual(manifest["pack_id"], entry["pack_id"])
+        self.assertEqual(manifest["status"], "planned")
+        self.assertEqual(manifest["prerequisites"], entry["prerequisites"])
+        for path in [manifest["entry_manifest"], manifest["parity_test"], *manifest["layers"]]:
+            target = (ROOT / path).resolve()
+            self.assertTrue(target.is_relative_to(ROOT) and target.is_file(), path)
 
     def test_confinement(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -31,7 +46,7 @@ class Hardening(unittest.TestCase):
                 self.check_profile(unit, profile, "AppArmor")
 
     def check_profile(self, unit: Path, profile: Path, violation: str) -> None:
-        result = subprocess.run(["scripts/security/ouros-confinement-profile-check",
+        result = subprocess.run([str(ROOT / "scripts/security/ouros-confinement-profile-check"),
                                          "--unit-file", unit, "--apparmor", profile, "--json"],
                                         check=False, capture_output=True, text=True)
         self.assertEqual(result.returncode, int(bool(violation)), result.stderr)

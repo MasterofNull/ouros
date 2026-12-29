@@ -1,5 +1,5 @@
 ## Objective
-Activate DP7 and export offline defensive rules with SHA-256 integrity.
+Activate DP7 and export offline defensive rules with SHA-256 integrity. DP2–DP7 are planned. Each test directly checks its manifest against contracts/factory-domain-pack-v1.json, catalog prerequisites and repository paths. The factory validator checks only active DP1.
 
 ## Workflow/Session IDs
 codex-20261228-162734-bpcayv
@@ -8,65 +8,63 @@ codex-20261228-162734-bpcayv
 Single bounded Codex assignment.
 
 ## Commands Executed
-The transcript below includes the lint retries.
+The transcript below lists all ten commands in execution order.
 
 ## Validation Evidence
-```
-python3 scripts/testing/test-dp7-defensive-commons.py
-PASS: validated 2 active domain pack(s): dp1-portable-core-kit, dp7-shared-defensive-commons
-..
+```text
+$ python3 scripts/testing/test-dp2-exploit-closure.py
+.patching file synthetic.py
+.
 ----------------------------------------------------------------------
-Ran 2 tests in 0.875s
+Ran 2 tests in 0.177s
 
 OK
-exit 0
-python3 scripts/testing/test-factory-domain-packs.py
+$ python3 scripts/testing/test-dp3-kernel-hardening.py
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.576s
+
+OK
+$ python3 scripts/testing/test-dp4-zero-stale-upgrades.py
+{"removed_flags": ["--old"], "added_flags": ["--new"], "release_note_breaks": ["BREAKING: renamed --old to --new"], "breaking": true, "allow_breaking": true}
+{"removed_flags": [], "added_flags": ["--new"], "release_note_breaks": [], "breaking": false, "allow_breaking": false}
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.697s
+
+OK
+$ python3 scripts/testing/test-dp5-web-api-hardening.py
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.652s
+
+OK
+$ python3 scripts/testing/test-dp6-games-as-security.py
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.548s
+
+OK
+$ python3 scripts/testing/test-dp7-defensive-commons.py
+.Unsupported license
+.
+----------------------------------------------------------------------
+Ran 2 tests in 0.729s
+
+OK
+$ python3 scripts/testing/test-factory-domain-packs.py
 ..
 ----------------------------------------------------------------------
 Ran 2 tests in 0.001s
 
 OK
-exit 0
-bash scripts/governance/tier0.d/check-ci-test-coverage.sh
-[tier0.d/check-ci-test-coverage] PASS (1012 tests: 924 declared, 88 exempt)
-exit 0
-scripts/governance/check-python-types.py --staged
-FAIL: 5 new Python diagnostic fingerprint(s) over the baseline (1 files checked):
-  [ruff] scripts/testing/test-dp7-defensive-commons.py: I001: Import block is un-sorted or un-formatted (baseline 0, now 1)
-  [ruff] scripts/testing/test-dp7-defensive-commons.py: PLW1510: `subprocess.run` without explicit `check` argument (baseline 0, now 2)
-  [ruff] scripts/testing/test-dp7-defensive-commons.py: RUF005: Consider `[*command, "GPL"]` instead of concatenation (baseline 0, now 1)
-  [ruff] scripts/testing/test-dp7-defensive-commons.py: RUF005: Consider `[*command, "MIT"]` instead of concatenation (baseline 0, now 1)
-  [ruff] scripts/testing/test-dp7-defensive-commons.py: RUF005: Consider `[*command, license_id]` instead of concatenation (baseline 0, now 1)
-exit 1
-python3 -m py_compile scripts/security/ouros-defensive-commons-export scripts/testing/test-dp7-defensive-commons.py
-exit 0
-python3 scripts/testing/test-dp7-defensive-commons.py
-PASS: validated 2 active domain pack(s): dp1-portable-core-kit, dp7-shared-defensive-commons
-..
-----------------------------------------------------------------------
-Ran 2 tests in 0.773s
+$ scripts/ai/aq-factory validate-pack --repo .
+PASS: validated 1 active domain pack(s): dp1-portable-core-kit
+$ bash scripts/governance/tier0.d/check-ci-test-coverage.sh
+[tier0.d/check-ci-test-coverage] PASS (1017 tests: 929 declared, 88 exempt)
+$ python3 scripts/governance/check-python-types.py --staged
+PASS: python type/lint gate, 6 files, {'basedpyright': 0, 'ruff': 0} within baseline
 
-OK
-exit 0
-scripts/governance/check-python-types.py --staged
-FAIL: 1 new Python diagnostic fingerprint(s) over the baseline (1 files checked):
-  [ruff] scripts/testing/test-dp7-defensive-commons.py: RUF005: Consider `[*command, license_id]` instead of concatenation (baseline 0, now 1)
-exit 1
-python3 -m py_compile scripts/testing/test-dp7-defensive-commons.py
-exit 0
-python3 scripts/testing/test-dp7-defensive-commons.py
-PASS: validated 2 active domain pack(s): dp1-portable-core-kit, dp7-shared-defensive-commons
-..
-----------------------------------------------------------------------
-Ran 2 tests in 0.767s
-
-OK
-exit 0
-scripts/governance/check-python-types.py --staged
-PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within baseline
-exit 0
-python3 -m py_compile scripts/testing/test-dp7-defensive-commons.py
-exit 0
 ```
 
 ## Artifacts
@@ -84,7 +82,7 @@ scripts/testing/test-dp7-defensive-commons.py
 Literal prefix checks can miss encoded secrets. License metadata reflects the caller's declaration. The staged type gate counted only the test.
 
 ## Rollback Plan
-Revert the DP7 changes together and restore the planned catalog entry.
+Revert the review changes together to restore the previous tests, CI paths and evidence. DP2–DP7 remain planned and DP1 remains active.
 
 ## Hint Feedback
 The existing planned entry supplied both prerequisites.

@@ -13,12 +13,22 @@ ROOT = Path(__file__).resolve().parents[2]
 class GamesAsSecurity(unittest.TestCase):
     def test_catalog(self) -> None:
         entries = json.loads((ROOT / "factory/packs/packs-catalog.json").read_text())["packs"]
-        dp6 = [entry for entry in entries if entry["pack_id"] == "dp6-games-as-security"]
-        self.assertEqual(len(dp6), 1)
-        self.assertEqual(dp6[0]["status"], "planned")
-        manifest = json.loads((ROOT / dp6[0]["manifest"]).read_text())
+        matches = [entry for entry in entries if entry["pack_id"] == "dp6-games-as-security"]
+        self.assertEqual(len(matches), 1)
+        entry = matches[0]
+        self.assertEqual(entry["status"], "planned")
+        self.assertEqual(entry["manifest"], "factory/packs/dp6-games-as-security.json")
+        manifest = json.loads((ROOT / entry["manifest"]).read_text())
+        contract = json.loads((ROOT / "contracts/factory-domain-pack-v1.json").read_text())
+        self.assertFalse(set(contract["required"]) - manifest.keys())
+        if not contract["additionalProperties"]:
+            self.assertFalse(manifest.keys() - contract["properties"].keys())
+        self.assertEqual(manifest["pack_id"], entry["pack_id"])
         self.assertEqual(manifest["status"], "planned")
-        self.assertEqual(manifest["prerequisites"], dp6[0]["prerequisites"])
+        self.assertEqual(manifest["prerequisites"], entry["prerequisites"])
+        for path in [manifest["entry_manifest"], manifest["parity_test"], *manifest["layers"]]:
+            target = (ROOT / path).resolve()
+            self.assertTrue(target.is_relative_to(ROOT) and target.is_file(), path)
 
     def test_arena(self) -> None:
         valid = {

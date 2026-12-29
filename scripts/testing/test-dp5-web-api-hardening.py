@@ -6,14 +6,28 @@ import tempfile
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class Hardening(unittest.TestCase):
     def test_catalog(self) -> None:
-        subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
-        catalog = json.loads(Path("factory/packs/packs-catalog.json").read_text())
-        self.assertIn("dp5-web-api-network-infra", [
-            pack["pack_id"] for pack in catalog["packs"] if pack["status"] == "planned"
-        ])
+        entries = json.loads((ROOT / "factory/packs/packs-catalog.json").read_text())["packs"]
+        matches = [entry for entry in entries if entry["pack_id"] == "dp5-web-api-network-infra"]
+        self.assertEqual(len(matches), 1)
+        entry = matches[0]
+        self.assertEqual(entry["status"], "planned")
+        self.assertEqual(entry["manifest"], "factory/packs/dp5-web-api-network-infra.json")
+        manifest = json.loads((ROOT / entry["manifest"]).read_text())
+        contract = json.loads((ROOT / "contracts/factory-domain-pack-v1.json").read_text())
+        self.assertFalse(set(contract["required"]) - manifest.keys())
+        if not contract["additionalProperties"]:
+            self.assertFalse(manifest.keys() - contract["properties"].keys())
+        self.assertEqual(manifest["pack_id"], entry["pack_id"])
+        self.assertEqual(manifest["status"], "planned")
+        self.assertEqual(manifest["prerequisites"], entry["prerequisites"])
+        for path in [manifest["entry_manifest"], manifest["parity_test"], *manifest["layers"]]:
+            target = (ROOT / path).resolve()
+            self.assertTrue(target.is_relative_to(ROOT) and target.is_file(), path)
 
     def test_audit(self) -> None:
         headers = {
@@ -41,7 +55,7 @@ class Hardening(unittest.TestCase):
                 response.write_text(json.dumps(values))
                 config.write_text(json.dumps(host if isinstance(host, dict) else {"host": host, "auth_enabled": False}))
                 result = subprocess.run([
-                    "scripts/security/ouros-web-api-hardening-check", "--headers-json",
+                    str(ROOT / "scripts/security/ouros-web-api-hardening-check"), "--headers-json",
                     response, "--config-json", config, "--json"
                 ], check=False, capture_output=True, text=True)
                 self.assertEqual(result.returncode, int(bool(expected)), result.stderr)

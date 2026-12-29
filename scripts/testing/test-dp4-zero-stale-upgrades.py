@@ -7,18 +7,33 @@ import tempfile
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class UpgradeTests(unittest.TestCase):
     def test_catalog(self) -> None:
-        subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
-        catalog = json.loads(Path("factory/packs/packs-catalog.json").read_text())
-        self.assertTrue(any(pack["pack_id"] == "dp4-zero-stale-upgrades"
-                            and pack["status"] == "planned" for pack in catalog["packs"]))
+        entries = json.loads((ROOT / "factory/packs/packs-catalog.json").read_text())["packs"]
+        matches = [entry for entry in entries if entry["pack_id"] == "dp4-zero-stale-upgrades"]
+        self.assertEqual(len(matches), 1)
+        entry = matches[0]
+        self.assertEqual(entry["status"], "planned")
+        self.assertEqual(entry["manifest"], "factory/packs/dp4-zero-stale-upgrades.json")
+        manifest = json.loads((ROOT / entry["manifest"]).read_text())
+        contract = json.loads((ROOT / "contracts/factory-domain-pack-v1.json").read_text())
+        self.assertFalse(set(contract["required"]) - manifest.keys())
+        if not contract["additionalProperties"]:
+            self.assertFalse(manifest.keys() - contract["properties"].keys())
+        self.assertEqual(manifest["pack_id"], entry["pack_id"])
+        self.assertEqual(manifest["status"], "planned")
+        self.assertEqual(manifest["prerequisites"], entry["prerequisites"])
+        for path in [manifest["entry_manifest"], manifest["parity_test"], *manifest["layers"]]:
+            target = (ROOT / path).resolve()
+            self.assertTrue(target.is_relative_to(ROOT) and target.is_file(), path)
 
     def test_bumps(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             notes = Path(directory) / "notes"
-            command = ["scripts/governance/ouros-upgrade-diff-check", "--json",
+            command = [str(ROOT / "scripts/governance/ouros-upgrade-diff-check"), "--json",
                        "--release-notes", str(notes), "--v1-flags", '["--old"]',
                        "--v2-flags"]
             for verb in ("remove", "removes", "removed", "drop", "drops", "dropped"):
