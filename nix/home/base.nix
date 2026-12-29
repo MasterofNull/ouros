@@ -604,6 +604,14 @@ in {
   # Launchers + seed-once COSMIC top-bar & dock dev customization (Slice D+E).
   # Guarded by sentinel files so later user tweaks are never overwritten.
   xdg.desktopEntries = {
+    ouros-help-center = {
+      name = "Ouros System & User Manual";
+      comment = "Interactive Ouros User Manual, System Guides, and Training Center";
+      exec = "xdg-open http://127.0.0.1:8890";
+      icon = "ouros";
+      terminal = false;
+      categories = ["Documentation" "Help" "System"];
+    };
     aq-command-center = {
       name = "Ouros AI Command Center";
       comment = "Local AI Stack Command Center Dashboard & Model Manager";
