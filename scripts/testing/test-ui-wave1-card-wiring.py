@@ -10,11 +10,15 @@ for obsolete in ("no backend route reports this yet", "no data source is wired t
                  "AQ-OS CAPABILITY SURFACE"):
     assert obsolete.lower() not in html.lower(), obsolete
 
-assert 'id="manualLink" href="http://127.0.0.1:8890"' in html
-for card in ("decideEngineStatus", "decidePsiDrift", "decideCalibrationStatus", "histCurGates",
+assert 'id="manualLink" href="#manual" data-help-port="8890"' in html
+assert "http://127.0.0.1:" not in html
+assert "manualLink.dataset.helpPort" in js
+assert "manualLink.href = `${window.location.protocol}//${window.location.hostname}:${port}`" in js
+assert "loadSecCompliance()" in js.split("async function refreshAll()", 1)[1].split("DOMContentLoaded", 1)[0]
+for card in ("decideEngineStatus", "histCurGates",
              "execGovernanceScore", "secHeroBadge", "secHeroGates", "opsHeroBadge",
              "opsHeroServices", "fleetHeroConsensus"):
     assert f'id="{card}"' in html, card
     assert f'setText("{card}",' in js, card
 
-print("PASS: 10 card writers, manual link and OUROS branding")
+print("PASS: 8 card writers, manual link and OUROS branding")

@@ -1180,8 +1180,6 @@ async function loadAqDecide() {
   const d = await apiFetch("/coordinator/ai-status");
   const online = d && d.available !== false;
   setText("decideEngineStatus", online ? d.status : "offline");
-  setText("decidePsiDrift", online ? d.psi_drift ?? "not reported" : "offline");
-  setText("decideCalibrationStatus", online ? d.calibration_status ?? "not reported" : "offline");
 }
 
 async function loadRagQuality() {
@@ -2040,7 +2038,10 @@ async function loadDatabase() {
 // ─── OVERVIEW: OSI HEALTH ─────────────────────────────────────────────────────
 async function loadOSI() {
   const data = await apiFetch("/health/layered", {}, T_SLOW);
-  const checks = data?.pending ? "pending" : data ? `${data.passed}/${data.passed + data.failed} checks` : "offline";
+  const checks = data?.pending ? "pending" :
+    typeof data?.passed === "number" && typeof data.failed === "number"
+      ? `${data.passed}/${data.passed + data.failed} checks`
+      : data?.status || "--";
   setText("opsHeroBadge", checks);
   const badge = document.getElementById("osiBadge");
   if (!data) {
@@ -7597,6 +7598,7 @@ async function loadHealthAggregate() {
   el.innerHTML = [
     fwRow("Overall", overall, color),
     fwRow(
+      "Healthy",
       summary.healthy ??
       Object.values(svcs).filter((s) => s.status === "healthy").length,
       "ok"
@@ -9754,6 +9756,7 @@ async function refreshAll() {
   window._localModelPerf = null;
   scheduleLoadingWatchdog(5000);
   await Promise.allSettled([
+    loadSecCompliance(),
     loadKPIs(),
     loadRagQuality(),
     loadSystem(),
@@ -9790,6 +9793,11 @@ window.addEventListener("error", (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+  const manualLink = document.getElementById("manualLink");
+  if (manualLink) {
+    const port = manualLink.dataset.helpPort;
+    manualLink.href = `${window.location.protocol}//${window.location.hostname}:${port}`;
+  }
   const modeButton = document.getElementById("uiMode");
   if (modeButton) {
     const key = "ouros_ui_mode";
@@ -9820,6 +9828,7 @@ document.addEventListener("DOMContentLoaded", () => {
   scheduleLoadingWatchdog(5000);
   // Explicit, independent initial hydration for all overview & golden-signal cards
   Promise.allSettled([
+    loadSecCompliance(),
     loadKPIs(),
     loadRagQuality(),
     loadSystem(),

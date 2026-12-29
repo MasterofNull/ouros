@@ -2634,7 +2634,7 @@
       <button id="uiMode" type="button" class="ctrl-btn" aria-pressed="false" aria-label="Starter mode">
         Starter / Operator · <span id="currentMode">Operator</span>
       </button>
-      <a class="ctrl-btn" id="manualLink" href="http://127.0.0.1:8890" target="_blank" rel="noopener noreferrer">Manual</a>
+      <a class="ctrl-btn" id="manualLink" href="#manual" data-help-port="8890" target="_blank" rel="noopener noreferrer">Manual</a>
       <div class="hdr-meta">
         <span id="hostname">local-node</span>
         <span id="lastUpdate">READY</span>
@@ -2709,9 +2709,7 @@
 
   <!-- ── AQ-DECIDE ORACLE STRIP — DEC-S8 ── -->
   <div id="section-aq-decide" style="display:flex;gap:.75rem;padding:.45rem 1.5rem;background:rgba(0,180,255,.04);border-bottom:1px solid rgba(0,180,255,.12);font-size:.8rem;align-items:center;">
-    <div class="rag-kpi"><span class="rl">Decision Engine:</span><span class="rv" id="decideEngineStatus" style="color:var(--fg3);font-weight:600;" title="Coordinator status">--</span></div>
-    <div class="rag-kpi"><span class="rl">PSI Drift:</span><span class="rv" id="decidePsiDrift" style="color:var(--fg3);" title="Coordinator PSI drift when reported">--</span></div>
-    <div class="rag-kpi"><span class="rl">Calibration:</span><span class="rv" id="decideCalibrationStatus" style="color:var(--fg3);" title="Coordinator calibration when reported">--</span></div>
+    <div class="rag-kpi"><span class="rl">Coordinator Status:</span><span class="rv" id="decideEngineStatus" style="color:var(--fg3);font-weight:600;" title="Coordinator status">--</span></div>
     <div class="rag-kpi"><span class="rl">Oracle Scope:</span><span class="rv" id="decideScopeStatus">Restricted (decide)</span></div>
   </div>
 
@@ -3164,7 +3162,7 @@
                   <td style="padding:0.45rem 0.6rem"><span class="card-badge badge-info">ACTIVE</span></td>
                 </tr>
                 <tr>
-                  <td style="padding:0.45rem 0.6rem;font-weight:600;color:#fff">Tier-0 Pre-Commit Gates</td>
+                  <td style="padding:0.45rem 0.6rem;font-weight:600;color:#fff">Compliance Checks</td>
                   <td style="padding:0.45rem 0.6rem"><span id="histCurGates" title="Passing security controls">--</span></td>
                   <td style="padding:0.45rem 0.6rem">53 / 53 (100%)</td>
                   <td style="padding:0.45rem 0.6rem">51 / 52 (98.1%)</td>
@@ -4327,9 +4325,9 @@
       </div>
       <div class="subsystem-vitals-grid">
         <div class="subsystem-vital-tile">
-          <span class="subsystem-vital-label">Pre-Commit Verification</span>
+          <span class="subsystem-vital-label">Security Compliance</span>
           <span class="subsystem-vital-value" style="color:var(--fg3)" id="secHeroGates" title="Passing security controls">--</span>
-          <span class="subsystem-vital-delta">not measured yet</span>
+          <span class="subsystem-vital-delta">live compliance checks</span>
         </div>
         <div class="subsystem-vital-tile">
           <span class="subsystem-vital-label">AppArmor Confinement</span>
@@ -4538,7 +4536,7 @@
         <div class="subsystem-vital-tile">
           <span class="subsystem-vital-label">Microservice Mesh</span>
           <span class="subsystem-vital-value" style="color:var(--fg3)" id="opsHeroServices" title="Healthy services from aggregate health">--</span>
-          <span class="subsystem-vital-delta">not measured yet</span>
+          <span class="subsystem-vital-delta">live health aggregate</span>
         </div>
         <div class="subsystem-vital-tile">
           <span class="subsystem-vital-label">APU Thermal Margin</span>
@@ -4914,7 +4912,7 @@
           <span class="subsystem-vital-delta">100% Atomic Logging</span>
         </div>
         <div class="subsystem-vital-tile">
-          <span class="subsystem-vital-label">Consensus Quorum</span>
+          <span class="subsystem-vital-label">Active Agents</span>
           <span class="subsystem-vital-value" style="color:var(--fg3)" id="fleetHeroConsensus" title="Active fleet agents">--</span>
           <span class="subsystem-vital-delta">Multi-Model Peer Review</span>
         </div>
