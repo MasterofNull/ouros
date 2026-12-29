@@ -980,7 +980,7 @@ async function loadKPIs() {
   apiFetch("/metrics/health-score").then((hs) => {
     if (!hs || hs.score == null) {
       const why = "/api/metrics/health-score returned no score";
-      ["healthScore", "kpiHealthScore", "execSwarmHealth"].forEach((id) => setUnavailable(id, why));
+      ["starterHealth", "healthScore", "kpiHealthScore", "execSwarmHealth"].forEach((id) => setUnavailable(id, why));
       setGaugeUnavailable("circleGaugeHealth", "gaugeHealthVal", why);
       const gb = document.getElementById("gaugeHealthBadge");
       if (gb) {
@@ -990,6 +990,7 @@ async function loadKPIs() {
       return;
     }
     const healthVal = hs.score;
+    setText("starterHealth", healthVal + " / 100");
     const scoreEl = document.getElementById("healthScore");
     if (scoreEl) {
       scoreEl.textContent = healthVal;
@@ -1016,7 +1017,7 @@ async function loadKPIs() {
     }
   }).catch(() => {
     const why = "health-score request failed";
-    ["healthScore", "kpiHealthScore", "execSwarmHealth"].forEach((id) => setUnavailable(id, why));
+    ["starterHealth", "healthScore", "kpiHealthScore", "execSwarmHealth"].forEach((id) => setUnavailable(id, why));
     setGaugeUnavailable("circleGaugeHealth", "gaugeHealthVal", why);
   });
 
@@ -1703,6 +1704,8 @@ async function loadServices() {
     const svc = svcRes.status === "fulfilled" ? svcRes.value : null;
     const aiM = aiMRes.status === "fulfilled" ? aiMRes.value : null;
     const services = Array.isArray(svc) ? svc : [];
+    const model = services.find(service => service?.id === "llama-cpp");
+    setText("starterModel", model?.status || "Unavailable");
     const aiSvcs = aiM && aiM.services ? aiM.services : {};
 
     const up = services.filter((s) => s && s.status === "running").length;
@@ -9800,6 +9803,32 @@ window.addEventListener("error", (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+  const modeButton = document.getElementById("uiMode");
+  if (modeButton) {
+    const key = "ouros_ui_mode";
+    function setMode(starter) {
+      document.documentElement.dataset.uiMode = starter ? "starter" : "operator";
+      modeButton.setAttribute("aria-pressed", String(starter));
+      setText("currentMode", starter ? "Starter" : "Operator");
+    }
+    try {
+      setMode(localStorage.getItem(key) === "starter");
+    } catch {
+      setMode(false);
+    }
+    modeButton.addEventListener("click", () => {
+      setMode(document.documentElement.dataset.uiMode !== "starter");
+      try {
+        localStorage.setItem(key, document.documentElement.dataset.uiMode);
+      } catch {
+        // Storage may be disabled in private browsing.
+      }
+    });
+    document.getElementById("starterRefresh").addEventListener("click", () => {
+      loadKPIs();
+      loadServices();
+    });
+  }
   initLensTabs();
   scheduleLoadingWatchdog(5000);
   // Explicit, independent initial hydration for all overview & golden-signal cards

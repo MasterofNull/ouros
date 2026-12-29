@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" translate="no">
+<html data-ui-mode="operator" lang="en" translate="no">
 
 <head>
   <meta charset="UTF-8">
@@ -2613,6 +2613,16 @@
 </head>
 
 <body>
+  <style>
+    #starterPanel, html[data-ui-mode="starter"] body > :not(header, #starterPanel, #err-banner),
+    html[data-ui-mode="starter"] .hdr > :not(.hdr-top),
+    html[data-ui-mode="starter"] .hdr-top > :not(.hdr-title, #uiMode) { display: none !important; }
+    html[data-ui-mode="starter"] #starterPanel { display: grid; gap: 1rem; padding: 2rem; }
+    #starterPanel summary { cursor: pointer; margin-top: .8rem; }
+    #starterPanel code { display: block; padding: 1rem 0; overflow-wrap: anywhere; }
+    #uiMode { border-radius: 2rem; padding: .6rem 1rem; }
+    #uiMode[aria-pressed="true"] { border-color: currentColor; }
+  </style>
   <div id="err-banner"></div>
 
   <!-- ── HEADER ── -->
@@ -2620,6 +2630,9 @@
     <div class="hdr-top">
       <div class="hdr-dot"></div>
       <div class="hdr-title">AI Command Center</div>
+      <button id="uiMode" type="button" class="ctrl-btn" aria-pressed="false" aria-label="Starter mode">
+        Starter / Operator · <span id="currentMode">Operator</span>
+      </button>
       <div class="hdr-meta">
         <span id="hostname">local-node</span>
         <span id="lastUpdate">READY</span>
@@ -2667,6 +2680,22 @@
       <button class="tab" onclick="setLens('program')" id="tab-program">Program</button>
     </div>
   </header>
+  <section id="starterPanel" aria-label="Starter">
+    <h2>System Health</h2>
+    <output id="starterHealth">Checking…</output>
+    <h2>1-Click Local Model</h2>
+    <output id="starterModel">Checking…</output>
+    <h2>Quick Actions</h2>
+    <button class="ctrl-btn" id="starterRefresh" type="button">Refresh status</button>
+    <details>
+      <summary>Run live diagnostics · &gt;_ Show Command/Nix</summary>
+      <code>ouros-live-flush --json</code>
+    </details>
+    <details>
+      <summary>Evaluate the system configuration · &gt;_ Show Command/Nix</summary>
+      <code>nixos-rebuild dry-build</code>
+    </details>
+  </section>
 
   <!-- ── RAG QUALITY STRIP — aq-qa 60.7.3 contract ── -->
   <div id="section-rag-quality">
@@ -5762,7 +5791,7 @@
 
   <script src="/assets/vendor/d3.v7.min.js"></script>
   <script src="/assets/vendor/mermaid.min.js"></script>
-  <script src="/assets/dashboard.js?v=4"></script>
+  <script src="/assets/dashboard.js?v=5"></script>
   <script>
     // aq-qa 60.7.3: section-rag-quality ragAnswerRelevance ragContextPrecision ragFaithfulness loadRagQuality
 
