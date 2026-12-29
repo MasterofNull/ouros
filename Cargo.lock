@@ -7,5 +7,9 @@ name = "harness-contracts"
 version = "0.1.0"
 
 [[package]]
+name = "ouros-alerts"
+version = "0.1.0"
+
+[[package]]
 name = "ouros-live-flush"
 version = "0.1.0"
