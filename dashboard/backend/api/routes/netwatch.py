@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 router = APIRouter()
 _cache = {}
@@ -20,6 +20,11 @@ def _unavailable(reason):
         "available": False,
         "activity_state": "UNAVAILABLE",
         "reason": reason,
+        "activity": "UNAVAILABLE",
+        "flow_count": 0,
+        "telemetry_sources": [],
+        "active_sources": [],
+        "ebom": [],
         "flows": [],
         "anomalies": [],
         "summary": {"flows": 0, "anomalies": 0},
@@ -47,9 +52,13 @@ def _snapshot(ebom):
             return _unavailable("ouros-netwatch exited unsuccessfully")
         payload = json.loads(result.stdout)
         count = payload["summary"]["flows"]
-        if type(count) is not int or count < 0:
+        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
             return _unavailable("invalid flow count")
         payload.update(available=True, activity_state="ACTIVE_TRAFFIC" if count else "IDLE_HEARTBEAT")
+        payload.setdefault("schema_version", "ouros.netwatch.v1")
+        for key in ("telemetry_sources", "flows", "anomalies", "ebom"):
+            payload.setdefault(key, [])
+        payload.update(activity=payload["activity_state"], flow_count=count, active_sources=payload["telemetry_sources"])
         snapshot = copy.deepcopy(payload)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, RecursionError):
         return _unavailable("ouros-netwatch execution or output failure")
@@ -65,4 +74,7 @@ async def egress():
 
 @router.get("/security/egress/ebom")
 async def egress_ebom():
-    return await asyncio.to_thread(_snapshot, True)
+    payload = await asyncio.to_thread(_snapshot, True)
+    if not payload["available"]:
+        raise HTTPException(status_code=503, detail=payload["reason"])
+    return payload

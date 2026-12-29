@@ -1421,6 +1421,8 @@
       "id": "tests-dashboard",
       "cmd": "scripts/testing/run-test-group.py tests-dashboard",
       "paths": [
+        "dashboard/backend/api/routes/netwatch.py",
+        "dashboard/backend/api/main.py",
         "dashboard.html",
         "assets/dashboard.js",
         "scripts/testing/test-ui-wave1-card-wiring.py",
