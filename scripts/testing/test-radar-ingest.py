@@ -61,9 +61,44 @@ def test_community():
     data = json.loads(REGISTRY.read_text())
     schema = json.loads((ROOT / "config/schemas/frontier-radar.schema.json").read_text())
     jsonschema.validate(data, schema)
-    assert data["version"] == "2.2.0"
+    assert data["version"] == "2.3.0"
+    sources = {s["id"]: s for s in data["sources"]}
+    assert len(sources) == len(data["sources"]), "Duplicate radar IDs"
+    expected = {
+        "video_high_snr": [
+            "indydevdan",
+            "ai-labs",
+            "ibm-technology",
+            "gpu-mode",
+            "andrej-karpathy",
+            "yannic-kilcher",
+            "ai-explained",
+            "jon-gjengset",
+            "liveoverflow",
+            "hillel-wayne",
+        ],
+        "summits_proceedings": [
+            "nixos-announcements",
+            "rust-blog",
+            "usenix",
+            "fosdem-2026",
+        ],
+        "design_ui_ux": [
+            "w3c-wai",
+            "web-dev",
+            "nielsen-norman-group",
+            "vercel-engineering-design",
+            "josh-comeau",
+            "kevin-powell",
+            "freya-holmer",
+        ],
+    }
+    for category, ids in expected.items():
+        for source_id in ids:
+            source = sources[source_id]
+            assert source["category"] == category and source["active"]
     tiers = ["tier1_authoritative", "tier2_peer_reviewed", "tier3_community_signal"]
-    assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [10, 64, 8], strict=True))
+    assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [10, 71, 22], strict=True))
     policy = {"corroboration_required": True, "auto_promote": False, "min_corroborating_sources": 2}
     for source in data["sources"]:
         if source["trust_tier"] == tiers[-1]:
@@ -77,7 +112,7 @@ def test_community():
     for title in ["", "Help!"]:
         assert not apply({"title": title}, tiers[-1], 1.0)
     assert not apply(items[-1], tiers[-1], 0.25)
-    print("PASS: v2.2.0 schema, 10/64/8 active sources, trust weights, noise and review policy")
+    print("PASS: v2.3.0 schema, 10/71/22 active sources, trust weights, noise and review policy")
 
 
 def test_feeds():
