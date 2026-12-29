@@ -171,7 +171,7 @@ in {
     # keys in a local state file so operator-resolved alerts are never re-created.
     systemd.services.ai-active-defense-alert-forwarder = let
       primaryUser = config.mySystem.primaryUser;
-      repoDir = config.mySystem.mcpServers.repoPath or "/home/${primaryUser}/Documents/NixOS-Dev-Quick-Deploy";
+      repoDir = config.mySystem.mcpServers.repoPath or "/home/${primaryUser}/Documents/ouros";
       storeLibDir = pkgs.runCommand "aq-active-defense-forwarder-lib" {} ''
         mkdir -p "$out"
         cp ${../../../scripts/ai/lib/attention_queue.py} "$out/attention_queue.py"
