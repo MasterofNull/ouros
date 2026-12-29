@@ -31,8 +31,8 @@ SCENARIOS = [
 
 
 def main() -> None:
-    branding = (ROOT / "nix/modules/core/ouros-branding.nix").read_text(encoding="utf-8")
-    assert "ouros-host-init" in branding and "share/ouros/host-init/aq-hw-profile" in branding, "ouros-host-init share bundle missing"
+    cli = (ROOT / "nix/modules/core/ouros-cli.nix").read_text(encoding="utf-8")
+    assert "ouros-host-init" in cli and "share/ouros/host-init/aq-hw-profile" in cli, "ouros-host-init share bundle missing"
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

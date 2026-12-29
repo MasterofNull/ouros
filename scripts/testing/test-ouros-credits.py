@@ -29,9 +29,9 @@ def main() -> None:
     plain = credits()
     assert "Inputs (" in plain and "Pins (" in plain and "Core (" in plain
     print("PASS default plain-text & auto repo-root")
-    branding = (ROOT / "nix/modules/core/ouros-branding.nix").read_text()
-    assert "ouros-credits" in branding and "share/ouros/credits/flake.lock" in branding
-    print("PASS ouros-branding.nix packaging")
+    cli = (ROOT / "nix/modules/core/ouros-cli.nix").read_text()
+    assert "ouros-credits" in cli and "share/ouros/credits/flake.lock" in cli
+    print("PASS ouros-cli.nix packaging")
     with tempfile.TemporaryDirectory() as tmp:
         pkg = Path(tmp)
         (pkg / "bin").mkdir()
