@@ -21,3 +21,7 @@ version = "0.1.0"
 [[package]]
 name = "ouros-netwatch"
 version = "0.1.0"
+
+[[package]]
+name = "ouros-tickets"
+version = "0.1.0"
