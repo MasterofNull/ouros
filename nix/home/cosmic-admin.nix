@@ -12,7 +12,7 @@
 # ---------------------------------------------------------------------------
 let
   mySys = lib.attrByPath ["mySystem"] {} osConfig;
-  repoPath = lib.attrByPath ["mcpServers" "repoPath"] "${config.home.homeDirectory}/Documents/NixOS-Dev-Quick-Deploy" mySys;
+  repoPath = lib.attrByPath ["mcpServers" "repoPath"] "${config.home.homeDirectory}/Documents/ouros" mySys;
   flakeAttr = "${lib.attrByPath ["hostName"] "nixos" mySys}-${lib.attrByPath ["profile"] "ai-dev" mySys}";
   cc = lib.attrByPath ["monitoring" "commandCenter"] {} mySys;
   # A wildcard bind address is not a browsable host.

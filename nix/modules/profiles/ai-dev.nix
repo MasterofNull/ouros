@@ -47,7 +47,7 @@ in {
     ];
     mySystem.mcpServers.enable = lib.mkDefault true;
     mySystem.mcpServers.repoPath =
-      lib.mkDefault "/home/${cfg.primaryUser}/Documents/NixOS-Dev-Quick-Deploy";
+      lib.mkDefault "/home/${cfg.primaryUser}/Documents/ouros";
     # Owner 2026-11-18: lean-ctx logs and compresses but never blocks harness tools.
     mySystem.leanCtx.shellSecurity = lib.mkDefault "warn";
     mySystem.monitoring.enable = lib.mkDefault true;
