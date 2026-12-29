@@ -1423,6 +1423,7 @@
       "paths": [
         "dashboard.html",
         "assets/dashboard.js",
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/run-test-group.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
@@ -1457,6 +1458,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
         "scripts/testing/test-dashboard-approval-inbox.py",
@@ -2093,6 +2095,7 @@
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/aq-dr-drill",
         "scripts/testing/test-foundation-c-confinement.py",
         "scripts/testing/test-greenlight-gating.py"
@@ -2129,6 +2132,7 @@
         "scripts/testing/test-domain-router.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-durable-reservation.py",
         "scripts/testing/test-durable-sweeper.py",
