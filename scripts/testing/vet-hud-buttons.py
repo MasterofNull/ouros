@@ -6,7 +6,7 @@ Validates:
   2. Every launchDetached([...]), runAction(..., [...]), Quickshell.execDetached([...]),
      and toggleCustomButton(...) command (outer + inner terminal/shell commands) resolves
      to an executable on $PATH, /run/current-system/sw/bin, ~/.nix-profile/bin,
-     /etc/profiles/per-user/$USER/bin, or packaged in ouros-branding.nix / base.nix.
+     /etc/profiles/per-user/$USER/bin, or packaged in ouros-cli.nix / base.nix.
   3. Every HTTP URL (dashboardUrl, activeDefenseUrl, etc.) returns HTTP 200 live.
   4. Prints a full PASS/FAIL table of every ActionBtn in shell.qml.
 """
@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASE_NIX = REPO_ROOT / "nix" / "home" / "base.nix"
-BRANDING_NIX = REPO_ROOT / "nix" / "modules" / "core" / "ouros-branding.nix"
+CLI_NIX = REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix"
 
 SHELL_BUILTINS = {
     "export",
@@ -76,9 +76,9 @@ def extract_port_registry(base_nix_text: str) -> dict[str, int]:
     return ports
 
 
-def discover_packaged_bins(base_nix_text: str, branding_nix_text: str) -> set[str]:
+def discover_packaged_bins(base_nix_text: str, cli_nix_text: str) -> set[str]:
     bins: set[str] = set()
-    for m in re.finditer(r'\$out/bin/([A-Za-z0-9_.-]+)', branding_nix_text):
+    for m in re.finditer(r'\$out/bin/([A-Za-z0-9_.-]+)', cli_nix_text):
         bins.add(m.group(1))
     for m in re.finditer(r'writeShellScriptBin\s+"([A-Za-z0-9_.-]+)"', base_nix_text):
         bins.add(m.group(1))
@@ -369,9 +369,12 @@ def main() -> int:
     args = parser.parse_args()
 
     base_text = BASE_NIX.read_text(encoding="utf-8")
-    branding_text = BRANDING_NIX.read_text(encoding="utf-8") if BRANDING_NIX.is_file() else ""
+    cli_text = CLI_NIX.read_text(encoding="utf-8") if CLI_NIX.is_file() else ""
+    branding = CLI_NIX.with_name("ouros-branding.nix")
+    if branding.is_file():
+        cli_text += "\n" + branding.read_text(encoding="utf-8")
     ports = extract_port_registry(base_text)
-    packaged_bins = discover_packaged_bins(base_text, branding_text)
+    packaged_bins = discover_packaged_bins(base_text, cli_text)
     qml, qml_start_line = extract_shell_qml(base_text)
 
     failures: list[str] = []

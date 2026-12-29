@@ -1423,6 +1423,7 @@
       "paths": [
         "dashboard.html",
         "assets/dashboard.js",
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/run-test-group.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
@@ -1457,6 +1458,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
         "scripts/testing/test-dashboard-approval-inbox.py",
@@ -2093,6 +2095,7 @@
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/aq-dr-drill",
         "scripts/testing/test-foundation-c-confinement.py",
         "scripts/testing/test-greenlight-gating.py"
@@ -2129,6 +2132,7 @@
         "scripts/testing/test-domain-router.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-durable-reservation.py",
         "scripts/testing/test-durable-sweeper.py",
@@ -2285,6 +2289,7 @@
         "scripts/ai/aq-model-adopt",
         "dashboard/backend/api/routes/models.py",
         "nix/modules/core/ouros-branding.nix",
+        "nix/modules/core/ouros-cli.nix",
         "scripts/testing/test-model-bench-and-adopt.py",
         "LICENSE",
         "NOTICE",
@@ -2370,6 +2375,9 @@
       "id": "tests-misc-n-r",
       "cmd": "scripts/testing/run-test-group.py tests-misc-n-r",
       "paths": [
+        "crates/ouros-netwatch/**",
+        "Cargo.toml",
+        "Cargo.lock",
         "CITATION.cff",
         "scripts/system/ouros-credits",
         "config/acquire-catalog.json",
@@ -2388,6 +2396,7 @@
         "scripts/testing/test-noaction-intervention.py",
         "scripts/testing/test-observability-alert-spine.py",
         "scripts/testing/test-ouros-doctor-report.py",
+        "scripts/testing/test-ouros-netwatch-crate.py",
         "scripts/testing/test-ouros-cli.py",
         "scripts/testing/test-observability-service-graph.py",
         "scripts/testing/test-offloading-context-remediation-implementation.py",
@@ -2529,6 +2538,7 @@
         "scripts/deploy/aq-hw-profile",
         "nix/hosts/_example/*.nix.sample",
         "nix/modules/core/ouros-branding.nix",
+        "nix/modules/core/ouros-cli.nix",
         "scripts/testing/test-ouros-init-hw-agnostic.py",
         "CITATION.cff",
         "flake.nix",
@@ -2552,6 +2562,7 @@
       ],
       "needs": [
         "python3",
+        "cargo",
         "git"
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
@@ -2569,6 +2580,7 @@
         "scripts/testing/test-noaction-intervention.py",
         "scripts/testing/test-observability-alert-spine.py",
         "scripts/testing/test-ouros-doctor-report.py",
+        "scripts/testing/test-ouros-netwatch-crate.py",
         "scripts/testing/test-ouros-cli.py",
         "scripts/testing/test-observability-service-graph.py",
         "scripts/testing/test-offloading-context-remediation-implementation.py",

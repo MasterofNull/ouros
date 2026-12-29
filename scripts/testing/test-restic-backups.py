@@ -13,12 +13,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_PATH = REPO_ROOT / "nix/modules/services/restic-backups.nix"
 SERVICES_DEFAULT_PATH = REPO_ROOT / "nix/modules/services/default.nix"
-BRANDING_PATH = REPO_ROOT / "nix/modules/core/ouros-branding.nix"
+CLI_MODULE = REPO_ROOT / "nix/modules/core/ouros-cli.nix"
 CLI_PATH = REPO_ROOT / "scripts/deploy/aq-backup-verify"
 TOUCHED_NIX_FILES = [
     MODULE_PATH,
     SERVICES_DEFAULT_PATH,
-    BRANDING_PATH,
+    CLI_MODULE,
+    CLI_MODULE.with_name("ouros-branding.nix"),
 ]
 
 
@@ -45,9 +46,9 @@ class TestResticBackups(unittest.TestCase):
         services_default = SERVICES_DEFAULT_PATH.read_text(encoding="utf-8")
         self.assertIn("./restic-backups.nix", services_default)
 
-        branding = BRANDING_PATH.read_text(encoding="utf-8")
-        self.assertIn("scripts/deploy/aq-backup-verify", branding)
-        self.assertIn('$out/bin/aq-backup-verify', branding)
+        cli = CLI_MODULE.read_text(encoding="utf-8")
+        self.assertIn("scripts/deploy/aq-backup-verify", cli)
+        self.assertIn('$out/bin/aq-backup-verify', cli)
 
         cli_text = CLI_PATH.read_text(encoding="utf-8")
         self.assertIn("# aq-usage-hook", cli_text)

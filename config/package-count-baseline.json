@@ -1,17 +1,17 @@
 {
   "nixosTargets": {
-    "hyperd-ai-dev": 547,
-    "hyperd-gaming": 339,
-    "hyperd-minimal": 216,
-    "ouros-install-vm-ai-dev": 520,
-    "ouros-install-vm-gaming": 300,
-    "ouros-install-vm-luks": 353,
-    "ouros-install-vm-minimal": 175,
-    "ouros-install-vm-plain": 352,
-    "ouros-vm": 353,
-    "ouros-vm-ai-dev": 521,
-    "ouros-vm-gaming": 301,
-    "ouros-vm-minimal": 177
+    "hyperd-ai-dev": 548,
+    "hyperd-gaming": 340,
+    "hyperd-minimal": 217,
+    "ouros-install-vm-ai-dev": 521,
+    "ouros-install-vm-gaming": 301,
+    "ouros-install-vm-luks": 354,
+    "ouros-install-vm-minimal": 176,
+    "ouros-install-vm-plain": 353,
+    "ouros-vm": 354,
+    "ouros-vm-ai-dev": 522,
+    "ouros-vm-gaming": 302,
+    "ouros-vm-minimal": 178
   },
   "homeTargets": {
     "aqosvm": 80,
@@ -21,26 +21,26 @@
     "hyperd-hyperd": 81
   },
   "combinedTargets": {
-    "hyperd-ai-dev": 628,
-    "hyperd-gaming": 420,
-    "hyperd-minimal": 297,
-    "ouros-install-vm-ai-dev": 600,
-    "ouros-install-vm-gaming": 380,
-    "ouros-install-vm-luks": 433,
-    "ouros-install-vm-minimal": 255,
-    "ouros-install-vm-plain": 432,
-    "ouros-vm": 433,
-    "ouros-vm-ai-dev": 601,
-    "ouros-vm-gaming": 381,
-    "ouros-vm-minimal": 257
+    "hyperd-ai-dev": 629,
+    "hyperd-gaming": 421,
+    "hyperd-minimal": 298,
+    "ouros-install-vm-ai-dev": 601,
+    "ouros-install-vm-gaming": 381,
+    "ouros-install-vm-luks": 434,
+    "ouros-install-vm-minimal": 256,
+    "ouros-install-vm-plain": 433,
+    "ouros-vm": 434,
+    "ouros-vm-ai-dev": 602,
+    "ouros-vm-gaming": 382,
+    "ouros-vm-minimal": 258
   },
   "summary": {
     "nixosTargetCount": 12,
     "homeTargetCount": 5,
     "systemPackages": {
-      "min": 175,
-      "max": 547,
-      "avg": 346.17
+      "min": 176,
+      "max": 548,
+      "avg": 347.17
     },
     "homePackages": {
       "min": 80,
@@ -48,9 +48,9 @@
       "avg": 80.40
     },
     "combinedPackages": {
-      "min": 255,
-      "max": 628,
-      "avg": 426.42
+      "min": 256,
+      "max": 629,
+      "avg": 427.42
     }
   }
 }

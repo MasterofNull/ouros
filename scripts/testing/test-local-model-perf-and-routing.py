@@ -269,8 +269,8 @@ class TestLocalModelPerfAndRouting(unittest.TestCase):
         self.assertIn("effectiveLlamaSpecType", ai_stack_nix)
         self.assertIn('"ngram-mod"', ai_stack_nix)
 
-        branding_nix = (REPO_ROOT / "nix" / "modules" / "core" / "ouros-branding.nix").read_text(encoding="utf-8")
-        self.assertIn("aq-llama-warm", branding_nix)
+        cli_nix = (REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix").read_text(encoding="utf-8")
+        self.assertIn("aq-llama-warm", cli_nix)
 
         facts_nix = (REPO_ROOT / "nix" / "hosts" / "hyperd" / "facts.nix").read_text(encoding="utf-8")
         self.assertIn('llamaCpp.specType = "draft-mtp";', facts_nix)

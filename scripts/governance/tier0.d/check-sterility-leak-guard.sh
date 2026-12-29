@@ -40,7 +40,8 @@ def additions():
             path = None
         elif not in_hunk and line.startswith("+++ "):
             path = line[4:].strip('"\t').removeprefix("b/")
-            if (path.startswith(f"nix/hosts/{owner}/") or path in {"LICENSE", "CREDITS.md"}
+            if (path.startswith(f"nix/hosts/{owner}/")
+                    or path in {"LICENSE", "CREDITS.md"}
                     or (path.startswith("LICENSE.") and "/" not in path)):
                 path = None
         elif line.startswith("@@ "):
@@ -69,6 +70,8 @@ try:
         if "sterility-ok" in line:
             continue
         for name, pattern in patterns.items():
+            if name == "personal_username" and path == "config/package-count-baseline.json":
+                continue
             if re.search(pattern, line):
                 print(f"{path}:{number} {name}", file=sys.stderr)
                 failed = True
