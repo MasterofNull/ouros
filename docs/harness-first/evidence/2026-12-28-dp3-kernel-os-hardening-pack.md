@@ -28,8 +28,8 @@ Ran 2 tests in 6.409s
 
 OK
 $ python3 scripts/testing/test-dp4-zero-stale-upgrades.py
-{"removed_flags": ["--old"], "added_flags": ["--new"], "release_note_breaks": ["BREAKING: renamed --old to --new"], "breaking": true, "allow_breaking": true}
-{"removed_flags": [], "added_flags": ["--new"], "release_note_breaks": [], "breaking": false, "allow_breaking": false}
+{"changed_defaults": [], "removed_flags": ["--old"], "added_flags": ["--new"], "release_note_breaks": ["BREAKING: renamed --old to --new"], "breaking": true, "allow_breaking": true}
+{"changed_defaults": [], "removed_flags": [], "added_flags": ["--new"], "release_note_breaks": [], "breaking": false, "allow_breaking": false}
 ..
 ----------------------------------------------------------------------
 Ran 2 tests in 0.697s
