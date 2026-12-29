@@ -177,6 +177,30 @@ fn quote(s: &str) -> String {
     out
 }
 
+fn system_state(result: Option<(bool, &str)>) -> String {
+    result
+        .map(|(_, stdout)| stdout.trim())
+        .filter(|state| !state.is_empty())
+        .unwrap_or("unknown")
+        .into()
+}
+
+fn failed_units(result: Option<(bool, &str)>) -> String {
+    let Some((true, rows)) = result else {
+        return "unknown".into();
+    };
+    if rows.trim().is_empty() {
+        return "none".into();
+    }
+    rows.lines()
+        .filter_map(|line| {
+            let columns: Vec<_> = line.split_whitespace().take(4).collect();
+            (columns.len() == 4).then(|| columns.join(" "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn report(json: bool) -> String {
     let read = |p| fs::read_to_string(p).unwrap_or_default();
     let systemctl = |args: &[&str]| {
@@ -185,21 +209,17 @@ fn report(json: bool) -> String {
             .args(args)
             .output()
             .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .map(|o| {
+                (
+                    o.status.success(),
+                    String::from_utf8_lossy(&o.stdout).into_owned(),
+                )
+            })
     };
-    let state = systemctl(&["is-system-running"]).unwrap_or_else(|| "unknown".into());
-    let failed = systemctl(&["--failed", "--no-legend", "--plain"])
-        .map(|rows| {
-            rows.lines()
-                .filter_map(|line| {
-                    let columns: Vec<_> = line.split_whitespace().take(4).collect();
-                    (columns.len() == 4).then(|| columns.join(" "))
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .unwrap_or_else(|| "unknown".into());
+    let state = systemctl(&["is-system-running"]);
+    let failed = systemctl(&["--failed", "--no-legend", "--plain"]);
+    let state = system_state(state.as_ref().map(|(ok, text)| (*ok, text.as_str())));
+    let failed = failed_units(failed.as_ref().map(|(ok, text)| (*ok, text.as_str())));
     let fields = [
         ("os", os(&read("/etc/os-release"))),
         ("version", read("/proc/version")),
@@ -277,6 +297,23 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn system_state_preserves_degraded_status() {
+        assert_eq!(system_state(Some((false, "degraded\n"))), "degraded");
+        assert_eq!(system_state(None), "unknown");
+    }
+
+    #[test]
+    fn failed_units_distinguishes_empty_output_from_failure() {
+        assert_eq!(failed_units(Some((true, ""))), "none");
+        assert_eq!(failed_units(Some((false, ""))), "unknown");
+        assert_eq!(
+            failed_units(Some((true, "demo.service loaded failed failed Demo"))),
+            "demo.service loaded failed failed"
+        );
+    }
+
     #[test]
     fn release() {
         assert_eq!(os("ANSI_COLOR=1\nPRETTY_NAME=\"My OS\""), "My OS");
