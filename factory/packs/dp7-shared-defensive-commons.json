@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "dp7-shared-defensive-commons",
+  "name": "DP7 — Shared Open Defensive Commons — Rulepacks & Auto-Immunization",
+  "status": "planned",
+  "entry_manifest": "factory/factory.yaml",
+  "upstream_tools": [
+    "semgrep",
+    "opa-conftest"
+  ],
+  "isolation_mode": "portable-host",
+  "parity_test": "scripts/testing/test-dp7-defensive-commons.py",
+  "layers": [
+    "config/semgrep/aq-os-taint.yaml",
+    "scripts/security/ouros-defensive-commons-export",
+    "scripts/testing/test-dp7-defensive-commons.py"
+  ],
+  "prerequisites": [
+    "dp2-exploit-closure-reciprocity",
+    "dp6-games-as-security"
+  ]
+}

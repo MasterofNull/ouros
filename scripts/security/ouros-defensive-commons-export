@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Export offline defensive rules with per-file integrity checks."""
+
+import argparse
+import hashlib
+import json
+import re
+from pathlib import Path
+import sys
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rules-dir", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--license", default="MIT")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    def fail(reason: str) -> int:
+        print(reason, file=sys.stderr)
+        if args.json:
+            print(json.dumps({"violations": [reason]}))
+        return 1
+
+    if args.license not in ("MIT", "Apache-2.0"):
+        return fail("Unsupported license")
+    rules: dict[str, str] = {}
+    checksums: dict[str, str] = {}
+    try:
+        for path in sorted(args.rules_dir.rglob("*")):
+            if path.is_symlink():
+                return fail("Symlink rejected")
+            if path.suffix.lower() not in (".yaml", ".yml", ".rego", ".json") or path.is_dir():
+                continue
+            if not path.is_file() or path.resolve() == args.out.resolve():
+                return fail("Invalid rule or output collision")
+            name = path.relative_to(args.rules_dir).as_posix()
+            data = path.read_bytes()
+            content = data.decode("utf-8")
+            if any(re.search(r"/home/|/Users/|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+                             r"|(?<![A-Za-z0-9_-])(?:sk-|ghp_|github_pat_|gho_|ghs_|AKIA|xox[baprs]-)", value)
+                   for value in (content, name)):
+                return fail("Secret or private path detected")
+            rules[name] = content
+            checksums[name] = hashlib.sha256(data).hexdigest()
+        if not rules:
+            return fail("No exportable rules")
+        manifest = json.dumps(dict(license=args.license, rules=rules, sha256=checksums), sort_keys=True, indent=2)
+        args.out.write_text(manifest + "\n", encoding="utf-8")
+        if args.json:
+            print(manifest)
+    except (OSError, UnicodeError, RuntimeError) as exc:
+        return fail(str(exc))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
