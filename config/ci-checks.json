@@ -2095,6 +2095,7 @@
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/aq-dr-drill",
         "scripts/testing/test-foundation-c-confinement.py",
         "scripts/testing/test-greenlight-gating.py"
@@ -2131,6 +2132,7 @@
         "scripts/testing/test-domain-router.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-durable-reservation.py",
         "scripts/testing/test-durable-sweeper.py",
