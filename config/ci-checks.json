@@ -2374,6 +2374,9 @@
       "id": "tests-misc-n-r",
       "cmd": "scripts/testing/run-test-group.py tests-misc-n-r",
       "paths": [
+        "crates/ouros-netwatch/**",
+        "Cargo.toml",
+        "Cargo.lock",
         "CITATION.cff",
         "scripts/system/ouros-credits",
         "config/acquire-catalog.json",
@@ -2556,6 +2559,7 @@
       ],
       "needs": [
         "python3",
+        "cargo",
         "git"
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",

@@ -53,9 +53,21 @@ fn string(s: &mut &str) -> Option<String> {
                     'f' => '\x0c',
                     '"' | '/' | '\\' => e,
                     'u' => {
-                        let v = u32::from_str_radix(s.get(..4)?, 16).ok()?;
-                        *s = &s[4..];
-                        char::from_u32(v)?
+                        fn unit(s: &mut &str) -> Option<u16> {
+                            let digits = s.get(..4)?;
+                            if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+                                return None;
+                            }
+                            *s = &s[4..];
+                            u16::from_str_radix(digits, 16).ok()
+                        }
+                        let first = unit(s)?;
+                        if (0xd800..=0xdbff).contains(&first) {
+                            *s = s.strip_prefix(r"\u")?;
+                            char::decode_utf16([first, unit(s)?]).next()?.ok()?
+                        } else {
+                            char::from_u32(u32::from(first))?
+                        }
                     }
                     _ => return None,
                 })
@@ -103,6 +115,9 @@ fn value(s: &mut &str, key: &str, m: &mut Fields, depth: u8) -> Option<()> {
                 return None;
             }
             *s = &s[n..];
+            if v == "null" {
+                return Some(());
+            }
             v.to_owned()
         };
         m.entry(key.to_owned()).or_insert(v);
@@ -110,12 +125,28 @@ fn value(s: &mut &str, key: &str, m: &mut Fields, depth: u8) -> Option<()> {
     Some(())
 }
 fn external(ip: &str) -> bool {
-    !ip.is_empty()
-        && ip != "::1"
-        && ip != "::"
-        && ip
-            .parse::<Ipv4Addr>()
-            .map_or(true, |x| !x.is_loopback() && !x.is_unspecified())
+    match ip.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v)) => !v.is_loopback() && !v.is_unspecified(),
+        Ok(std::net::IpAddr::V6(v)) => {
+            !v.is_loopback()
+                && !v.is_unspecified()
+                && !v
+                    .to_ipv4_mapped()
+                    .is_some_and(|a| a.is_loopback() || a.is_unspecified())
+        }
+        Err(_) => {
+            !ip.eq_ignore_ascii_case("localhost")
+                && ip.bytes().any(|b| b.is_ascii_alphabetic())
+                && ip.split('.').all(|label| {
+                    !label.is_empty()
+                        && !label.starts_with('-')
+                        && !label.ends_with('-')
+                        && label
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                })
+        }
+    }
 }
 #[must_use]
 pub fn parse(line: &str, tetragon: bool) -> Option<Flow> {
@@ -134,7 +165,7 @@ pub fn parse(line: &str, tetragon: bool) -> Option<Flow> {
             .cloned()
             .unwrap_or_default()
     };
-    let prefix = if line.contains("process_kprobe") {
+    let prefix = if m.keys().any(|k| k.starts_with(".process_kprobe.")) {
         ".process_kprobe"
     } else {
         ".process_exec"
@@ -144,6 +175,7 @@ pub fn parse(line: &str, tetragon: bool) -> Option<Flow> {
             &format!("{prefix}.process.{k}"),
             &format!("{prefix}.{k}"),
             &format!(".{k}"),
+            &format!(".process.{k}"),
         ])
     };
     let mut f = Flow {
@@ -267,30 +299,42 @@ pub fn audit(
         };
         let mut emit = |rule| {
             findings.push(Finding {
-                rule,
                 binary: f.binary.clone(),
-                destination: dst.clone(),
+                destination: if rule == Rule::UnusualProcAccess {
+                    f.path.clone()
+                } else {
+                    dst.clone()
+                },
+                rule,
             })
         };
         let name = Path::new(&f.binary)
             .file_name()
             .and_then(|x| x.to_str())
             .unwrap_or_default();
-        if let ["", "proc", pid, "cmdline" | "comm"] =
-            f.path.split('/').collect::<Vec<_>>().as_slice()
+        if let ["", "proc", pid, "cmdline" | "comm"] = f
+            .path
+            .split('/')
+            .enumerate()
+            .filter_map(|(i, x)| (i == 0 || (!x.is_empty() && x != ".")).then_some(x))
+            .collect::<Vec<_>>()
+            .as_slice()
         {
             if !pid.is_empty()
                 && pid.bytes().all(|x| x.is_ascii_digit())
-                && !matches!(
-                    name,
-                    "ps" | "top"
-                        | "htop"
-                        | "btop"
-                        | "systemd"
-                        | "tetragon"
-                        | "opensnitchd"
-                        | "ouros-netwatch"
-                )
+                && (!(f.binary.starts_with("/nix/store/")
+                    || f.binary.starts_with("/run/current-system/"))
+                    || f.binary.split('/').any(|x| x == "..")
+                    || !matches!(
+                        name,
+                        "ps" | "top"
+                            | "htop"
+                            | "btop"
+                            | "systemd"
+                            | "tetragon"
+                            | "opensnitchd"
+                            | "ouros-netwatch"
+                    ))
             {
                 emit(Rule::UnusualProcAccess)
             }
@@ -324,16 +368,56 @@ pub fn audit(
     (findings, bom)
 }
 /// # Errors
-/// Returns IO errors other than missing files.
-pub fn read(path: &Path) -> std::io::Result<String> {
-    match std::fs::read_to_string(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        r => r,
+/// Returns file errors and rejects records larger than one MiB.
+pub fn read(path: &Path, optional: bool, mut consume: impl FnMut(&str)) -> std::io::Result<bool> {
+    use std::io::{BufRead, BufReader, ErrorKind, Read};
+    let file = match std::fs::File::open(path) {
+        Err(e)
+            if optional
+                && matches!(e.kind(), ErrorKind::NotFound | ErrorKind::PermissionDenied) =>
+        {
+            return Ok(false)
+        }
+        result => result?,
+    };
+    let mut reader = BufReader::new(file);
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let size = reader.by_ref().take(1048577).read_line(&mut line)?;
+        if size == 0 {
+            return Ok(true);
+        }
+        if size > 1048576 {
+            return Err(std::io::Error::new(
+                ErrorKind::InvalidData,
+                "record exceeds 1 MiB",
+            ));
+        }
+        consume(line.trim_end_matches(['\r', '\n']));
     }
 }
 #[test]
 fn missing() {
-    assert_eq!(read(Path::new("missing-netwatch-log")).unwrap(), "")
+    let path = Path::new("missing-netwatch-log");
+    assert!(!read(path, true, |_| {}).unwrap());
+    assert!(read(path, false, |_| {}).is_err());
+}
+#[test]
+fn hardened() {
+    let f = parse(
+        r#"{"process_exec":{"process":{"binary":"/tmp/ps","arguments":"process_kprobe"}}}"#,
+        true,
+    )
+    .unwrap();
+    assert_eq!(f.binary, "/tmp/ps");
+    let mut f=parse(r#"{"process":{"path":"/tmp/ps","pid":12,"uid":42},"dst_host":null,"dst_ip":"::ffff:127.0.0.1"}"#,false).unwrap();
+    assert_eq!((f.pid, f.uid), (12, 42));
+    assert!(f.dst_host.is_empty() && !f.is_external);
+    f.path = "/proc//12/./cmdline".into();
+    assert_eq!(audit(&[f], None, 0).0[0].destination, "/proc//12/./cmdline");
+    assert_eq!(string(&mut r#""\uD83D\uDE00""#).unwrap(), "😀");
+    assert!(string(&mut r#""\u+123""#).is_none());
 }
 #[test]
 fn sockets() {

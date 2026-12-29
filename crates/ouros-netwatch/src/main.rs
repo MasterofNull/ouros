@@ -3,6 +3,7 @@ use std::{collections::BTreeSet, path::Path};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let mut tet = "/var/log/tetragon/tetragon.log".to_owned();
+    let mut explicit = false;
     let mut open = None;
     let mut baseline = None;
     let mut limit = 10485760;
@@ -18,7 +19,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--anomalies" => only = true,
             "--ebom" => ebom = true,
             "--live-proc" => live = true,
-            "--tetragon-log" => tet = next()?,
+            "--tetragon-log" => {
+                explicit = true;
+                tet = next()?
+            }
             "--opensnitch-log" => open = Some(next()?),
             "--baseline" => {
                 baseline = Some(
@@ -44,14 +48,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ] {
         if let Some(path) = path {
             let path = Path::new(&path);
-            if !path.try_exists()? {
-                continue;
+            if read(path, name == "tetragon" && !explicit, |l| {
+                flows.extend(match name {
+                    "tcp" | "udp" => socket(l),
+                    _ => parse(l, name == "tetragon"),
+                });
+            })
+            .map_err(|e| format!("{name} log {}: {e}", path.display()))?
+            {
+                sources.push(quote(name));
             }
-            sources.push(quote(name));
-            flows.extend(read(path)?.lines().filter_map(|l| match name {
-                "tcp" | "udp" => socket(l),
-                _ => parse(l, name == "tetragon"),
-            }));
         }
     }
     let (findings, bom) = audit(&flows, baseline.as_ref(), limit);
