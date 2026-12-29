@@ -23,6 +23,12 @@ fn os(s: &str) -> String {
 }
 
 fn redact(s: &str) -> String {
+    let host = fs::read_to_string("/proc/sys/kernel/hostname")
+        .or_else(|_| fs::read_to_string("/etc/hostname"))
+        .unwrap_or_default();
+    redact_for(s, host.trim())
+}
+fn redact_for(s: &str, host: &str) -> String {
     let users: Vec<_> = ["USER", "LOGNAME", "SUDO_USER"]
         .iter()
         .filter_map(|k| env::var(k).ok())
@@ -72,6 +78,64 @@ fn redact(s: &str) -> String {
             rest = rest.trim_start_matches(|x: char| !x.is_whitespace());
             continue;
         }
+        if let Some(tail) = rest.strip_prefix("://") {
+            if let Some((credentials, after)) = tail.split_once('@') {
+                if credentials.contains(':')
+                    && !credentials.contains(|x: char| x.is_whitespace() || "/?#".contains(x))
+                {
+                    out.push_str("://<REDACTED>@");
+                    rest = after;
+                    continue;
+                }
+            }
+        }
+        if boundary {
+            let word = rest.split(char::is_whitespace).next().unwrap_or("");
+            if word.eq_ignore_ascii_case("bearer") {
+                let value = rest[word.len()..].trim_start_matches([' ', '\t']);
+                if value.len() < rest.len() - word.len()
+                    && !value.is_empty()
+                    && !value.starts_with('\n')
+                {
+                    out.push_str("Bearer <REDACTED>");
+                    rest = value.trim_start_matches(|x: char| !x.is_whitespace());
+                    continue;
+                }
+            }
+            if let Some((key, _)) = word.split_once('=') {
+                let lower = key.to_ascii_lowercase();
+                if ["password", "pass", "secret", "api_key", "api-key", "token"]
+                    .iter()
+                    .any(|name| {
+                        lower == *name
+                            || lower
+                                .strip_suffix(name)
+                                .is_some_and(|prefix| prefix.ends_with(['_', '-']))
+                    })
+                {
+                    out.push_str(key);
+                    out.push_str("=<REDACTED>");
+                    rest = rest[key.len() + 1..].trim_start_matches(|x: char| !x.is_whitespace());
+                    continue;
+                }
+            }
+            let matches = |name: &str| {
+                !name.is_empty()
+                    && rest.strip_prefix(name).is_some_and(|tail| {
+                        !tail.starts_with(|x: char| x.is_alphanumeric() || x == '_')
+                    })
+            };
+            if !host.eq_ignore_ascii_case("localhost") && matches(host) {
+                out.push_str("<HOST>");
+                rest = &rest[host.len()..];
+                continue;
+            }
+            if let Some(user) = users.iter().find(|u| matches(u)) {
+                out.push_str("<USER>");
+                rest = &rest[user.len()..];
+                continue;
+            }
+        }
         if c.is_ascii_digit() {
             let n = rest
                 .bytes()
@@ -92,9 +156,6 @@ fn redact(s: &str) -> String {
         boundary = !c.is_alphanumeric() && c != '_';
         out.push(c);
         rest = &rest[c.len_utf8()..];
-    }
-    for user in users {
-        out = out.replace(&user, "<USER>");
     }
     out
 }
@@ -118,13 +179,27 @@ fn quote(s: &str) -> String {
 
 fn report(json: bool) -> String {
     let read = |p| fs::read_to_string(p).unwrap_or_default();
-    let status = Command::new("systemctl")
-        .args(["--no-pager", "--no-ask-password", "status"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default();
+    let systemctl = |args: &[&str]| {
+        Command::new("systemctl")
+            .args(["--no-pager", "--no-ask-password"])
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let state = systemctl(&["is-system-running"]).unwrap_or_else(|| "unknown".into());
+    let failed = systemctl(&["--failed", "--no-legend", "--plain"])
+        .map(|rows| {
+            rows.lines()
+                .filter_map(|line| {
+                    let columns: Vec<_> = line.split_whitespace().take(4).collect();
+                    (columns.len() == 4).then(|| columns.join(" "))
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_else(|| "unknown".into());
     let fields = [
         ("os", os(&read("/etc/os-release"))),
         ("version", read("/proc/version")),
@@ -136,7 +211,8 @@ fn report(json: bool) -> String {
                 .map(|p| p.display().to_string())
                 .unwrap_or_default(),
         ),
-        ("systemctl", status),
+        ("system_state", state),
+        ("failed_units", failed),
     ];
     let lines = fields.map(|(key, v)| {
         let value = if v.trim().is_empty() {
@@ -222,8 +298,17 @@ mod tests {
             "xoxs-a",
             "-----BEGIN RSA PRIVATE KEY-----\ndata\n-----END RSA PRIVATE KEY-----",
         ] {
-            assert!(!redact(token).contains(token));
+            assert_eq!(
+                redact(token),
+                if token.starts_with("-----") {
+                    "<KEY>"
+                } else {
+                    "<SECRET>"
+                }
+            );
         }
+        assert_eq!(redact_for("node42 node42abc --password=hunter2 --api-key=abc DB_PASS=x Bearer secret123 postgres://u:pw@host","node42"),"<HOST> node42abc --password=<REDACTED> --api-key=<REDACTED> DB_PASS=<REDACTED> Bearer <REDACTED> postgres://<REDACTED>@host");
+        assert_eq!(redact_for("localhost", "localhost"), "localhost");
         assert_eq!(
             redact("/home/alice/a /Users/bob/b 10.0.0.1 127.0.0.1"),
             "<HOME>/a <HOME>/b <IP> 127.0.0.1"
@@ -239,7 +324,15 @@ mod tests {
         assert_eq!(quote("\n\"\\"), "\"\\u000a\\\"\\\\\"");
         let data = report(true);
         assert!(data.starts_with('{') && data.ends_with("}\n"));
-        for key in ["os", "version", "meminfo", "cpuinfo", "system", "systemctl"] {
+        for key in [
+            "os",
+            "version",
+            "meminfo",
+            "cpuinfo",
+            "system",
+            "system_state",
+            "failed_units",
+        ] {
             assert!(data.contains(&format!("\"{key}\":\"")));
         }
     }
