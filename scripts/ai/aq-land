@@ -367,6 +367,8 @@ class Land:
         for attr in ("body_file", "commit_msg_file", "criteria_file", "owned"):  # relative to the caller's cwd, not the worktree
             if getattr(a, attr):
                 setattr(a, attr, str(Path(getattr(a, attr)).resolve()))
+        if a.macro_review_ref is not None:
+            a.macro_review_ref = a.macro_review_ref.absolute()
         os.chdir(self.W)
         self.t_start = time.time()  # wall clock, comparable with GitHub's completedAt
         self.stale_reruns = {}  # check name -> completedAt of the stale failure whose run was already rerun this invocation
@@ -609,24 +611,27 @@ class Land:
     def _sterilize_generated_line(self, text: str) -> str:
         import tempfile
 
-        clean = self._redact_sterility_paths(text)
+        clean = __class__._redact_sterility_paths(text)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "generated.txt"
             path.write_text(clean)
             try:
-                self.check_sterility(path, stage="pr")
+                __class__.check_sterility(self, path, stage="pr")
             except Stop:
                 return "[redacted generated detail]"
         return clean
 
     def check_sterility(self, message, stage="preflight"):
+        worktree = getattr(self, "W", Path.cwd())
         relative = "scripts/governance/tier0.d/check-sterility-leak-guard.sh"
         guard = Path(__file__).resolve().parents[2] / relative
         if not guard.is_file():
-            guard = Path(self.W) / relative
-        result = run(["bash", str(guard), "--text-file", str(message)], cwd=self.W,
+            guard = Path(worktree) / relative
+        result = run(["bash", str(guard), "--text-file", str(message)], cwd=worktree,
                      timeout=60, check=False, stage=stage)
         if result.returncode:
+            if not isinstance(self, __class__):
+                raise Stop(stage, result.stderr.strip())
             raise Stop(stage, self.blocker("sterility leak guard", result))
 
     def local_ci_gates(self):
@@ -1070,6 +1075,23 @@ class Land:
             return "unavailable", "no run id in the delegate output", "", ""
         return ("ok" if verdicts[-1].startswith("PASS") else "negative"), verdicts[-1], rid.group(1), reply_text
 
+    def check_round_breaker(self) -> None:
+        count = 0
+        for output in self.dir.glob("review-*.out"):
+            lines = output.read_text(errors="replace").splitlines()
+            last = next((line for line in reversed(lines) if line.startswith("Review-Disposition:")), "")
+            if last.partition(":")[2].strip() == "REQUEST_CHANGES":
+                count += 1
+        if count < 3:
+            return
+        ref: Path | None = self.a.macro_review_ref
+        if ref is None:
+            raise Stop("review", f"Round-3 circuit breaker: {count} prior REQUEST_CHANGES rounds on {self.branch}; "
+                       "run a macro/micro architecture review or split the slice and pass --macro-review-ref <path>")
+        if not ref.is_file() or ref.stat().st_size == 0:
+            raise Stop("review", "Round-3 circuit breaker: --macro-review-ref must point to an existing non-empty file")
+        say(f"Round-3 circuit breaker cleared via --macro-review-ref {ref.name}")
+
     def review(self, head):
         base = self.crd.subject_base("refs/remotes/origin/main", head, self.W)
         self.review_subject_diff, _ = self.crd.subject_diff(base, head, self.W)
@@ -1087,6 +1109,7 @@ class Land:
             pf.write_text(self.prompt(lane, head, diff_file, diff))
             pfiles[lane] = pf
         for lane in order:
+            self.check_round_breaker()
             say(f"review of {head[:9]} by {lane}")
             kind, detail, rid, rtext = self.run_lane(lane, head, pfiles[lane], notes)
             if kind == "ok" and self.fast_lane == "dependency-bump" and not has_dependency_upstream_evidence(rtext, self.dependency_change):
@@ -1163,7 +1186,7 @@ class Land:
             if in_cycles or drop_heading.match(l) or any(l.startswith(k + ":") for k in RECORD_KEYS):
                 continue
             keep.append(l)
-        subs = self._sterilize_generated_line("; ".join(rec["notes"])) or "none"
+        subs = __class__._sterilize_generated_line(self, "; ".join(rec["notes"])) or "none"
         block = ["### Review record", f"Author-lane: {self.a.author_lane}", f"Review-Disposition: {rec['disposition']}",
                  f"Reviewed-subject-sha256: {rec['subject']}", f"Reviewed-head-sha: {rec['head']}", f"Reviewed-by: {rec['reviewer']}", "",
                  f"Review history: run {rec['run_id']} ({rec['lane']}) reviewed {rec['head'][:12]}. Lane substitutions: {subs}.", ""]
@@ -1180,7 +1203,7 @@ class Land:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "body.md"
             path.write_text(rendered)
-            self.check_sterility(path, stage="pr")
+            __class__.check_sterility(self, path, stage="pr")
         return rendered
 
     def stage_pr(self, rec):
@@ -2354,6 +2377,8 @@ def main():
     ap.add_argument("--title", default="")
     ap.add_argument("--body-file", default="")
     ap.add_argument("--commit-msg-file", default="")
+    ap.add_argument("--macro-review-ref", type=Path,
+                    help="Existing macro/micro review or slice-split doc required after 3 REQUEST_CHANGES rounds")
     ap.add_argument("--criteria-file", default="",
                     help="additional criteria (added to dependency-bump criteria on that fast lane)")
     ap.add_argument("--author-lane", default="claude")

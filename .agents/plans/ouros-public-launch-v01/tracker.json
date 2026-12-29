@@ -48,7 +48,16 @@
       "validation_goal": "Workflow dry-run and VM boot test verify ISO artifact creation and checksum integrity.",
       "deps": [],
       "detection": {
-        "files_exist": [".github/workflows/release-iso.yml"]
+        "commit_match": [
+          "(#1044)"
+        ],
+        "wired_caller": {
+          "file": ".github/workflows/release-iso.yml",
+          "pattern": "sha256sum"
+        },
+        "tests": [
+          "scripts/testing/test-release-iso-workflow.py"
+        ]
       }
     },
     {
@@ -60,7 +69,16 @@
       "validation_goal": "Unit and nix-eval tests verify generic AMD/Intel/NVIDIA/CPU-only profiles evaluate cleanly without hyperd assumptions.",
       "deps": [],
       "detection": {
-        "files_exist": ["scripts/testing/test-ouros-init-hw-agnostic.py"]
+        "commit_match": [
+          "(#1052)"
+        ],
+        "wired_caller": {
+          "file": "nix/modules/core/ouros-cli.nix",
+          "pattern": "ouros-host-init"
+        },
+        "tests": [
+          "scripts/testing/test-ouros-init-hw-agnostic.py"
+        ]
       }
     },
     {
@@ -70,9 +88,20 @@
       "kind": "slice",
       "goal": "Provide a clean first-login Welcome Wizard with 1-click RAM-matched local model download (pixel-art Ouroboros spinner) and Starter/Creator/Operator mode selection.",
       "validation_goal": "Playwright/unit test verifies first-boot wizard renders hardware recommendation, mode picker, and health summary cleanly.",
-      "deps": ["l2-hw-agnostic-host-generator"],
+      "deps": [
+        "l2-hw-agnostic-host-generator"
+      ],
       "detection": {
-        "files_exist": ["scripts/testing/test-ouros-welcome-wizard.py"]
+        "commit_match": [
+          "(#1092)"
+        ],
+        "wired_caller": {
+          "file": "nix/modules/core/ouros-cli.nix",
+          "pattern": "ouros-welcome"
+        },
+        "tests": [
+          "scripts/testing/test-ouros-welcome-wizard.py"
+        ]
       }
     },
     {
@@ -82,9 +111,20 @@
       "kind": "slice",
       "goal": "Add instant Starter/Operator mode toggle on Dashboard :8889 with >_ Show Command/Nix reveals and zero regressions across all 11 Operator tabs.",
       "validation_goal": "Browser sweep and unit tests verify both Starter and Operator views render cleanly with 0 console errors.",
-      "deps": ["l3-first-boot-welcome-wizard"],
+      "deps": [
+        "l3-first-boot-welcome-wizard"
+      ],
       "detection": {
-        "files_exist": ["scripts/testing/test-dashboard-starter-mode.py"]
+        "commit_match": [
+          "(#1092)"
+        ],
+        "wired_caller": {
+          "file": "assets/dashboard.js",
+          "pattern": "currentMode.*Starter"
+        },
+        "tests": [
+          "scripts/testing/test-dashboard-starter-mode.py"
+        ]
       }
     },
     {
@@ -94,9 +134,20 @@
       "kind": "slice",
       "goal": "Ship sandboxed 1-click project templates with automatic git/Nix rollback checkpoints and local AI pair-programming.",
       "validation_goal": "Smoke test initializes and validates each starter template cleanly offline.",
-      "deps": ["l4-dashboard-starter-operator-toggle"],
+      "deps": [
+        "l4-dashboard-starter-operator-toggle"
+      ],
       "detection": {
-        "files_exist": ["scripts/testing/test-ouros-project-starters.py"]
+        "commit_match": [
+          "(#1092)"
+        ],
+        "wired_caller": {
+          "file": "nix/modules/core/ouros-cli.nix",
+          "pattern": "ouros-starter"
+        },
+        "tests": [
+          "scripts/testing/test-ouros-project-starters.py"
+        ]
       }
     },
     {
@@ -106,9 +157,20 @@
       "kind": "slice",
       "goal": "Publish CONTRIBUTING.md skill-tiered ladder (starter/tinkerer/systems), AGPL-3.0 local-first Community Charter, CREDITS.md Upstream Gratitude & Sponsor Ledger, Upstream Reciprocity PR Template, and community hardware-profile intake.",
       "validation_goal": "Governance checks and template lint pass on CONTRIBUTING.md, CREDITS.md, charter, reciprocity template, and hardware-profile intake.",
-      "deps": ["l2-hw-agnostic-host-generator"],
+      "deps": [
+        "l2-hw-agnostic-host-generator"
+      ],
       "detection": {
-        "files_exist": ["CONTRIBUTING.md", "CREDITS.md", "docs/COMMUNITY-CHARTER.md"]
+        "commit_match": [
+          "(#1050)"
+        ],
+        "wired_caller": {
+          "file": ".github/CONTRIBUTING.md",
+          "pattern": "COMMUNITY-CHARTER"
+        },
+        "tests": [
+          "scripts/testing/test-public-launch-l6-community.py"
+        ]
       }
     },
     {
@@ -118,9 +180,15 @@
       "kind": "slice",
       "goal": "Record real unedited boot->desktop->offline-AI->rollback demo and update README.md + release notes for v0.1.0-alpha.",
       "validation_goal": "Doc links, metadata lint, and release checklist pass with zero broken links.",
-      "deps": ["l1-ci-signed-iso-release", "l4-dashboard-starter-operator-toggle", "l6-community-hw-profiles-and-charter"],
+      "deps": [
+        "l1-ci-signed-iso-release",
+        "l4-dashboard-starter-operator-toggle",
+        "l6-community-hw-profiles-and-charter"
+      ],
       "detection": {
-        "files_exist": ["docs/releases/v0.1.0-alpha.md"]
+        "commit_match": [
+          "v0.1.0-alpha release pack"
+        ]
       }
     },
     {
@@ -130,10 +198,23 @@
       "kind": "slice",
       "goal": "Add user-initiated ouros-doctor --report command producing a redacted hardware/health Markdown+JSON bundle for community bug reports.",
       "validation_goal": "Unit test verifies secret/path redaction and schema validity with zero network calls.",
-      "deps": ["l6-community-hw-profiles-and-charter"],
+      "deps": [
+        "l6-community-hw-profiles-and-charter"
+      ],
       "detection": {
-        "files_exist": ["scripts/testing/test-ouros-doctor-report.py"]
+        "commit_match": [
+          "(#1091)"
+        ],
+        "wired_caller": {
+          "file": "nix/modules/core/ouros-cli.nix",
+          "pattern": "ouros-doctor"
+        },
+        "tests": [
+          "scripts/testing/test-ouros-doctor-report.py"
+        ]
       }
     }
-  ]
+  ],
+  "plan_id": "ouros-public-launch-v01",
+  "title": "Ouros v0.1.0-alpha Public Launch & Universal Onboarding"
 }

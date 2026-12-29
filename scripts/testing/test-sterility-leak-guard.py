@@ -24,6 +24,20 @@ with tempfile.TemporaryDirectory() as directory:
     host = root / "nix/hosts" / cases["personal_username"] / "default.nix"
     host.parent.mkdir(parents=True)
     host.write_text(cases["local_home_path"])
+    baseline = root / "config/package-count-baseline.json"
+    baseline.parent.mkdir()
+    target = cases["personal_username"] + "-host"
+    for kind in ("personal_username", "local_home_path", "secret_or_key_material",
+                 "worktree_or_scratch_path", "legacy_repo_path"):
+        key = target if kind == "personal_username" else target + " " + cases[kind]
+        baseline.write_text(f'{{"{key}": 1}}\n')
+        subprocess.run(["git", "add", "config"], cwd=root, check=True)
+        result = subprocess.run([guard, "--pre-commit"], cwd=root, capture_output=True, text=True, check=False)
+        if kind == "personal_username":
+            assert result.returncode == 0, result
+        else:
+            assert result.returncode == 1 and f":1 {kind}" in result.stderr, result
+    baseline.write_text(f'{{"{target}": 1}}\n')
     body = root / "body.md"
     clean = "scripts/ai/aq-land 127.0.0.1 192.0.2.1 dev-disk-by-uuid.swap disk-check\n"
     clean += cases["local_home_path"] + " sterility-ok\n"
@@ -33,7 +47,9 @@ with tempfile.TemporaryDirectory() as directory:
     secrets.extend(["redis:" + "//:mysecretpw@localhost", "postgres:" + "//admin:s3cr3t@db.local",
                     "AKIA" + "A" * 16, "ASIA" + "B" * 16, "sk-" + "a" * 16])
     samples = list(cases.items()) + [("secret_or_key_material", value) for value in secrets]
-    samples.extend([("local_home_path", "HOME=/home/" + "privateuser"),
+    clean = clean.rstrip() + " nix/home/base.nix docs/home/guide.md\n"
+    samples.extend([("local_home_path", "/home/" + "jdoe/project"),
+                    ("local_home_path", "HOME=/home/" + "privateuser"),
                     ("secret_or_key_material", "redis:" + "//:hunter2@host")])
     for name, value in [("", ""), *samples]:
         body.write_text(clean + value)

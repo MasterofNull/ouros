@@ -12,7 +12,7 @@ import sys
 
 owner = "hyper" + "d"
 patterns = {
-    "local_home_path": r"(?:/(?:home|Users)/|[Cc]:\\Users\\)(?!(?:\$\{[^}]+\}|\$\w+|\{[^}]+\}|<[^>]+>|(?:alice|bob|example|aqosvm|user|ai-user)\.*)(?![\w.-]))[\w.-]+",
+    "local_home_path": r"(?:(?<![A-Za-z0-9_.-])/(?:home|Users)/|[Cc]:\\Users\\)(?!(?:\$\{[^}]+\}|\$\w+|\{[^}]+\}|<[^>]+>|(?:alice|bob|example|aqosvm|user|ai-user)\.*)(?![\w.-]))[\w.-]+",
     "personal_username": rf"\b{owner}\b",
     "worktree_or_scratch_path": r"\.agents/delegation/" + r"worktrees/|/\.gemini/|/tmp/rv\.",
     "legacy_repo_path": "Documents/" + "NixOS-Dev-Quick-Deploy",
@@ -40,7 +40,8 @@ def additions():
             path = None
         elif not in_hunk and line.startswith("+++ "):
             path = line[4:].strip('"\t').removeprefix("b/")
-            if (path.startswith(f"nix/hosts/{owner}/") or path in {"LICENSE", "CREDITS.md"}
+            if (path.startswith(f"nix/hosts/{owner}/")
+                    or path in {"LICENSE", "CREDITS.md"}
                     or (path.startswith("LICENSE.") and "/" not in path)):
                 path = None
         elif line.startswith("@@ "):
@@ -69,6 +70,8 @@ try:
         if "sterility-ok" in line:
             continue
         for name, pattern in patterns.items():
+            if name == "personal_username" and path == "config/package-count-baseline.json":
+                continue
             if re.search(pattern, line):
                 print(f"{path}:{number} {name}", file=sys.stderr)
                 failed = True

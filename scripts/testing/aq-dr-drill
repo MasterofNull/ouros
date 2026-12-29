@@ -214,11 +214,11 @@ def _check_boot_verify_unit(repo_root: Path, boot_verify_unit_path: Path | None)
         except (OSError, subprocess.TimeoutExpired):
             pass
 
-    branding_nix = repo_root / "nix" / "modules" / "core" / "ouros-branding.nix"
-    if branding_nix.is_file():
-        text = branding_nix.read_text(encoding="utf-8", errors="replace")
+    cli_nix = repo_root / "nix" / "modules" / "core" / "ouros-cli.nix"
+    if cli_nix.is_file():
+        text = cli_nix.read_text(encoding="utf-8", errors="replace")
         if "systemd.services.ouros-boot-verify" in text:
-            return False, "declared in ouros-branding.nix but not active in systemd"
+            return False, "declared in ouros-cli.nix but not active in systemd"
 
     return False, f"{BOOT_VERIFY_UNIT} not found"
 

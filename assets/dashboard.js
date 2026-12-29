@@ -344,6 +344,8 @@ async function loadFleet() {
     apiFetch("/fleet/status").catch(() => ({ agents: [], sessions: [] })),
     apiFetch("/collaboration/locks").catch(() => ({ locks: [] })),
   ]);
+  setText("fleetHeroConsensus", fleet?.available !== false && Array.isArray(fleet?.agents)
+    ? `${fleet.agents.length} active` : "offline");
 
   loadCapabilities();
   loadAcpRunbooks();
@@ -1175,10 +1177,9 @@ async function loadKPIs() {
 
 // ─── RAG QUALITY (always visible, aq-qa 60.7.3 contract) ─────────────────────
 async function loadAqDecide() {
-  // No backend route reports decision-engine status, PSI drift or calibration
-  // (the old GET /api/status does not exist), so these stay unavailable.
-  const why = "no backend route reports this yet";
-  ["decideEngineStatus", "decidePsiDrift", "decideCalibrationStatus"].forEach((id) => setUnavailable(id, why));
+  const d = await apiFetch("/coordinator/ai-status");
+  const online = d && d.available !== false;
+  setText("decideEngineStatus", online ? d.status : "offline");
 }
 
 async function loadRagQuality() {
@@ -1727,16 +1728,6 @@ async function loadServices() {
     }
     if (services.length > 0) {
       setText("cockpitApiHealth", `${up}/${services.length} UP`);
-      const opsSvcEl = document.getElementById("opsHeroServices");
-      if (opsSvcEl && opsSvcEl.textContent === "--") {
-        setText("opsHeroServices", `${up}/${services.length} UP`);
-        opsSvcEl.style.color = up === services.length ? "var(--grn)" : degraded > 0 ? "var(--yel)" : "var(--red)";
-      }
-      const opsBadgeEl = document.getElementById("opsHeroBadge");
-      if (opsBadgeEl && opsBadgeEl.textContent === "SERVICES NOT MEASURED") {
-        opsBadgeEl.textContent = `${up}/${services.length} SERVICES UP`;
-        opsBadgeEl.className = `gauge-status-badge ${up === services.length ? "badge-healthy" : degraded > 0 ? "badge-warning" : "badge-critical"}`;
-      }
     }
 
     const portMap = {};
@@ -2047,6 +2038,11 @@ async function loadDatabase() {
 // ─── OVERVIEW: OSI HEALTH ─────────────────────────────────────────────────────
 async function loadOSI() {
   const data = await apiFetch("/health/layered", {}, T_SLOW);
+  const checks = data?.pending ? "pending" :
+    typeof data?.passed === "number" && typeof data.failed === "number"
+      ? `${data.passed}/${data.passed + data.failed} checks`
+      : data?.status || "--";
+  setText("opsHeroBadge", checks);
   const badge = document.getElementById("osiBadge");
   if (!data) {
     if (badge) badge.textContent = "unavailable";
@@ -3016,6 +3012,13 @@ async function loadPerfHotspots() {
 // ─── SECURITY: COMPLIANCE CONTROLS ───────────────────────────────────────────
 async function loadSecCompliance() {
   const d = await apiFetch("/insights/security/compliance");
+  const values = Object.values(d?.controls || {});
+  const passed = values.filter(value => value === true).length;
+  const gates = values.length ? `${passed}/${values.length}` : "offline";
+  setText("secHeroBadge", gates);
+  setText("secHeroGates", gates);
+  setText("histCurGates", gates);
+  setText("execGovernanceScore", values.length ? `${Math.round(100 * passed / values.length)}%` : "offline");
   const el = document.getElementById("secComplianceDetails");
   const badge = document.getElementById("secComplianceBadge");
   if (!el) return;
@@ -4552,6 +4555,70 @@ async function loadCollaborationMetrics() {
 }
 
 // ─── SECURITY ─────────────────────────────────────────────────────────────────
+const escapeHtml = (value) =>
+    String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
+async function loadNetwatchEgress() {
+  const badge = document.getElementById("netwatchActivityBadge");
+  if (!badge) return;
+  const data = await apiFetch("/security/egress");
+  const activity = data?.activity ?? data?.status;
+  const available = ["ACTIVE_TRAFFIC", "IDLE_HEARTBEAT"].includes(activity);
+  badge.textContent = available ? activity : "UNAVAILABLE";
+  badge.className = "card-badge " + (available ? "badge-ok" : "badge-warn");
+  const count = value => available && Number.isSafeInteger(value) && value >= 0 ? value : "--";
+  const anomalies = data?.anomalies;
+  setText("netwatchFlowCount", count(data?.flow_count ?? data?.live_flows));
+  setText("netwatchAnomalyCount", count(data?.anomaly_count ?? anomalies?.length));
+  const sources = data?.active_sources ?? data?.sources;
+  setText("netwatchSources", available && Array.isArray(sources)
+    ? sources.filter(name => typeof name === "string").join(", ") || "--" : count(sources));
+
+  const row = (label, value) =>
+    `<div class="fw-row"><span class="fk">${escapeHtml(label)}</span><span class="fv">${escapeHtml(value ?? "--")}</span></div>`;
+  const rows = [];
+  if (available && Array.isArray(anomalies)) {
+    for (const item of anomalies) {
+      if (["HIGH", "MEDIUM"].includes(item?.severity)) {
+        rows.push(row(item.severity, item.message ?? item.destination ?? item.reason));
+      }
+    }
+    if (!rows.length) rows.push(row("Anomalies", "No HIGH or MEDIUM anomalies"));
+  } else {
+    rows.push(row("Anomalies", "Unavailable"));
+  }
+  if (available && Array.isArray(data.top_egress)) {
+    for (const flow of data.top_egress) {
+      rows.push(row("Top egress", flow?.destination ?? flow?.host ?? flow));
+    }
+  }
+  document.getElementById("netwatchAnomalyList").innerHTML = rows.join("");
+}
+
+async function downloadNetwatchEbom(event) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  setText("netwatchDownloadStatus", "");
+  try {
+    const ebom = await apiFetch("/security/egress/ebom");
+    if (!ebom || typeof ebom !== "object") throw new Error("Missing EBOM");
+    const link = document.createElement("a");
+    link.download = "ouros-egress-ebom.json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(ebom, null, 2)], { type: "application/json" }));
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    link.click();
+  } catch {
+    setText("netwatchDownloadStatus", "EBOM unavailable");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadActiveDefense() {
   const d = await apiFetch("/security/active-defense");
   const el = document.getElementById("activeDefenseDetails");
@@ -5338,6 +5405,7 @@ async function loadSecurity() {
   await Promise.allSettled([
     loadSecretsAccess(),
     loadActiveDefense(),
+    loadNetwatchEgress(),
     loadFirewall(),
     loadSecMon(),
     loadCircuitBreakers(),
@@ -7569,6 +7637,7 @@ async function loadPortsRegistry() {
 // ─── OPERATIONS: HEALTH AGGREGATE ────────────────────────────────────────────
 async function loadHealthAggregate() {
   const d = await apiFetch("/health/aggregate");
+  if (!d) setText("opsHeroServices", "offline");
   const el = document.getElementById("healthAggDetails");
   const badge = document.getElementById("healthAggBadge");
   if (!el) return;
@@ -7587,17 +7656,8 @@ async function loadHealthAggregate() {
   const summary = d.summary || {};
   const healthyN = summary.healthy ?? Object.values(svcs).filter((s) => s.status === "healthy").length;
   const totalN = summary.total ?? Object.keys(svcs).length;
+  setText("opsHeroServices", totalN ? `${healthyN}/${totalN} UP` : "offline");
   if (totalN > 0) {
-    const opsSvcEl = document.getElementById("opsHeroServices");
-    if (opsSvcEl) {
-      setText("opsHeroServices", `${healthyN}/${totalN} UP`);
-      opsSvcEl.style.color = overall === "healthy" ? "var(--grn)" : overall === "degraded" ? "var(--yel)" : "var(--red)";
-    }
-    const opsBadgeEl = document.getElementById("opsHeroBadge");
-    if (opsBadgeEl) {
-      opsBadgeEl.textContent = `${overall.toUpperCase()} · ${healthyN}/${totalN}`;
-      opsBadgeEl.className = `gauge-status-badge ${overall === "healthy" ? "badge-healthy" : overall === "degraded" ? "badge-warning" : "badge-critical"}`;
-    }
     setText("cockpitApiHealth", `${healthyN}/${totalN} UP`);
   }
   el.innerHTML = [
@@ -8201,16 +8261,6 @@ async function loadAuditIntegrity() {
         : "BROKEN";
     badge.className = `card-badge badge-${d.fully_sealed ? "ok" : d.valid ? "warn" : "err"
       }`;
-  }
-  const secGatesEl = document.getElementById("secHeroGates");
-  if (secGatesEl && d.checked_events != null && d.sealed_events != null) {
-    setText("secHeroGates", `${d.sealed_events}/${d.checked_events} SEALED`);
-    secGatesEl.style.color = d.fully_sealed ? "var(--grn)" : d.valid ? "var(--yel)" : "var(--red)";
-  }
-  const secBadgeEl = document.getElementById("secHeroBadge");
-  if (secBadgeEl && d.valid != null) {
-    secBadgeEl.textContent = d.fully_sealed ? "AUDIT CHAIN SEALED" : d.valid ? "AUDIT CHAIN VALID" : "AUDIT CHAIN BROKEN";
-    secBadgeEl.className = `gauge-status-badge ${d.fully_sealed ? "badge-healthy" : d.valid ? "badge-warning" : "badge-critical"}`;
   }
   el.innerHTML = [
     fwRow("Algorithm", d.seal_algorithm || "--", "info"),
@@ -9771,6 +9821,7 @@ async function refreshAll() {
   window._localModelPerf = null;
   scheduleLoadingWatchdog(5000);
   await Promise.allSettled([
+    loadSecCompliance(),
     loadKPIs(),
     loadRagQuality(),
     loadSystem(),
@@ -9807,6 +9858,13 @@ window.addEventListener("error", (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("netwatchEbomBtn")?.addEventListener("click", downloadNetwatchEbom);
+  if (document.getElementById("netwatchEgressCard")?.getClientRects().length) loadNetwatchEgress();
+  const manualLink = document.getElementById("manualLink");
+  if (manualLink) {
+    const port = manualLink.dataset.helpPort;
+    manualLink.href = `${window.location.protocol}//${window.location.hostname}:${port}`;
+  }
   const modeButton = document.getElementById("uiMode");
   if (modeButton) {
     const key = "ouros_ui_mode";
@@ -9837,6 +9895,7 @@ document.addEventListener("DOMContentLoaded", () => {
   scheduleLoadingWatchdog(5000);
   // Explicit, independent initial hydration for all overview & golden-signal cards
   Promise.allSettled([
+    loadSecCompliance(),
     loadKPIs(),
     loadRagQuality(),
     loadSystem(),
@@ -10562,13 +10621,6 @@ async function loadAgentReplay(runId) {
        </div>`
     : "";
 
-  const escapeHtml = (value) =>
-    String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
 
   const EVENT_ICON = {
     tool_call: "⚙",
