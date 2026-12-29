@@ -264,6 +264,14 @@ run_captive_portal() {
 
   print_section "Captive Portal Bypass"
 
+  local api_key="" key_file="${HYBRID_API_KEY_FILE:-/run/secrets/hybrid_coordinator_api_key}"
+  if [[ "$action" == enable || "$action" == disable ]]; then
+    if [[ -r "$key_file" ]]; then
+      api_key=$(<"$key_file")
+    fi
+    api_key=${api_key:-${HYBRID_COORDINATOR_API_KEY:-}}
+  fi
+
   case "$action" in
     status)
       log_info "Checking captive portal bypass status..."
@@ -309,7 +317,7 @@ run_captive_portal() {
       log_info "This temporarily opens HTTP/HTTPS/DNS for wifi login portals"
 
       local response
-      response=$(curl -s -f -X POST "${dashboard_api}/api/firewall/captive-portal/enable" \
+      response=$(curl -s -f -X POST "${dashboard_api}/api/firewall/captive-portal/enable" -H "X-API-Key: $api_key" \
         -H "Content-Type: application/json" \
         -d "{\"duration_minutes\": ${duration}}" 2>/dev/null)
 
@@ -337,7 +345,7 @@ run_captive_portal() {
       log_info "Disabling captive portal bypass..."
 
       local response
-      response=$(curl -s -f -X POST "${dashboard_api}/api/firewall/captive-portal/disable" 2>/dev/null)
+      response=$(curl -s -f -X POST "${dashboard_api}/api/firewall/captive-portal/disable" -H "X-API-Key: $api_key" 2>/dev/null)
 
       if [[ $? -ne 0 ]]; then
         log_error "Failed to disable bypass - dashboard API not reachable"

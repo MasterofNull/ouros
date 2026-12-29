@@ -27,7 +27,7 @@ def main() -> int:
         os.environ["DASHBOARD_RATE_LIMIT_ENABLED"] = "true"
         os.environ["DASHBOARD_RATE_LIMIT_WINDOW_SECONDS"] = "60"
         os.environ["DASHBOARD_RATE_LIMIT_HEALTH_RPM"] = "2"
-        os.environ["DASHBOARD_RATE_LIMIT_OPERATOR_WRITE_RPM"] = "4"
+        os.environ["DASHBOARD_RATE_LIMIT_OPERATOR_WRITE_RPM"] = "5"
         os.environ["DASHBOARD_RATE_LIMIT_DEFAULT_RPM"] = "20"
         os.environ["DASHBOARD_OPERATOR_AUDIT_LOG_PATH"] = str(tmp_path / "operator-audit.jsonl")
         os.environ["DASHBOARD_CONTEXT_DB_PATH"] = str(tmp_path / "deployments-context.db")
@@ -125,12 +125,20 @@ def main() -> int:
                 "filtered audit results should respect method",
             )
 
+            os.environ.pop("HYBRID_API_KEY_FILE", None)
+            os.environ["HYBRID_COORDINATOR_API_KEY"] = "fixture"
+            headers = {"X-API-Key": "fixture"}
+            for action in ("enable", "disable"):
+                denied = client.post(f"/api/firewall/captive-portal/{action}", json={})
+                assert_true(denied.status_code == 403, f"unauthenticated {action} should fail")
+
             portal_enable = client.post(
                 "/api/firewall/captive-portal/enable",
+                headers=headers,
                 json={"duration_minutes": 3, "interface": "wlan0"},
             )
             portal_status = client.get("/api/firewall/captive-portal/status")
-            portal_disable = client.post("/api/firewall/captive-portal/disable")
+            portal_disable = client.post("/api/firewall/captive-portal/disable", headers=headers)
 
             assert_true(portal_enable.status_code == 200, "captive portal enable should succeed")
             assert_true(portal_status.status_code == 200, "captive portal status should succeed")
