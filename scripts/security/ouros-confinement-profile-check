@@ -7,6 +7,30 @@ import re
 from pathlib import Path
 
 
+def strip_comments(text: str) -> str:
+    return re.sub(r'"(?:\\.|[^"\\])*"|#[^\n]*',
+                  lambda match: "" if match[0].startswith("#") else match[0], text)
+
+
+def statements(profile: str) -> list[str]:
+    rules: list[str] = []
+    start = depth = 0
+    for token in re.finditer(r'"(?:\\.|[^"\\])*"|[{},]', profile):
+        char = token[0]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        if depth == 1 and char in ("{", ","):
+            rules.append(profile[start:token.start()])
+            start = token.end()
+        elif depth == 0 and char == "}":
+            rules.append(profile[start:token.start()])
+            start = token.end()
+    rules.append(profile[start:])
+    return rules
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--unit-file", type=Path, required=True)
@@ -38,7 +62,7 @@ def main() -> int:
             if settings.get(key) not in allowed:
                 errors.append(f"{key} requires {' or '.join(sorted(allowed))}")
         if args.apparmor:
-            profile = re.sub(r"#[^\n]*", "", args.apparmor.read_text())
+            profile = strip_comments(args.apparmor.read_text())
             if not re.search(r"\{[^}]*\}", profile):
                 errors.append("Missing AppArmor profile body")
             if re.search(r"\bunconfined\b|\bchange_profile\b|\\\s*\n", profile):
@@ -47,12 +71,12 @@ def main() -> int:
                 errors.append("Unsafe AppArmor profile flag")
             if re.search(r"(?:^|[{,])\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:file|capability|all|network|mount|ptrace)\s*,", profile, re.M):
                 errors.append("Blanket AppArmor permission")
-            for rule in re.split(r"[,{}]", re.sub(r"@\{[^}]*\}", "@var", profile)):
+            for rule in statements(profile):
                 if re.match(r"\s*(?:audit\s+)?deny\b", rule):
                     continue
-                if re.match(
-                    r'^\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:/\*{1,2}|"/\*{1,2}")\s+\S', rule
-                ):
+                tokens = re.findall(r'"(?:\\.|[^"\\])*"|\S+', rule)
+                if any(re.fullmatch(r"/(?:\*+|\{[^}]*\*\*[^}]*\})(?:/\*+)*", token.strip('"'))
+                       for token in tokens):
                     errors.append("Root-wide AppArmor permission")
                 for mode in re.findall(r"(?<!\S)([rwalmk]*(?:[pPcC]?[uU]|[pPcC]?[iI]|[pPcC]?)x[rwalmk]*)(?!\S)", rule):
                     if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
