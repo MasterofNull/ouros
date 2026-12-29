@@ -4183,10 +4183,19 @@ async def proxy_memory_stats() -> Dict[str, Any]:
     }
 
 
+_SLOW_ENDPOINT_CACHES: list[dict[Any, Any]] = []
+
+
+def clear_slow_endpoint_caches() -> None:
+    for cache in _SLOW_ENDPOINT_CACHES:
+        cache.clear()
+
+
 def _slow_endpoint_cache(ttl: float):
     def decorate(loader: Callable[..., Awaitable[tuple[Dict[str, Any], bool]]]):
         signature = inspect.signature(loader)
-        cache = {}
+        cache: dict[Any, Any] = {}
+        _SLOW_ENDPOINT_CACHES.append(cache)
 
         @wraps(loader)
         async def cached(*args: Any, **kwargs: Any) -> Dict[str, Any]:

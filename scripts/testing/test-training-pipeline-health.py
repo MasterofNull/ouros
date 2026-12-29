@@ -46,6 +46,9 @@ class TestTrainingPipelineHealth(unittest.TestCase):
         cls.training_ingest = importlib.import_module("training_ingest")
         cls.training_loop = _load_script("aq-local-training-loop")
 
+    def setUp(self) -> None:
+        self.aistack.clear_slow_endpoint_caches()
+
     def _call_training_health(self, eval_trend_payload: dict) -> dict:
         async def _fake_fetch(_url: str, fallback=None, **_kwargs):
             return eval_trend_payload
@@ -87,6 +90,7 @@ class TestTrainingPipelineHealth(unittest.TestCase):
         ]
         for count, expected_status in cases:
             with self.subTest(sample_count=count):
+                self.aistack.clear_slow_endpoint_caches()
                 res = self._call_training_health({"ragas_metrics": {"sample_count": count}})
                 self.assertEqual(res["ragas_sample_count"], count)
                 self.assertEqual(res["ragas_status"], expected_status)
