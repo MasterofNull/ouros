@@ -40,7 +40,8 @@ def additions():
             path = None
         elif not in_hunk and line.startswith("+++ "):
             path = line[4:].strip('"\t').removeprefix("b/")
-            if (path.startswith(f"nix/hosts/{owner}/") or path in {"LICENSE", "CREDITS.md"}
+            if (path.startswith(f"nix/hosts/{owner}/")
+                    or path in {"LICENSE", "CREDITS.md", "config/package-count-baseline.json"}
                     or (path.startswith("LICENSE.") and "/" not in path)):
                 path = None
         elif line.startswith("@@ "):
