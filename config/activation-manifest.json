@@ -1115,6 +1115,71 @@
           "ref": "aq-replay-run"
         }
       ]
+    },
+    {
+      "feature": "Declarative Ouros NetWatch Tetragon egress & /proc audit module (mySystem.security.netwatch.enable)",
+      "entrypoint": "nix/modules/security/netwatch.nix",
+      "live_caller": "nix/modules/security/default.nix",
+      "enable": "mySystem.security.netwatch.enable",
+      "health_signal": "nix/modules/security/netwatch.nix:ouros-netwatch-egress",
+      "deferral": {
+        "date": "2026-12-28",
+        "reason": "Strictly opt-in (default false) until owner enables Tetragon audit mode on host or VM.",
+        "tracking": "scripts/testing/test-netwatch-nix-module.py",
+        "review_by": "2027-01-28"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/security/default.nix",
+          "kind": "unit",
+          "ref": "netwatch.nix"
+        }
+      ]
+    },
+    {
+      "feature": "Optional OpenSnitch eBPF per-process egress monitor (mySystem.security.netwatch.enableOpenSnitch)",
+      "entrypoint": "nix/modules/security/netwatch.nix",
+      "live_caller": "nix/modules/security/default.nix",
+      "enable": "mySystem.security.netwatch.enableOpenSnitch",
+      "health_signal": "nix/modules/security/netwatch.nix:ouros-netwatch-egress",
+      "deferral": {
+        "date": "2026-12-28",
+        "reason": "Strictly opt-in (default false) until owner opts into OpenSnitch eBPF monitoring.",
+        "tracking": "scripts/testing/test-netwatch-nix-module.py",
+        "review_by": "2027-01-28"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/security/default.nix",
+          "kind": "unit",
+          "ref": "netwatch.nix"
+        }
+      ]
+    },
+    {
+      "feature": "Optional /proc hidepid=2 process-visibility hardening with tetragon proc group membership (mySystem.security.netwatch.hideProcPid)",
+      "entrypoint": "nix/modules/security/netwatch.nix",
+      "live_caller": "nix/modules/security/default.nix",
+      "enable": "mySystem.security.netwatch.hideProcPid",
+      "health_signal": "nix/modules/security/netwatch.nix:ouros-netwatch-egress",
+      "deferral": {
+        "date": "2026-12-28",
+        "reason": "Strictly opt-in (default false) until owner verifies host monitor group membership for gid=39020.",
+        "tracking": "scripts/testing/test-netwatch-nix-module.py",
+        "review_by": "2027-01-28"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/security/default.nix",
+          "kind": "unit",
+          "ref": "netwatch.nix"
+        },
+        {
+          "path": "nix/modules/security/netwatch.nix",
+          "kind": "unit",
+          "ref": "tetragon"
+        }
+      ]
     }
   ]
 }
