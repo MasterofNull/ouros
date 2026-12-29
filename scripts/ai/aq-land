@@ -592,11 +592,58 @@ class Land:
             raise Stop("preflight", f"{len(out)} changed file(s) outside the slice's owned paths ({f}): " + ", ".join(out[:20])
                                     + " -- move them to their own slice or add them to the declaration")
 
+    @staticmethod
+    def _redact_sterility_paths(text: str) -> str:
+        text = re.sub(r"(?:/(?:home|Users)/|[Cc]:\\Users\\)[\w.-]+", "<HOME>", text)
+        text = re.sub(r"\.agents/delegation/" + r"worktrees/[^/\\\s]+", "<WORKTREE>", text)
+        text = text.replace("NixOS-Dev-" + "Quick-Deploy", "<LEGACY-REPO>")
+        text = re.sub(r"/(?:tmp/rv\.|\.gemini/)\S*", "<SCRATCH>", text)
+        text = re.sub(r"\b(?:10|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.(?:\d{1,3}\.)?\d{1,3}\.\d{1,3}\b", "<PRIVATE-IP>", text)
+        text = re.sub(r"://[^/\s@]+@", "://<CREDENTIALS>/", text)
+        text = re.sub(r"\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-|AKIA|AIza|glpat-|hf_)[\w-]+", "<TOKEN>", text)  # sterility-ok
+        user = os.environ.get("USER")
+        if user and user not in {"alice", "bob", "example", "aqosvm", "user", "ai-user"}:
+            text = re.sub(r"(?<!\w)" + re.escape(user) + r"(?!\w)", "<USER>", text)
+        return text
+
+    def _sterilize_generated_line(self, text: str) -> str:
+        import tempfile
+
+        clean = self._redact_sterility_paths(text)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "generated.txt"
+            path.write_text(clean)
+            try:
+                self.check_sterility(path, stage="pr")
+            except Stop:
+                return "[redacted generated detail]"
+        return clean
+
+    def check_sterility(self, message, stage="preflight"):
+        relative = "scripts/governance/tier0.d/check-sterility-leak-guard.sh"
+        guard = Path(__file__).resolve().parents[2] / relative
+        if not guard.is_file():
+            guard = Path(self.W) / relative
+        result = run(["bash", str(guard), "--text-file", str(message)], cwd=self.W,
+                     timeout=60, check=False, stage=stage)
+        if result.returncode:
+            raise Stop(stage, self.blocker("sterility leak guard", result))
+
     def local_ci_gates(self):
         """The two gates that otherwise fail only in CI, after the push, the PR and a spent review. Both reuse the CI scripts."""
         src = Path(self.a.body_file) if self.a.body_file else self.dir / "body.md"
         if not src.is_file():
             raise Stop("preflight", f"no --body-file and no saved body at {self.dir / 'body.md'}")
+        for message in (src, self.a.commit_msg_file):
+            if message:
+                self.check_sterility(message)
+        if self.a.title:
+            import tempfile
+
+            with tempfile.TemporaryDirectory() as directory:
+                title = Path(directory) / "title.txt"
+                title.write_text(self.a.title)
+                self.check_sterility(title)
         errs = self.body_format.problems(src.read_text())
         if errs:
             raise Stop("preflight", f"PR body fails the CI format check ({src}): " + "; ".join(errs))
@@ -1116,7 +1163,7 @@ class Land:
             if in_cycles or drop_heading.match(l) or any(l.startswith(k + ":") for k in RECORD_KEYS):
                 continue
             keep.append(l)
-        subs = "; ".join(rec["notes"]) or "none"
+        subs = self._sterilize_generated_line("; ".join(rec["notes"])) or "none"
         block = ["### Review record", f"Author-lane: {self.a.author_lane}", f"Review-Disposition: {rec['disposition']}",
                  f"Reviewed-subject-sha256: {rec['subject']}", f"Reviewed-head-sha: {rec['head']}", f"Reviewed-by: {rec['reviewer']}", "",
                  f"Review history: run {rec['run_id']} ({rec['lane']}) reviewed {rec['head'][:12]}. Lane substitutions: {subs}.", ""]
@@ -1126,7 +1173,15 @@ class Land:
         if i is None:
             raise Stop("pr", "body file has no '## What' heading")
         prefix = "\n".join(keep[:i]).rstrip()
-        return "\n\n".join(part for part in (prefix, "\n".join(block + self.cycles_block() + keep[i:])) if part) + "\n"
+        import tempfile
+
+        rendered = "\n\n".join(part for part in (prefix, "\n".join(block + self.cycles_block() + keep[i:])) if part) + "\n"
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "body.md"
+            path.write_text(rendered)
+            self.check_sterility(path, stage="pr")
+        return rendered
 
     def stage_pr(self, rec):
         pr = self.find_pr()
@@ -1868,8 +1923,9 @@ class Land:
         shown, omitted = failures[-room:], max(0, len(failures) - room)
         lines = ["### Landing cycles"] + ([f"- {omitted} older cycle(s) omitted"] if omitted else [])
         for r in shown:
-            detail = " ".join(str(r.get("detail", "")).split())[:100]
-            since = " ".join(("; ".join(self.changes_since(r["head_sha"])) or "no new commits")[:300].split())
+            detail = self._sterilize_generated_line(" ".join(str(r.get("detail", "")).split()))[:100]
+            since = self._sterilize_generated_line("; ".join(self.changes_since(r["head_sha"])) or "no new commits")
+            since = " ".join(since[:300].split())
             lines.append(f"- {r.get('at')} {r.get('stage')}/{r.get('kind')} {r['head_sha'][:9]}: {detail} -> changes since: {since}")
         return lines + [""]
 
