@@ -38,6 +38,12 @@ class Welcome(unittest.TestCase):
             self.assertTrue(data["local_health"])
             self.assertTrue(data["hardware_tier"])
 
+    def test_nested_config(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "config" / "welcome.json"
+            subprocess.check_call([str(CLI), "--write-config", str(path), "--mode", "starter"])
+            self.assertEqual(json.loads(path.read_text())["selected_mode"], "starter")
+
     def test_config(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "prefs.json"

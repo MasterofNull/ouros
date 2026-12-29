@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check Starter controls, dashboard JavaScript and the served root page."""
 
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,12 @@ def main() -> None:
     html = unescape((ROOT / "dashboard.html").read_text())
     assert 'data-ui-mode="operator"' in html
     assert 'id="uiMode"' in html and "Starter / Operator" in html
+    assert re.search(r'html\[data-ui-mode="starter"\] #starterPanel\s*\{\s*display: grid !important;', html)
+    for style in re.findall(r"<style[^>]*>(.*?)</style>", html, re.S):
+        for selectors, declarations in re.findall(r"([^{}]+)\{([^{}]*)\}", style):
+            if re.search(r"display\s*:\s*none\s*!important", declarations):
+                assert "#starterPanel" not in map(str.strip, re.sub(r"\([^()]*\)", "", selectors).split(","))
+
     assert html.count(">_ Show Command/Nix") >= 2
     assert "<details>" in html and "<summary>" in html
     script = ROOT / "assets/dashboard.js"

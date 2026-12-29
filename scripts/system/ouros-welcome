@@ -59,6 +59,7 @@ def write_config(path: Path, mode: str, info: dict) -> None:
         "recommended_gpu_layers": info["recommended_gpu_layers"],
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }
+    path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as temp:
         json.dump(data, temp, indent=2)
         temp.write("\n")

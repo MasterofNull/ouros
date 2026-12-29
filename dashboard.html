@@ -2614,10 +2614,11 @@
 
 <body>
   <style>
-    #starterPanel, html[data-ui-mode="starter"] body > :not(header, #starterPanel, #err-banner),
+    html:not([data-ui-mode="starter"]) #starterPanel { display: none !important; }
+    html[data-ui-mode="starter"] body > :not(header, #starterPanel, #err-banner),
     html[data-ui-mode="starter"] .hdr > :not(.hdr-top),
     html[data-ui-mode="starter"] .hdr-top > :not(.hdr-title, #uiMode) { display: none !important; }
-    html[data-ui-mode="starter"] #starterPanel { display: grid; gap: 1rem; padding: 2rem; }
+    html[data-ui-mode="starter"] #starterPanel { display: grid !important; gap: 1rem; padding: 2rem; }
     #starterPanel summary { cursor: pointer; margin-top: .8rem; }
     #starterPanel code { display: block; padding: 1rem 0; overflow-wrap: anywhere; }
     #uiMode { border-radius: 2rem; padding: .6rem 1rem; }
@@ -2683,7 +2684,7 @@
   <section id="starterPanel" aria-label="Starter">
     <h2>System Health</h2>
     <output id="starterHealth">Checking…</output>
-    <h2>1-Click Local Model</h2>
+    <h2>Local Model Status</h2>
     <output id="starterModel">Checking…</output>
     <h2>Quick Actions</h2>
     <button class="ctrl-btn" id="starterRefresh" type="button">Refresh status</button>
@@ -2693,7 +2694,7 @@
     </details>
     <details>
       <summary>Evaluate the system configuration · &gt;_ Show Command/Nix</summary>
-      <code>nixos-rebuild dry-build</code>
+      <code>nixos-rebuild dry-build --flake .</code>
     </details>
   </section>
 

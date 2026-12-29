@@ -2511,6 +2511,10 @@
         "nix/modules/services/oncalld.nix",
         "scripts/governance/tier0.d/check-no-hardcoded-identity.sh",
         "scripts/testing/test-no-hardcoded-identity-ratchet.py",
+        "scripts/system/ouros-welcome",
+        "scripts/system/ouros-starter",
+        "dashboard.html",
+        "assets/dashboard.js",
         "scripts/testing/test-ouros-welcome-wizard.py",
         "scripts/testing/test-dashboard-starter-mode.py",
         "scripts/testing/test-ouros-project-starters.py"
