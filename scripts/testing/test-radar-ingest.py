@@ -75,8 +75,8 @@ def test_community():
             "ai-explained",
             "jon-gjengset",
             "liveoverflow",
-            "hillel-wayne",
         ],
+        "formal_verification": ["hillel-wayne"],
         "summits_proceedings": [
             "nixos-announcements",
             "rust-blog",
@@ -133,6 +133,20 @@ def test_feeds():
         for xml in (atom, atom.replace('rel="alternate" ', ""), rss):
             fetch.return_value = BytesIO(xml.encode())
             assert radar["fetch_arxiv_papers"](url)[0]["url"] == url
+
+        description = "Linux kernel patch for sandbox isolation."
+        video = f"""<feed xmlns="http://www.w3.org/2005/Atom"
+            xmlns:media="http://search.yahoo.com/mrss/"><entry>
+            <title>Inside the release</title><link href="https://www.youtube.com/watch?v=fixture"/>
+            <summary/><media:group><media:description>{description}</media:description></media:group>
+            </entry></feed>"""
+        for xml in (video, video.replace("<media:group>", "").replace("</media:group>", "")):
+            fetch.return_value = BytesIO(xml.encode())
+            item, = radar["fetch_arxiv_papers"](url)
+            assert item["summary"] == description
+            score, _, _ = radar["score_text_relevance"](item["title"], item["summary"])
+            assert radar["apply_trust"](item, "tier3_community_signal", score)
+        print("PASS: YouTube Media RSS descriptions pass relevance and trust checks")
 
         with tempfile.TemporaryDirectory() as tmp:
             papers = Path(tmp) / "papers"

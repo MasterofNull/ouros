@@ -167,7 +167,7 @@ def fetch_arxiv_papers(feed_url: str, limit: int = 5) -> list[dict]:
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = resp.read()
         root = ET.fromstring(data)
-        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        ns = {"media": "http://search.yahoo.com/mrss/", "atom": "http://www.w3.org/2005/Atom"}
         entries = root.findall("atom:entry", ns) or root.findall("channel/item")
         for entry in entries[:limit]:
             title = (entry.findtext("atom:title", "", ns) or entry.findtext("title", "")).strip()
@@ -180,7 +180,12 @@ def fetch_arxiv_papers(feed_url: str, limit: int = 5) -> list[dict]:
                 id_val = (entry.findtext("link", "") or entry.findtext("atom:id", "", ns)).strip()
             if not title or not id_val:
                 continue
-            summary = entry.findtext("atom:summary", "", ns) or entry.findtext("atom:content", "", ns) or entry.findtext("description", "")
+            summary = ""
+            for path in ("atom:summary", "atom:content", "description",
+                         "media:group/media:description", "media:description"):
+                summary = entry.findtext(path, "", ns)
+                if summary.strip():
+                    break
             authors = [a.find("atom:name", ns).text for a in entry.findall("atom:author", ns) if a.find("atom:name", ns) is not None]
             published = (entry.findtext("atom:published", "", ns) or entry.findtext("pubDate", "")).strip()
             paper = re.fullmatch(
@@ -347,7 +352,8 @@ def main() -> int:
     p_disc.add_argument("--name", required=True, help="Display name")
     p_disc.add_argument("--category", required=True, choices=[
         "research_preprints", "frontier_labs", "cve_national_authorities",
-        "runtime_systems", "formal_verification", "design_ui_ux", "community_discussions", "discovered_targets"
+        "runtime_systems", "formal_verification", "design_ui_ux", "community_discussions",
+        "video_high_snr", "summits_proceedings", "discovered_targets"
     ])
     p_disc.add_argument("--url", required=True, help="URL or endpoint")
     p_disc.add_argument("--type", default="rss", choices=["rss", "api", "git", "web_json"])

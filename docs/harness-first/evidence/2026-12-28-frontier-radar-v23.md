@@ -20,7 +20,10 @@ Python requests GET with a nine-second timeout and ElementTree XML title extract
 
 All 21 added endpoints returned HTTP 200 with XML titles. OpenReview returned 403 and was excluded. Schema validation covered every source and the duplicate ID check passed.
 
+@AILabs returned HTTP 200 with 13 Atom entries.
+
 ```text
+PASS: YouTube Media RSS descriptions pass relevance and trust checks
 Scanning 1 radar sources across 5 engineering domains...
   • llama: scanned 1 items (found 1 high-signal)
 
