@@ -14,25 +14,25 @@
     "ouros-vm-minimal": 178
   },
   "homeTargets": {
-    "aqosvm": 80,
-    "aqosvm-ouros-install-vm": 80,
-    "aqosvm-ouros-vm": 80,
-    "hyperd": 81,
-    "hyperd-hyperd": 81
+    "aqosvm": 81,
+    "aqosvm-ouros-install-vm": 81,
+    "aqosvm-ouros-vm": 81,
+    "hyperd": 82,
+    "hyperd-hyperd": 82
   },
   "combinedTargets": {
-    "hyperd-ai-dev": 629,
-    "hyperd-gaming": 421,
-    "hyperd-minimal": 298,
-    "ouros-install-vm-ai-dev": 601,
-    "ouros-install-vm-gaming": 381,
-    "ouros-install-vm-luks": 434,
-    "ouros-install-vm-minimal": 256,
-    "ouros-install-vm-plain": 433,
-    "ouros-vm": 434,
-    "ouros-vm-ai-dev": 602,
-    "ouros-vm-gaming": 382,
-    "ouros-vm-minimal": 258
+    "hyperd-ai-dev": 630,
+    "hyperd-gaming": 422,
+    "hyperd-minimal": 299,
+    "ouros-install-vm-ai-dev": 602,
+    "ouros-install-vm-gaming": 382,
+    "ouros-install-vm-luks": 435,
+    "ouros-install-vm-minimal": 257,
+    "ouros-install-vm-plain": 434,
+    "ouros-vm": 435,
+    "ouros-vm-ai-dev": 603,
+    "ouros-vm-gaming": 383,
+    "ouros-vm-minimal": 259
   },
   "summary": {
     "nixosTargetCount": 12,
@@ -43,14 +43,14 @@
       "avg": 347.17
     },
     "homePackages": {
-      "min": 80,
-      "max": 81,
-      "avg": 80.40
+      "min": 81,
+      "max": 82,
+      "avg": 81.40
     },
     "combinedPackages": {
-      "min": 256,
-      "max": 629,
-      "avg": 427.42
+      "min": 257,
+      "max": 630,
+      "avg": 428.42
     }
   }
 }
