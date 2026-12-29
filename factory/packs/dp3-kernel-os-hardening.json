@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "pack_id": "dp3-kernel-os-hardening",
-  "name": "DP3 \u2014 Kernel, OS & Low-Level Hardening Pack",
-  "status": "active",
+  "name": "DP3 — Kernel, OS & Low-Level Hardening Pack",
+  "status": "planned",
   "entry_manifest": "factory/factory.yaml",
   "upstream_tools": [
     "systemd",

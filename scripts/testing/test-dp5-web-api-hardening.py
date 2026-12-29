@@ -12,7 +12,7 @@ class Hardening(unittest.TestCase):
         subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
         catalog = json.loads(Path("factory/packs/packs-catalog.json").read_text())
         self.assertIn("dp5-web-api-network-infra", [
-            pack["pack_id"] for pack in catalog["packs"] if pack["status"] == "active"
+            pack["pack_id"] for pack in catalog["packs"] if pack["status"] == "planned"
         ])
 
     def test_audit(self) -> None:
@@ -28,6 +28,8 @@ class Hardening(unittest.TestCase):
             ({}, "::1", "nosniff"),
             (dict(headers, **{"Access-Control-Allow-Origin": "*",
                               "Access-Control-Allow-Credentials": "true"}), "::1", "CORS"),
+            (headers, {"server": {"host": "0.0.0.0"}}, "without auth"),  # noqa: S104
+            (headers, {"HOST": "0.0.0.0"}, "without auth"),  # noqa: S104
             (headers, "::", "without auth"),
         ]
         with tempfile.TemporaryDirectory() as directory:
@@ -35,7 +37,7 @@ class Hardening(unittest.TestCase):
             config = Path(directory) / "config"
             for values, host, expected in cases:
                 response.write_text(json.dumps(values))
-                config.write_text(json.dumps({"host": host, "auth_enabled": False}))
+                config.write_text(json.dumps(host if isinstance(host, dict) else {"host": host, "auth_enabled": False}))
                 result = subprocess.run([
                     "scripts/security/ouros-web-api-hardening-check", "--headers-json",
                     response, "--config-json", config, "--json"

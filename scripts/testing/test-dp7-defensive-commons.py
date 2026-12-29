@@ -13,7 +13,7 @@ class Commons(unittest.TestCase):
     def test_catalog(self) -> None:
         subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
         entries = json.loads(Path("factory/packs/packs-catalog.json").read_text())["packs"]
-        self.assertTrue(any(item["pack_id"] == "dp7-shared-defensive-commons" and item["status"] == "active" for item in entries))
+        self.assertTrue(any(item["pack_id"] == "dp7-shared-defensive-commons" and item["status"] == "planned" for item in entries))
 
     def test_export(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -23,7 +23,7 @@ class Commons(unittest.TestCase):
             rule = rules / "test.yml"
             out = root / "manifest.json"
             command = ["scripts/security/ouros-defensive-commons-export", "--rules-dir", str(rules), "--out", str(out), "--license"]
-            rule.write_text("rules: []\n")
+            rule.write_text("rules: [disk-check, risk-free, task-id]\n")
             for license_id in ("MIT", "Apache-2.0"):
                 subprocess.run([*command, license_id], check=True)
                 manifest = json.loads(out.read_text())
@@ -32,7 +32,10 @@ class Commons(unittest.TestCase):
             self.assertEqual(subprocess.run([*command, "GPL"], check=False).returncode, 1)
             for marker in ("/home/", "/Users/", "sk-", "ghp_", "AKIA"):
                 rule.write_text(marker + "example")
-                self.assertEqual(subprocess.run([*command, "MIT"], check=False).returncode, 1)
+                result = subprocess.run([*command, "MIT", "--json"], check=False, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertTrue(result.stderr.strip())
+                self.assertEqual(json.loads(result.stdout)["violations"], [result.stderr.strip()])
 
 
 if __name__ == "__main__":

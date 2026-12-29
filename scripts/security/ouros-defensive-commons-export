@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -15,33 +16,40 @@ def main() -> int:
     parser.add_argument("--license", default="MIT")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    if args.license not in ("MIT", "Apache-2.0"):
+    def fail(reason: str) -> int:
+        print(reason, file=sys.stderr)
+        if args.json:
+            print(json.dumps({"violations": [reason]}))
         return 1
+
+    if args.license not in ("MIT", "Apache-2.0"):
+        return fail("Unsupported license")
     rules: dict[str, str] = {}
     checksums: dict[str, str] = {}
     try:
         for path in sorted(args.rules_dir.rglob("*")):
             if path.is_symlink():
-                return 1
+                return fail("Symlink rejected")
             if path.suffix.lower() not in (".yaml", ".yml", ".rego", ".json") or path.is_dir():
                 continue
             if not path.is_file() or path.resolve() == args.out.resolve():
-                return 1
+                return fail("Invalid rule or output collision")
             name = path.relative_to(args.rules_dir).as_posix()
             data = path.read_bytes()
             content = data.decode("utf-8")
-            if any(marker in content or marker in name for marker in ("/home/", "/Users/", "sk-", "ghp_", "AKIA")):
-                return 1
+            if any(re.search(r"/home/|/Users/|(?<![A-Za-z0-9_-])(?:sk-|ghp_|AKIA)", value)
+                   for value in (content, name)):
+                return fail("Secret or private path detected")
             rules[name] = content
             checksums[name] = hashlib.sha256(data).hexdigest()
         if not rules:
-            return 1
+            return fail("No exportable rules")
         manifest = json.dumps(dict(license=args.license, rules=rules, sha256=checksums), sort_keys=True, indent=2)
         args.out.write_text(manifest + "\n", encoding="utf-8")
         if args.json:
             print(manifest)
-    except (OSError, UnicodeError):
-        return 1
+    except (OSError, UnicodeError, RuntimeError) as exc:
+        return fail(str(exc))
     return 0
 
 

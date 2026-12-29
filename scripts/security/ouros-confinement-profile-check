@@ -43,7 +43,7 @@ def main() -> int:
                 errors.append("Missing AppArmor profile body")
             if re.search(r"\bunconfined\b|\bchange_profile\b|\\\s*\n", profile):
                 errors.append("Unsafe or unsupported AppArmor transition")
-            for mode in re.findall(r"\b([a-zA-Z]*x[a-zA-Z]*)\s*(?=,|->)", profile):
+            for mode in re.findall(r"\b([a-zA-Z]*x[a-zA-Z]*)\b(?=\s*(?:,|->)|\s+[\"/])", profile):
                 if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
                     errors.append(f"Disallowed AppArmor execution mode {mode}")
     except (OSError, UnicodeError) as exc:

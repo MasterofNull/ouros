@@ -12,12 +12,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class GamesAsSecurity(unittest.TestCase):
     def test_catalog(self) -> None:
-        result = subprocess.run(
-            ["scripts/ai/aq-factory", "validate-pack", "--repo", "."],
-            cwd=ROOT, check=False, capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("dp6-games-as-security", result.stdout)
+        entries = json.loads((ROOT / "factory/packs/packs-catalog.json").read_text())["packs"]
+        dp6 = [entry for entry in entries if entry["pack_id"] == "dp6-games-as-security"]
+        self.assertEqual(len(dp6), 1)
+        self.assertEqual(dp6[0]["status"], "planned")
+        manifest = json.loads((ROOT / dp6[0]["manifest"]).read_text())
+        self.assertEqual(manifest["status"], "planned")
+        self.assertEqual(manifest["prerequisites"], dp6[0]["prerequisites"])
 
     def test_arena(self) -> None:
         valid = {

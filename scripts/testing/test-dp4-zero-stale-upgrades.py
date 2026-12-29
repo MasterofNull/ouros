@@ -13,7 +13,7 @@ class UpgradeTests(unittest.TestCase):
         subprocess.run(["scripts/ai/aq-factory", "validate-pack", "--repo", "."], check=True)
         catalog = json.loads(Path("factory/packs/packs-catalog.json").read_text())
         self.assertTrue(any(pack["pack_id"] == "dp4-zero-stale-upgrades"
-                            and pack["status"] == "active" for pack in catalog["packs"]))
+                            and pack["status"] == "planned" for pack in catalog["packs"]))
 
     def test_bumps(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

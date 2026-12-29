@@ -31,6 +31,10 @@ class TestFactoryDomainPacks(unittest.TestCase):
         for entry in catalog["packs"]:
             self.assertIn(entry["status"], valid_statuses)
             self.assertRegex(entry["pack_id"], id_pat)
+            if entry["pack_id"].startswith(("dp2-", "dp3-", "dp4-", "dp5-", "dp6-", "dp7-")):
+                pack = json.loads((REPO_ROOT / entry["manifest"]).read_text())
+                self.assertEqual(pack["status"], entry["status"])
+                self.assertEqual(pack["prerequisites"], entry["prerequisites"])
             if entry["status"] == "active":
                 active_count += 1
                 manifest_path = REPO_ROOT / entry["manifest"]
