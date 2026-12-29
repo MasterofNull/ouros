@@ -1157,7 +1157,7 @@
       ]
     },
     {
-      "feature": "Optional /proc hidepid=2 process-visibility hardening (mySystem.security.netwatch.hideProcPid)",
+      "feature": "Optional /proc hidepid=2 process-visibility hardening with tetragon proc group membership (mySystem.security.netwatch.hideProcPid)",
       "entrypoint": "nix/modules/security/netwatch.nix",
       "live_caller": "nix/modules/security/default.nix",
       "enable": "mySystem.security.netwatch.hideProcPid",
@@ -1173,6 +1173,11 @@
           "path": "nix/modules/security/default.nix",
           "kind": "unit",
           "ref": "netwatch.nix"
+        },
+        {
+          "path": "nix/modules/security/netwatch.nix",
+          "kind": "unit",
+          "ref": "tetragon"
         }
       ]
     }

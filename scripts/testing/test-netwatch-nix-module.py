@@ -1,10 +1,27 @@
 #!/usr/bin/env python3
 """Offline checks for the declarative Netwatch policy."""
+import shutil
+import subprocess
 import textwrap
 from pathlib import Path
 
 security = Path(__file__).resolve().parents[2] / "nix/modules/security"
 module = (security / "netwatch.nix").read_text()
+parser = shutil.which("nix-instantiate")
+if parser:
+    for name in ("netwatch.nix", "default.nix"):
+        subprocess.run([parser, "--parse", security / name], stdout=subprocess.DEVNULL, check=True)
+else:
+    print("Skipping Nix parsing (nix-instantiate unavailable)")
+
+assert "call: tcp_v4_connect" not in module
+assert "services.opensnitch = lib.mkIf cfg.enableOpenSnitch" in module
+assert "assertions = [" in module
+assert "assertion = !cfg.hideProcPid || procGroup.gid != null;" in module
+assert (
+    "systemd.services.tetragon.serviceConfig.SupplementaryGroups = "
+    'lib.mkIf cfg.hideProcPid (lib.mkAfter [ "proc" ]);'
+) in " ".join(module.split())
 assert "./netwatch.nix" in (security / "default.nix").read_text()
 for option in ("enable", "enableOpenSnitch", "hideProcPid"):
     assert f"{option} = lib.mkEnableOption" in module
@@ -21,7 +38,7 @@ metadata:
   name: ouros-netwatch-egress
 spec:
   kprobes:
-    - call: tcp_v4_connect
+    - call: tcp_connect
       syscall: false
       args:
         - {index: 0, type: sock}

@@ -1,6 +1,6 @@
 {...}: {
   imports = [
     ./netwatch.nix
-  ./tetragon-ebpf.nix
+    ./tetragon-ebpf.nix
   ];
 }

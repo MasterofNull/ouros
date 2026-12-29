@@ -18,7 +18,7 @@ in {
         name: ouros-netwatch-egress
       spec:
         kprobes:
-          - call: tcp_v4_connect
+          - call: tcp_connect
             syscall: false
             args:
               - {index: 0, type: sock}
@@ -47,12 +47,19 @@ in {
       };
     };
 
+    assertions = [{
+      assertion = !cfg.hideProcPid || procGroup.gid != null;
+      message = "Netwatch hideProcPid requires a numeric users.groups.proc.gid.";
+    }];
+    systemd.services.tetragon.serviceConfig.SupplementaryGroups =
+      lib.mkIf cfg.hideProcPid (lib.mkAfter [ "proc" ]);
+
     users.groups.proc = lib.mkIf cfg.hideProcPid {
       gid = lib.mkDefault 39020;
     };
     boot.specialFileSystems."/proc".options = lib.mkIf cfg.hideProcPid (lib.mkAfter [
       "hidepid=2"
-      "gid=${toString procGroup.gid}"
+      "gid=${lib.optionalString (procGroup.gid != null) (toString procGroup.gid)}"
     ]);
   };
 }

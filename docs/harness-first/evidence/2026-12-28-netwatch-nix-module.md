@@ -1,32 +1,48 @@
-# NETWATCH-2 Evidence (`nix/modules/security/netwatch.nix`)
+# Netwatch Nix module
 
 ## Objective
-Add opt-in declarative NixOS module `nix/modules/security/netwatch.nix` wiring audit-only Cilium Tetragon egress and `/proc` TracingPolicy, optional `OpenSnitch` eBPF mode, and optional `/proc` `hidepid=2` hardening.
+Correct the TCP probe, procfs access and CI triggers.
 
 ## Workflow/Session IDs
-- Author run: `codex-20261228-233138-s9igkz`
-- Orchestrator: `Simurg@gemini/neon-medium#29ad4a36`
+NETWATCH-2 / codex-20261229-041506-zkw1s4
 
 ## Delegation Decision
-Bounded opt-in NixOS security module delegated to Codex (`--role implement --mode edit`, Rule 17); independent review via Gemini (`--lanes gemini,sonnet`, Rule 18).
+Direct orchestrator dispatch for six review findings.
 
 ## Commands Executed
-- `nix-instantiate --parse nix/modules/security/netwatch.nix >/dev/null`
-- `nix-instantiate --parse nix/modules/security/default.nix >/dev/null`
-- `python3 scripts/testing/test-netwatch-nix-module.py`
-- `bash scripts/governance/tier0.d/check-ci-test-coverage.sh`
+```sh
+nix-instantiate --parse nix/modules/security/netwatch.nix >/dev/null
+nix-instantiate --parse nix/modules/security/default.nix >/dev/null
+python3 -m py_compile scripts/testing/test-netwatch-nix-module.py
+python3 scripts/testing/test-netwatch-nix-module.py
+ruff check scripts/testing/test-netwatch-nix-module.py
+bash scripts/governance/tier0.d/check-ci-test-coverage.sh
+```
 
 ## Validation Evidence
-- Both Nix parses exited 0.
-- `python3 scripts/testing/test-netwatch-nix-module.py` — `Netwatch checks passed` (verifies opt-in defaults, audit-only TracingPolicy with zero `Sigkill`, `ebpf` OpenSnitch monitor, and `default.nix` import).
-- NixOS evaluation with stub Tetragon option verified `OpenSnitch` selected `ebpf` and `/proc` retained `nosuid,noexec,nodev` alongside `hidepid=2,gid=39020`.
-- `bash scripts/governance/tier0.d/check-ci-test-coverage.sh` — PASS.
+```text
+$ nix-instantiate --parse nix/modules/security/netwatch.nix >/dev/null
+exit 0
+$ nix-instantiate --parse nix/modules/security/default.nix >/dev/null
+exit 0
+$ python3 -m py_compile scripts/testing/test-netwatch-nix-module.py
+exit 0
+$ python3 scripts/testing/test-netwatch-nix-module.py
+Netwatch checks passed
+exit 0
+$ ruff check scripts/testing/test-netwatch-nix-module.py
+All checks passed!
+exit 0
+$ bash scripts/governance/tier0.d/check-ci-test-coverage.sh
+[tier0.d/check-ci-test-coverage] PASS (1029 tests: 941 declared, 88 exempt)
+exit 0
+```
 
 ## Rollback Plan
-Remove `./netwatch.nix` from `nix/modules/security/default.nix`, archive `nix/modules/security/netwatch.nix` and `scripts/testing/test-netwatch-nix-module.py`, and remove its entry from `config/ci-checks.json`.
+Revert the integrated NETWATCH-2 patch as a unit.
 
 ## Residual Risk
-Low: `mySystem.security.netwatch.enable` defaults to `false` (strictly opt-in); all Tetragon probes are audit-only (zero process termination).
+Live probe events and Tetragon process visibility remain unverified.
 
 ## Hint Feedback
-Matched `nix/modules/security/tetragon-ebpf.nix` option conventions and preserved `/proc` default mount flags.
+The coverage command reports test counts. Check the two Nix paths in tests-misc-n-r directly.
