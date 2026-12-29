@@ -3072,6 +3072,9 @@ in {
             # Use **/bin/<cmd> (not pkg*/bin/) because store path starts with hash.
             /nix/store/**/bin/ip ix,
             /nix/store/**/bin/nft ix,
+            ${config.mySystem.security.netwatch.package}/bin/ouros-netwatch ix,
+            /proc/net/tcp r,
+            /proc/net/udp r,
 
             # Secrets — NixOS mounts secrets at /run/secrets/ AND /run/secrets.d/<N>/
             /run/secrets/ r,
