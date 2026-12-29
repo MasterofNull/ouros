@@ -20,6 +20,7 @@ printf '{"generated_at":"t","status":"ok","checks":{"root":{"status":"ok"},"comp
 N
 cat > "$T/ok-secrets.sh" <<'N'
 #!/usr/bin/env bash
+printf "%s\n" "$@" > "$(dirname "$0")/args"
 printf '{"generated_at":"t","rotation_ready":true,"core_ready":true,"summary":{"total_managed_secrets":3}}' > "$2"
 N
 chmod +x "$T/ok-dashboard.sh" "$T/ok-secrets.sh"
@@ -29,8 +30,24 @@ echo '{"name":"x","lockfileVersion":3}' | tee "$T/bad/package.json" "$T/bad/pack
 rc=0; out="$(PATH="$T/bin:$PATH" bash "$ROOT/scripts/security/security-audit.sh" --repo-root "$T/bad" --output-dir "$T/o1" 2>&1)" || rc=$?
 [[ $rc -ne 0 ]] && grep -q "BLOCKING: npm" <<<"$out" || { echo "FAIL: seeded finding did not block (rc=$rc)"; echo "$out"; exit 1; }
 
-rc=0; out="$(env -u CI bash "$ROOT/scripts/security/security-audit.sh" --repo-root "$T/clean" --output-dir "$T/o2" 2>&1)" || rc=$?
+mkdir -p "$T/clean/nix/hosts/testhost"
+rc=0; out="$(env -u CI SECURITY_AUDIT_HOST=testhost bash "$ROOT/scripts/security/security-audit.sh" --repo-root "$T/clean" --output-dir "$T/o2" 2>&1)" || rc=$?
 [[ $rc -eq 0 ]] && grep -q "blocking=0" <<<"$out" || { echo "FAIL: clean fixture rc=$rc"; echo "$out"; exit 1; }
+module="$ROOT/nix/modules/services/mcp-servers.nix"
+failed=0
+diff -u <(printf '%s\n' --output "$T/o2/latest-secrets-rotation-plan.json" --host testhost) "$T/args" >/dev/null || { echo "FAIL: host argument order"; failed=1; }
+sed -n '/^  repoSource = /,/^  };/p' "$module" | grep -F '(repoRoot + "/nix/hosts")' >/dev/null || { echo "FAIL: repoSource hosts"; failed=1; }
+service=$(sed -n '/systemd.services.ai-security-audit = /,/^      };/p' "$module")
+environment=$(sed -n '/^        environment = {$/,/^        };$/p' <<<"$service")
+config=$(sed -n '/^        serviceConfig = {$/,/^        };$/p' <<<"$service")
+grep -Fxq '          SECURITY_AUDIT_HOST = config.networking.hostName;' <<<"$environment" || { echo "FAIL: service host"; failed=1; }
+grep -Fxq '          StandardOutput = "journal";' <<<"$config" || { echo "FAIL: journal output"; failed=1; }
+if grep -q SECURITY_AUDIT_HOST <<<"$config"; then echo "FAIL: host in serviceConfig"; failed=1; fi
+env -u CI SECURITY_AUDIT_HOST=missing bash "$ROOT/scripts/security/security-audit.sh" --repo-root "$T/clean" --output-dir "$T/o3" >"$T/missing.log" 2>&1 || { cat "$T/missing.log"; exit 1; }
+diff -u <(printf '%s\n' --output "$T/o3/latest-secrets-rotation-plan.json") "$T/args" || { echo "FAIL: missing host"; failed=1; }
+[[ $failed == 0 ]] || exit 1
+echo "PASS: audit host wiring"
+
 # Fake pip-audit (clean) so coverage is deterministic and offline.
 cat > "$T/bin/pip-audit" <<'N'
 #!/usr/bin/env bash

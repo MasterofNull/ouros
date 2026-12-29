@@ -97,6 +97,7 @@ let
         [
           (repoRoot + "/ai-stack")
           (repoRoot + "/config")
+          (repoRoot + "/nix/hosts")
           (repoRoot + "/scripts")
           (repoRoot + "/lib")
         ]
@@ -1916,6 +1917,7 @@ in {
           StandardError = "journal";
         };
         environment = {
+          SECURITY_AUDIT_HOST = config.networking.hostName;
           # Pass configuration from options (Phase 11.5.2)
           AI_SECURITY_AUDIT_HIGH_CVSS_THRESHOLD = toString cfg.deployment.securityAuditHighCvssThreshold;
           AI_SECURITY_AUDIT_NOTIFY_USER = svcUser;

@@ -385,13 +385,13 @@ Codex lane absent).
 - fix-path: re-check on expiry; raise `nltk>=<fixed>` floor when released, then delete the exception.
 - class: T5 producer-governance-fracture · severity: medium · owner hyperd, approved 2026-10-14 chat · expires 2026-11-13 (expired => blocking).
 
-## WR-SEC-2 — diskcache PYSEC-2026-2447 excepted in security audit — OPEN (MAINT-DUE 2026-11-13)
+## WR-SEC-2 — diskcache PYSEC-2026-2447 excepted in security audit — CLOSED (2026-12-29)
 - symptom: pip-audit flags diskcache 5.6.3 (pickle deserialization requires write access to cache dir); no fixed release (5.6.3 is latest).
-- band-aid in place? yes: `config/security-exceptions.json` entry (`--ignore-vuln`, unexpired only).
-- root cause: upstream diskcache pickles by default; used by `ai-stack/mcp-servers/nixos-docs/server.py:45,194` as a local cache. No test covers a stdlib replacement, so not replaced.
-- assessed exposure: CVE-2025-69872 is pickle-on-read and needs cache-dir write access; upstream PRs #361/#364 open, unreleased. Mitigation: branch fix/nixos-docs-diskcache-no-pickle (NoPickleDisk refuses MODE_PICKLE rows) + cache dir writable only by the service user.
-- producer to fix: upstream diskcache, or nixos-docs swapping to a tested stdlib cache.
-- fix-path: add a nixos-docs cache test, then replace with sqlite3/shelve-based cache; or raise floor on fix.
+- band-aid in place? No. Removed the obsolete exception.
+- root cause: diskcache deserialized pickle data on cache reads.
+- resolution: Replaced diskcache with stdlib sqlite3 TextTTLCache in `ai-stack/mcp-servers/nixos-docs/server.py`.
+- coverage: `scripts/testing/test-nixos-docs-diskcache-no-pickle.py` covers the replacement.
+- exception: Removed PYSEC-2026-2447 from `config/security-exceptions.json`.
 - class: T5 · severity: low-medium (local cache dir, same-user) · owner hyperd, approved 2026-10-14 chat · expires 2026-11-13.
 
 ## WR-SEC-3 — ffmpeg 8.1.2 library-linkage CVEs ignored in .grype.yaml — OPEN (re-verified 2026-11-14; MAINT-DUE 2026-12-14)
