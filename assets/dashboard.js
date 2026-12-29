@@ -9816,14 +9816,14 @@ document.addEventListener("DOMContentLoaded", () => {
       setText("currentMode", starter ? "Starter" : "Operator");
     }
     try {
-      setMode(localStorage.getItem(key) === "starter");
+      setMode(sessionStorage.getItem(key) === "starter");
     } catch {
       setMode(false);
     }
     modeButton.addEventListener("click", () => {
       setMode(document.documentElement.dataset.uiMode !== "starter");
       try {
-        localStorage.setItem(key, document.documentElement.dataset.uiMode);
+        sessionStorage.setItem(key, document.documentElement.dataset.uiMode);
       } catch {
         // Storage may be disabled in private browsing.
       }
