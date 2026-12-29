@@ -61,9 +61,43 @@ def test_community():
     data = json.loads(REGISTRY.read_text())
     schema = json.loads((ROOT / "config/schemas/frontier-radar.schema.json").read_text())
     jsonschema.validate(data, schema)
-    assert data["version"] == "2.2.0"
+    assert data["version"] == "2.3.0"
+    sources = {s["id"]: s for s in data["sources"]}
+    assert len(sources) == len(data["sources"]), "Duplicate radar IDs"
+    expected = {
+        "video_high_snr": [
+            "indydevdan",
+                "ibm-technology",
+            "gpu-mode",
+            "andrej-karpathy",
+            "yannic-kilcher",
+            "ai-explained",
+            "jon-gjengset",
+            "liveoverflow",
+        ],
+        "formal_verification": ["hillel-wayne"],
+        "summits_proceedings": [
+            "nixos-announcements",
+            "rust-blog",
+            "usenix",
+            "fosdem-2026",
+        ],
+        "design_ui_ux": [
+            "w3c-wai",
+            "web-dev",
+            "nielsen-norman-group",
+            "vercel-engineering-design",
+            "josh-comeau",
+            "kevin-powell",
+            "freya-holmer",
+        ],
+    }
+    for category, ids in expected.items():
+        for source_id in ids:
+            source = sources[source_id]
+            assert source["category"] == category and source["active"]
     tiers = ["tier1_authoritative", "tier2_peer_reviewed", "tier3_community_signal"]
-    assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [10, 64, 8], strict=True))
+    assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [10, 71, 21], strict=True))
     policy = {"corroboration_required": True, "auto_promote": False, "min_corroborating_sources": 2}
     for source in data["sources"]:
         if source["trust_tier"] == tiers[-1]:
@@ -77,7 +111,7 @@ def test_community():
     for title in ["", "Help!"]:
         assert not apply({"title": title}, tiers[-1], 1.0)
     assert not apply(items[-1], tiers[-1], 0.25)
-    print("PASS: v2.2.0 schema, 10/64/8 active sources, trust weights, noise and review policy")
+    print("PASS: v2.3.0 schema, 10/71/21 active sources, trust weights, noise and review policy")
 
 
 def test_feeds():
@@ -98,6 +132,20 @@ def test_feeds():
         for xml in (atom, atom.replace('rel="alternate" ', ""), rss):
             fetch.return_value = BytesIO(xml.encode())
             assert radar["fetch_arxiv_papers"](url)[0]["url"] == url
+
+        description = "Linux kernel patch for sandbox isolation."
+        video = f"""<feed xmlns="http://www.w3.org/2005/Atom"
+            xmlns:media="http://search.yahoo.com/mrss/"><entry>
+            <title>Inside the release</title><link href="https://www.youtube.com/watch?v=fixture"/>
+            <summary/><media:group><media:description>{description}</media:description></media:group>
+            </entry></feed>"""
+        for xml in (video, video.replace("<media:group>", "").replace("</media:group>", "")):
+            fetch.return_value = BytesIO(xml.encode())
+            item, = radar["fetch_arxiv_papers"](url)
+            assert item["summary"] == description
+            score, _, _ = radar["score_text_relevance"](item["title"], item["summary"])
+            assert radar["apply_trust"](item, "tier3_community_signal", score)
+        print("PASS: YouTube Media RSS descriptions pass relevance and trust checks")
 
         with tempfile.TemporaryDirectory() as tmp:
             papers = Path(tmp) / "papers"
