@@ -2,12 +2,20 @@
 """Unified verification suite for Athena patterns (A1 source trust, A2 topic drift, A3 dual budget)."""
 from __future__ import annotations
 
+import asyncio
+import os
 import subprocess
 import sys
+import textwrap
+import time
 import unittest
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,6 +46,41 @@ class TestAthenaPatterns(unittest.TestCase):
         self.assertIn("source_trust", route_handler)
         self.assertIn("topic_drift", http_impl)
         self.assertIn("budget_phase", agent_exec)
+
+    def test_budget_transitions_and_kill_switch(self) -> None:
+        executor = REPO_ROOT / "ai-stack/local-agents/agent_executor.py"
+        source = executor.read_text(encoding="utf-8")
+        start = source.index("            if not _budget_signal_disabled:")
+        end = source.index("\n            try:", start)
+        branch = textwrap.indent(textwrap.dedent(source[start:end]), "        ")
+        namespace: dict[str, Any] = {
+            "_AI_LIB_PATH": str(REPO_ROOT / "scripts/ai/lib"), "sys": sys, "Path": Path, "os": os, "time": time, "Counter": Counter,
+            "task": SimpleNamespace(id="test"), "_watchdog_last_activity": 0,
+            "_HARD_TOOL_CALL_CEILING": 100, "_HARD_WALL_BUDGET_S": 3600,
+            "_estimate_prompt_tokens": lambda messages: 1,
+        }
+        exec("async def run(self):\n"  # noqa: S102 - local executor branch only
+             "    _budget_phase = 'ok'\n"
+             "    agent_budget_phase_counts = Counter()\n"
+             "    _budget_signal_disabled = _budget_hard_reached = False\n"
+             "    _loop_start = time.time()\n"
+             "    messages = [{'role': 'user', 'content': 'test'}]\n"
+             "    for tool_call_count in (80, 81, 95, 96):\n"
+             "        _call_messages = messages\n"
+             + branch + "\n    return _budget_hard_reached, _call_messages != messages", namespace)
+        sys.path.insert(0, str(REPO_ROOT / "scripts/ai/lib"))
+        self.addCleanup(sys.path.pop, 0)
+        import context_boundary
+        config = context_boundary.load_budget_config()
+        for enabled in (True, False):
+            emit = AsyncMock()
+            with patch("context_boundary.load_budget_config", return_value={**config, "enabled": enabled}):
+                result = asyncio.run(namespace["run"](SimpleNamespace(_emit_agent_event=emit)))
+            self.assertEqual(result, (enabled, enabled))
+            events = [(call.args[1], call.args[2]["phase"], call.args[2]["transition_count"])
+                      for call in emit.await_args_list]
+            self.assertEqual(events, [("agent_budget_phase", "soft", 1),
+                                      ("agent_budget_phase", "hard", 1)] if enabled else [])
 
     def test_a4_metrics_and_budget_phase_live_wiring(self) -> None:
         metrics_py = (REPO_ROOT / "ai-stack/mcp-servers/hybrid-coordinator/core/metrics.py").read_text(encoding="utf-8")
