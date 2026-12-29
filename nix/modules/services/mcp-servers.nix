@@ -2995,6 +2995,11 @@ in {
             ${config.services.aiOncalld.triageStatusFile} r,
             /run/aq-network-policy/health.json r,
 
+            / r,
+            /sys/class/power_supply/ r,
+            /etc/aq-activation/deployment-id r,
+            /nix/store/*-coreutils-full-*/bin/coreutils rix,
+
             # Nix store
             /nix/store/** r,
             /nix/store/**/*.so* mr,
