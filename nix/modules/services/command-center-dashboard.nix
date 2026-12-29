@@ -557,6 +557,7 @@ in {
           SYSTEMCTL_BIN = "${pkgs.systemd}/bin/systemctl";
           NFT_BIN = "${pkgs.nftables}/bin/nft";
           NFT_PRIVILEGED_BIN = "${nftDashboard}/bin/aq-nft-dashboard";
+          OUROS_NETWATCH_BIN = "${config.mySystem.security.netwatch.package}/bin/ouros-netwatch";
           CSCLI_BIN = "${pkgs.crowdsec}/bin/cscli";
           CSCLI_DECISION_DELETE_BIN = "${crowdsecDecisionDelete}/bin/aq-crowdsec-decision-delete";
           IPTABLES_BIN = "${pkgs.iptables}/bin/iptables";
