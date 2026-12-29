@@ -8548,8 +8548,12 @@ async function loadFirewallRules() {
   const el = document.getElementById("fwRulesDetails");
   const badge = document.getElementById("fwRulesBadge");
   if (!el) return;
-  if (!d) {
-    el.innerHTML = fwRow("Status", "Unavailable", "warn");
+  if (!d || d.available === false) {
+    if (badge) {
+      badge.textContent = "Unavailable";
+      badge.className = "card-badge badge-warn";
+    }
+    el.innerHTML = fwRow("Status", d?.error || "Firewall status unavailable", "warn");
     return;
   }
   const rules = d.rules || "";

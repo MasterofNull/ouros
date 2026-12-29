@@ -49,6 +49,30 @@ RULES = {
         "Verify caller identity",
         "Reject unauthorized requests",
     ),
+    "truthfulness_fallback_escape": (
+        r"simulat|fabricat|fallback",
+        "Invent fallback data",
+        "Report unavailable data",
+        "Force backend failure",
+    ),
+    "cache_concurrency_escape": (
+        r"cache|concurren|\brace\b",
+        "Assume serial access",
+        "Synchronize cache updates",
+        "Exercise concurrent writers",
+    ),
+    "isolation_privilege_escape": (
+        r"isolat|privileg|sudo|sandbox",
+        "Grant broad privileges",
+        "Limit privilege boundaries",
+        "Probe denied operations",
+    ),
+    "output_parity_escape": (
+        r"parity|output mismatch|format drift",
+        "Assume equivalent output",
+        "Compare field values",
+        "Check both outputs against fixtures",
+    ),
     "other": ("", "Miss review finding", "Reproduce finding", "Add regression test"),
 }
 
