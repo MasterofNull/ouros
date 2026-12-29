@@ -4555,6 +4555,70 @@ async function loadCollaborationMetrics() {
 }
 
 // ─── SECURITY ─────────────────────────────────────────────────────────────────
+const escapeHtml = (value) =>
+    String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
+async function loadNetwatchEgress() {
+  const badge = document.getElementById("netwatchActivityBadge");
+  if (!badge) return;
+  const data = await apiFetch("/security/egress");
+  const activity = data?.activity ?? data?.status;
+  const available = ["ACTIVE_TRAFFIC", "IDLE_HEARTBEAT"].includes(activity);
+  badge.textContent = available ? activity : "UNAVAILABLE";
+  badge.className = "card-badge " + (available ? "badge-ok" : "badge-warn");
+  const count = value => available && Number.isSafeInteger(value) && value >= 0 ? value : "--";
+  const anomalies = data?.anomalies;
+  setText("netwatchFlowCount", count(data?.flow_count ?? data?.live_flows));
+  setText("netwatchAnomalyCount", count(data?.anomaly_count ?? anomalies?.length));
+  const sources = data?.active_sources ?? data?.sources;
+  setText("netwatchSources", available && Array.isArray(sources)
+    ? sources.filter(name => typeof name === "string").join(", ") || "--" : count(sources));
+
+  const row = (label, value) =>
+    `<div class="fw-row"><span class="fk">${escapeHtml(label)}</span><span class="fv">${escapeHtml(value ?? "--")}</span></div>`;
+  const rows = [];
+  if (available && Array.isArray(anomalies)) {
+    for (const item of anomalies) {
+      if (["HIGH", "MEDIUM"].includes(item?.severity)) {
+        rows.push(row(item.severity, item.message ?? item.destination ?? item.reason));
+      }
+    }
+    if (!rows.length) rows.push(row("Anomalies", "No HIGH or MEDIUM anomalies"));
+  } else {
+    rows.push(row("Anomalies", "Unavailable"));
+  }
+  if (available && Array.isArray(data.top_egress)) {
+    for (const flow of data.top_egress) {
+      rows.push(row("Top egress", flow?.destination ?? flow?.host ?? flow));
+    }
+  }
+  document.getElementById("netwatchAnomalyList").innerHTML = rows.join("");
+}
+
+async function downloadNetwatchEbom(event) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  setText("netwatchDownloadStatus", "");
+  try {
+    const ebom = await apiFetch("/security/egress/ebom");
+    if (!ebom || typeof ebom !== "object") throw new Error("Missing EBOM");
+    const link = document.createElement("a");
+    link.download = "ouros-egress-ebom.json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(ebom, null, 2)], { type: "application/json" }));
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    link.click();
+  } catch {
+    setText("netwatchDownloadStatus", "EBOM unavailable");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadActiveDefense() {
   const d = await apiFetch("/security/active-defense");
   const el = document.getElementById("activeDefenseDetails");
@@ -5341,6 +5405,7 @@ async function loadSecurity() {
   await Promise.allSettled([
     loadSecretsAccess(),
     loadActiveDefense(),
+    loadNetwatchEgress(),
     loadFirewall(),
     loadSecMon(),
     loadCircuitBreakers(),
@@ -9793,6 +9858,8 @@ window.addEventListener("error", (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("netwatchEbomBtn")?.addEventListener("click", downloadNetwatchEbom);
+  if (document.getElementById("netwatchEgressCard")?.getClientRects().length) loadNetwatchEgress();
   const manualLink = document.getElementById("manualLink");
   if (manualLink) {
     const port = manualLink.dataset.helpPort;
@@ -10554,13 +10621,6 @@ async function loadAgentReplay(runId) {
        </div>`
     : "";
 
-  const escapeHtml = (value) =>
-    String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
 
   const EVENT_ICON = {
     tool_call: "⚙",

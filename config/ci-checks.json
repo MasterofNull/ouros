@@ -1439,6 +1439,7 @@
         "scripts/testing/test-dashboard-insights-report-cache.py",
         "scripts/testing/test-dashboard-layered-health-precedence.py",
         "scripts/testing/test-dashboard-loop-status-fallback.py",
+        "scripts/testing/test-dashboard-netwatch-ui.py",
         "scripts/testing/test-dashboard-no-false-values.py",
         "scripts/testing/test-dashboard-onclick-exports.py",
         "scripts/testing/test-dashboard-orchestration-events.py",
@@ -1454,6 +1455,7 @@
       ],
       "needs": [
         "python3",
+        "node",
         "git"
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
@@ -1473,6 +1475,7 @@
         "scripts/testing/test-dashboard-insights-report-cache.py",
         "scripts/testing/test-dashboard-layered-health-precedence.py",
         "scripts/testing/test-dashboard-loop-status-fallback.py",
+        "scripts/testing/test-dashboard-netwatch-ui.py",
         "scripts/testing/test-dashboard-no-false-values.py",
         "scripts/testing/test-dashboard-onclick-exports.py",
         "scripts/testing/test-dashboard-orchestration-events.py",
