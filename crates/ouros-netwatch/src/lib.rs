@@ -124,6 +124,11 @@ fn value(s: &mut &str, key: &str, m: &mut Fields, depth: u8) -> Option<()> {
     }
     Some(())
 }
+fn is_trusted_store_binary(path: &str) -> bool {
+    (path.starts_with("/nix/store/") || path.starts_with("/run/current-system/"))
+        && !path.split('/').any(|s| s == "..")
+}
+
 fn external(ip: &str) -> bool {
     match ip.parse::<std::net::IpAddr>() {
         Ok(std::net::IpAddr::V4(v)) => !v.is_loopback() && !v.is_unspecified(),
@@ -188,7 +193,11 @@ pub fn parse(line: &str, tetragon: bool) -> Option<Flow> {
         dst_port: field("dst_port").parse().unwrap_or_default(),
         bytes_out: field("bytes_out").parse().unwrap_or_default(),
         action: field("action"),
-        path: field("path"),
+        path: if tetragon {
+            field("path")
+        } else {
+            String::new()
+        },
         ..Default::default()
     };
     if tetragon {
@@ -227,7 +236,7 @@ pub fn parse(line: &str, tetragon: bool) -> Option<Flow> {
         return None;
     }
     f.is_external = if f.dst_ip.is_empty() {
-        !f.dst_host.is_empty() && f.dst_host != "localhost"
+        external(&f.dst_host)
     } else {
         external(&f.dst_ip)
     };
@@ -312,19 +321,22 @@ pub fn audit(
             .file_name()
             .and_then(|x| x.to_str())
             .unwrap_or_default();
-        if let ["", "proc", pid, "cmdline" | "comm"] = f
-            .path
-            .split('/')
-            .enumerate()
-            .filter_map(|(i, x)| (i == 0 || (!x.is_empty() && x != ".")).then_some(x))
-            .collect::<Vec<_>>()
-            .as_slice()
-        {
+        let mut segments = Vec::new();
+        if f.path.starts_with('/') {
+            for part in f.path.split('/') {
+                match part {
+                    "" | "." => (),
+                    ".." => {
+                        segments.pop();
+                    }
+                    _ => segments.push(part),
+                }
+            }
+        }
+        if let ["proc", pid, "cmdline" | "comm"] = segments.as_slice() {
             if !pid.is_empty()
                 && pid.bytes().all(|x| x.is_ascii_digit())
-                && (!(f.binary.starts_with("/nix/store/")
-                    || f.binary.starts_with("/run/current-system/"))
-                    || f.binary.split('/').any(|x| x == "..")
+                && (!is_trusted_store_binary(&f.binary)
                     || !matches!(
                         name,
                         "ps" | "top"
@@ -341,11 +353,14 @@ pub fn audit(
         }
         if !f.is_external
             || f.binary.is_empty()
-            || matches!(f.action.as_str(), "deny" | "block" | "reject")
+            || matches!(
+                f.action.to_ascii_lowercase().as_str(),
+                "deny" | "block" | "reject"
+            )
         {
             continue;
         }
-        if !f.binary.starts_with("/nix/store/") && !f.binary.starts_with("/run/current-system/") {
+        if !is_trusted_store_binary(&f.binary) {
             emit(Rule::NonStoreExecEgress)
         }
         if baseline.is_some_and(|b| !b.contains(dst) && !b.contains(&f.dst_host)) {
@@ -452,4 +467,36 @@ fn rules() {
         assert!(a.iter().any(|x| x.rule == rule))
     }
     assert_eq!(b["/tmp/a"].destinations.len(), 1)
+}
+
+#[test]
+fn review_cases() {
+    for host in ["127.0.0.1", "LOCALHOST"] {
+        let flow = parse(
+            &format!(r#"{{"process":"/tmp/a","dst_host":"{host}"}}"#),
+            false,
+        )
+        .unwrap();
+        assert!(!flow.is_external);
+    }
+    let mut flow = parse(
+        r#"{"process":{"path":"/nix/store/../../../tmp/malware"},"dst_ip":"192.0.2.1"}"#,
+        false,
+    )
+    .unwrap();
+    assert_eq!(flow.path, "");
+    assert_eq!(flow.binary, "/nix/store/../../../tmp/malware");
+    assert!(audit(std::slice::from_ref(&flow), None, 6)
+        .0
+        .iter()
+        .any(|x| x.rule == Rule::NonStoreExecEgress));
+    flow.action = "DENY".into();
+    assert!(audit(std::slice::from_ref(&flow), None, 6).1.is_empty());
+    for path in ["/proc/12/task/../cmdline", "/tmp/../proc/12/cmdline"] {
+        flow.path = path.into();
+        assert!(audit(std::slice::from_ref(&flow), None, 6)
+            .0
+            .iter()
+            .any(|x| x.rule == Rule::UnusualProcAccess));
+    }
 }

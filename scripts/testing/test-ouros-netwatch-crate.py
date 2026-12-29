@@ -10,9 +10,11 @@ subprocess.run(["cargo", "test", "-p", "ouros-netwatch"], cwd=root, check=True)
 with tempfile.TemporaryDirectory() as directory:
     log = Path(directory) / "events"
     log.write_text(json.dumps({"process": "/opt/non-store-bin", "dst_ip": "192.0.2.1"}), encoding="utf-8")
+    empty_tet = Path(directory) / "empty-tetragon.jsonl"
+    empty_tet.write_text("", encoding="utf-8")
     report = json.loads(subprocess.check_output([
         "cargo", "run", "--quiet", "-p", "ouros-netwatch", "--", "--json", "--ebom",
-        "--opensnitch-log", str(log)
+        "--opensnitch-log", str(log), "--tetragon-log", str(empty_tet)
     ], cwd=root))
     assert report["schema_version"] == "ouros.netwatch.v1"
     assert report["ebom"][0]["connections"] == 1

@@ -26,21 +26,60 @@ Bounded pure-`std` Rust crate delegated to Codex (`--role implement --mode edit`
 - `bash scripts/governance/tier0.d/check-ci-test-coverage.sh` — PASS
 - Live host run (`ouros-netwatch --live-proc --json`): parsed `1,471` live kernel TCP/UDP sockets cleanly (`schema_version: "ouros.netwatch.v1"`).
 
-Round 2 checks
+Round 3 checks
 
 ```text
 cargo test -p ouros-netwatch
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-cargo clippy -p ouros-netwatch --all-targets -- -D warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s
-cargo fmt -p ouros-netwatch --check
-bash scripts/governance/tier0.d/check-ci-test-coverage.sh
-[tier0.d/check-ci-test-coverage] PASS (1028 tests: 940 declared, 88 exempt)
-python3 scripts/testing/test-ouros-netwatch-crate.py
-PASS (4/4 Cargo tests + OpenSnitch eBOM smoke + explicit missing --tetragon-log fail-closed)
-```
 
-Formatting, Clippy, Rust tests, CI coverage, and the updated Python integration test (verifying both OpenSnitch eBOM parsing and fail-closed exit 1 on an explicit missing `--tetragon-log`) all passed.
+running 5 tests
+test hardened ... ok
+test missing ... ok
+test review_cases ... ok
+test sockets ... ok
+test rules ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit 0
+cargo clippy -p ouros-netwatch --all-targets -- -D warnings
+exit 0
+cargo fmt -p ouros-netwatch --check
+exit 0
+python3 scripts/testing/test-ouros-netwatch-crate.py
+
+running 5 tests
+test missing ... ok
+test hardened ... ok
+test review_cases ... ok
+test sockets ... ok
+test rules ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit 0
+python3 -m py_compile scripts/testing/test-ouros-netwatch-crate.py
+exit 0
+```
 
 ## Rollback Plan
 Remove `"crates/ouros-netwatch"` from `Cargo.toml`, restore `Cargo.lock`, archive `crates/ouros-netwatch/` and `scripts/testing/test-ouros-netwatch-crate.py`, and remove its entry from `config/ci-checks.json`.
