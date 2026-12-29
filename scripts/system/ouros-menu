@@ -90,7 +90,7 @@ menu_power_tools() {
       read -r -n 1 -s -p "Press any key to close..." || true
       ;;
     *"btop"*)        exec btop ;;
-    *"lazygit"*)     exec lazygit -p "${REPO_ROOT:-/home/hyperd/Documents/NixOS-Dev-Quick-Deploy}" ;;
+    *"lazygit"*)     exec lazygit -p "${REPO_ROOT:-$HOME/Documents/ouros}" ;;
     *"lazydocker"*)
       export DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}"
       [[ -S "${DOCKER_HOST#unix://}" ]] || export DOCKER_HOST="unix:///run/podman/podman.sock"
