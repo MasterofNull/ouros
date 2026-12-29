@@ -64,6 +64,7 @@ let
     pkgs.gobject-introspection.out
     pkgs.libdbusmenu-gtk3.out
   ];
+  helpCenterPort = lib.attrByPath ["mySystem" "services" "helpCenter" "port"] 8890 systemConfig;
   portRegistry = lib.attrByPath ["mySystem" "ports"] defaultPortRegistry systemConfig;
   getRegistryPort = portName:
     lib.attrByPath [portName]
@@ -604,6 +605,14 @@ in {
   # Launchers + seed-once COSMIC top-bar & dock dev customization (Slice D+E).
   # Guarded by sentinel files so later user tweaks are never overwritten.
   xdg.desktopEntries = {
+    ouros-help-center = {
+      name = "Ouros System & User Manual";
+      comment = "Interactive Ouros User Manual, System Guides, and Training Center";
+      exec = "xdg-open http://127.0.0.1:${toString helpCenterPort}";
+      icon = "ouros";
+      terminal = false;
+      categories = ["Documentation" "System"];
+    };
     aq-command-center = {
       name = "Ouros AI Command Center";
       comment = "Local AI Stack Command Center Dashboard & Model Manager";
