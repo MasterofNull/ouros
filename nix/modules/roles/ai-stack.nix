@@ -3456,6 +3456,7 @@ in {
           ];
           ReadWritePaths = [
             mutableRsiDir
+            "-${cfg.mcpServers.repoPath}/.agent/memory"
             "${cfg.mcpServers.repoPath}/.agent/collaboration/a2a-events.jsonl"
             "${cfg.mcpServers.repoPath}/.agent/collaboration/a2a-events-fallback.jsonl"
           ];
