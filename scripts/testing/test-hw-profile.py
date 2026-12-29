@@ -20,7 +20,7 @@ from types import ModuleType
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "deploy" / "aq-hw-profile"
 HOST_CLASSES_DIR = REPO_ROOT / "nix" / "modules" / "host-classes"
-BRANDING_NIX = REPO_ROOT / "nix" / "modules" / "core" / "ouros-branding.nix"
+CLI_NIX = REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix"
 ACTIVATION_MANIFEST = REPO_ROOT / "config" / "activation-manifest.json"
 
 
@@ -229,8 +229,8 @@ class TestHwProfileTiers(unittest.TestCase):
         script_text = SCRIPT_PATH.read_text(encoding="utf-8")
         self.assertIn("# aq-usage-hook", script_text)
 
-        branding_text = BRANDING_NIX.read_text(encoding="utf-8")
-        self.assertIn("aq-hw-profile", branding_text)
+        cli_text = CLI_NIX.read_text(encoding="utf-8")
+        self.assertIn("aq-hw-profile", cli_text)
 
         manifest = json.loads(ACTIVATION_MANIFEST.read_text(encoding="utf-8"))
         entrypoints = {entry.get("entrypoint") for entry in manifest.get("features", [])}

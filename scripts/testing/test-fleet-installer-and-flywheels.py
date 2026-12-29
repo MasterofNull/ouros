@@ -18,11 +18,12 @@ FLYWHEELS_CLI = REPO_ROOT / "scripts" / "ai" / "aq-flywheels"
 AUTONOMY_CLI = REPO_ROOT / "scripts" / "ai" / "aq-autonomy"
 FLEET_MODULE = REPO_ROOT / "nix" / "modules" / "services" / "fleet-gitops.nix"
 SERVICES_DEFAULT = REPO_ROOT / "nix" / "modules" / "services" / "default.nix"
-BRANDING_MODULE = REPO_ROOT / "nix" / "modules" / "core" / "ouros-branding.nix"
+CLI_MODULE = REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix"
 TOUCHED_NIX_FILES = [
     FLEET_MODULE,
     SERVICES_DEFAULT,
-    BRANDING_MODULE,
+    CLI_MODULE,
+    CLI_MODULE.with_name("ouros-branding.nix"),
 ]
 
 
@@ -69,11 +70,11 @@ class TestFleetInstallerAndFlywheels(unittest.TestCase):
         self.assertTrue(FLEET_MODULE.is_file(), f"Missing {FLEET_MODULE}")
         self.assertIn("./fleet-gitops.nix", SERVICES_DEFAULT.read_text(encoding="utf-8"))
 
-        branding_text = BRANDING_MODULE.read_text(encoding="utf-8")
-        self.assertIn("scripts/deploy/aq-install-remote", branding_text)
-        self.assertIn('$out/bin/aq-install-remote', branding_text)
-        self.assertIn("scripts/ai/aq-flywheels", branding_text)
-        self.assertIn('$out/bin/aq-flywheels', branding_text)
+        cli_text = CLI_MODULE.read_text(encoding="utf-8")
+        self.assertIn("scripts/deploy/aq-install-remote", cli_text)
+        self.assertIn('$out/bin/aq-install-remote', cli_text)
+        self.assertIn("scripts/ai/aq-flywheels", cli_text)
+        self.assertIn('$out/bin/aq-flywheels', cli_text)
 
     def test_install_remote_plan_json_and_safety_gate(self) -> None:
         proc = _run_py(

@@ -1423,9 +1423,11 @@
       "paths": [
         "dashboard.html",
         "assets/dashboard.js",
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/run-test-group.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
+        "scripts/testing/test-dashboard-apparmor-rules.py",
         "scripts/testing/test-dashboard-approval-inbox.py",
         "scripts/testing/test-dashboard-cockpit-steering.py",
         "scripts/testing/test-dashboard-command-center-graph-payloads.py",
@@ -1438,7 +1440,7 @@
         "scripts/testing/test-dashboard-insights-report-cache.py",
         "scripts/testing/test-dashboard-layered-health-precedence.py",
         "scripts/testing/test-dashboard-loop-status-fallback.py",
-        "scripts/testing/test-dashboard-netwatch-api.py",
+        "scripts/testing/test-dashboard-netwatch-ui.py",
         "scripts/testing/test-dashboard-no-false-values.py",
         "scripts/testing/test-dashboard-onclick-exports.py",
         "scripts/testing/test-dashboard-orchestration-events.py",
@@ -1450,16 +1452,20 @@
         "scripts/testing/test-dashboard-security-scan-automation.py",
         "scripts/testing/test-dashboard-sota-cards.py",
         "scripts/testing/test-dashboard-testing-execution.py",
-        "scripts/testing/test-dashboard-workflow-graphs.py"
+        "scripts/testing/test-dashboard-workflow-graphs.py",
+        "scripts/testing/test-dashboard-netwatch-api.py"
       ],
       "needs": [
         "python3",
+        "node",
         "git"
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ui-wave1-card-wiring.py",
         "scripts/testing/test-dashboard-agent-replay.py",
         "scripts/testing/test-dashboard-ai-metrics-switchboard-local-runtime.py",
+        "scripts/testing/test-dashboard-apparmor-rules.py",
         "scripts/testing/test-dashboard-approval-inbox.py",
         "scripts/testing/test-dashboard-cockpit-steering.py",
         "scripts/testing/test-dashboard-command-center-graph-payloads.py",
@@ -1472,7 +1478,7 @@
         "scripts/testing/test-dashboard-insights-report-cache.py",
         "scripts/testing/test-dashboard-layered-health-precedence.py",
         "scripts/testing/test-dashboard-loop-status-fallback.py",
-        "scripts/testing/test-dashboard-netwatch-api.py",
+        "scripts/testing/test-dashboard-netwatch-ui.py",
         "scripts/testing/test-dashboard-no-false-values.py",
         "scripts/testing/test-dashboard-onclick-exports.py",
         "scripts/testing/test-dashboard-orchestration-events.py",
@@ -1484,7 +1490,8 @@
         "scripts/testing/test-dashboard-security-scan-automation.py",
         "scripts/testing/test-dashboard-sota-cards.py",
         "scripts/testing/test-dashboard-testing-execution.py",
-        "scripts/testing/test-dashboard-workflow-graphs.py"
+        "scripts/testing/test-dashboard-workflow-graphs.py",
+        "scripts/testing/test-dashboard-netwatch-api.py"
       ]
     },
     {
@@ -2095,6 +2102,7 @@
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/aq-dr-drill",
         "scripts/testing/test-foundation-c-confinement.py",
         "scripts/testing/test-greenlight-gating.py"
@@ -2131,6 +2139,7 @@
         "scripts/testing/test-domain-router.py",
         "scripts/testing/test-dr-drill.py",
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
+        "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/test-durable-journal.py",
         "scripts/testing/test-durable-reservation.py",
         "scripts/testing/test-durable-sweeper.py",
@@ -2287,6 +2296,7 @@
         "scripts/ai/aq-model-adopt",
         "dashboard/backend/api/routes/models.py",
         "nix/modules/core/ouros-branding.nix",
+        "nix/modules/core/ouros-cli.nix",
         "scripts/testing/test-model-bench-and-adopt.py",
         "LICENSE",
         "NOTICE",
@@ -2372,6 +2382,11 @@
       "id": "tests-misc-n-r",
       "cmd": "scripts/testing/run-test-group.py tests-misc-n-r",
       "paths": [
+        "nix/modules/security/netwatch.nix",
+        "nix/modules/security/default.nix",
+        "crates/ouros-netwatch/**",
+        "Cargo.toml",
+        "Cargo.lock",
         "CITATION.cff",
         "scripts/system/ouros-credits",
         "config/acquire-catalog.json",
@@ -2390,9 +2405,11 @@
         "scripts/testing/test-noaction-intervention.py",
         "scripts/testing/test-observability-alert-spine.py",
         "scripts/testing/test-ouros-doctor-report.py",
+        "scripts/testing/test-ouros-netwatch-crate.py",
         "scripts/testing/test-ouros-cli.py",
         "scripts/testing/test-observability-service-graph.py",
         "scripts/testing/test-offloading-context-remediation-implementation.py",
+        "scripts/testing/test-netwatch-nix-module.py",
         "scripts/testing/test-oncalld-nix-module.py",
         "scripts/testing/test-oneshot-no-restart.py",
         "scripts/testing/test-operational-perspective.py",
@@ -2530,6 +2547,7 @@
         "scripts/deploy/aq-hw-profile",
         "nix/hosts/_example/*.nix.sample",
         "nix/modules/core/ouros-branding.nix",
+        "nix/modules/core/ouros-cli.nix",
         "scripts/testing/test-ouros-init-hw-agnostic.py",
         "CITATION.cff",
         "flake.nix",
@@ -2553,6 +2571,7 @@
       ],
       "needs": [
         "python3",
+        "cargo",
         "git"
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
@@ -2570,10 +2589,12 @@
         "scripts/testing/test-noaction-intervention.py",
         "scripts/testing/test-observability-alert-spine.py",
         "scripts/testing/test-ouros-doctor-report.py",
+        "scripts/testing/test-ouros-netwatch-crate.py",
         "scripts/testing/test-ouros-cli.py",
         "scripts/testing/test-observability-service-graph.py",
         "scripts/testing/test-offloading-context-remediation-implementation.py",
         "scripts/testing/test-oncall-rebuild-guard.py",
+        "scripts/testing/test-netwatch-nix-module.py",
         "scripts/testing/test-oncalld-nix-module.py",
         "scripts/testing/test-oneshot-no-restart.py",
         "scripts/testing/test-operational-perspective.py",
@@ -3559,7 +3580,7 @@
     {
       "script": "scripts/testing/test-agent-status-integration.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): \u274c Some tests failed, tracked in backlog"
+      "reason": "fails on main (rc=1): ❌ Some tests failed, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-ai-coordinator.py",
@@ -3569,7 +3590,7 @@
     {
       "script": "scripts/testing/test-ai-insights-dashboard.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-insights-roadmap-surfaces.py",
@@ -3579,7 +3600,7 @@
     {
       "script": "scripts/testing/test-ai-service-health-monitoring.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-stack-health.sh",
@@ -3644,7 +3665,7 @@
     {
       "script": "scripts/testing/test-chat-intent.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): FAIL  single word 'hello' \u2192 agentic (conservative default), tracked in backlog"
+      "reason": "fails on main (rc=1): FAIL  single word 'hello' → agentic (conservative default), tracked in backlog"
     },
     {
       "script": "scripts/testing/test-check-mcp-health-defaults.sh",
@@ -3849,7 +3870,7 @@
     {
       "script": "scripts/testing/test-llm-router-integration.py",
       "class": "known-failing",
-      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '\u2717 FAIL'). Needs a routing-policy decision, then conversion to real asserts"
+      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '✗ FAIL'). Needs a routing-policy decision, then conversion to real asserts"
     },
     {
       "script": "scripts/testing/test-local-agent-offline-resilience.py",

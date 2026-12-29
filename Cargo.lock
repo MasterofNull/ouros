@@ -17,3 +17,7 @@ version = "0.1.0"
 [[package]]
 name = "ouros-live-flush"
 version = "0.1.0"
+
+[[package]]
+name = "ouros-netwatch"
+version = "0.1.0"

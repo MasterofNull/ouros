@@ -3,7 +3,7 @@
 # Anti-pattern guarded: a consumer (aq-workspace subcommand, ouros-menu entry, shell.qml)
 # calls a CLI that is absent on disk or not packaged/on PATH on the deployed system.
 #   1. aq-workspace research|skills|skill-audit|sandbox|hud targets exist and are packaged
-#      (ouros-branding.nix "$out/bin/<name>", ai-stack.nix writeShellScriptBin, or scripts/ai/ on sessionPath).
+#      (ouros-cli.nix or ouros-branding.nix "$out/bin/<name>", ai-stack.nix writeShellScriptBin, or scripts/ai/ on sessionPath).
 #   2. ouros-menu aq-*/ouros-* tools exist; unguarded unpackaged = FAIL, `command -v` guarded = WARN.
 #   3. nix/home/base.nix shell.qml pins telemetryBin via the Nix store path; no bare
 #      ouros-quickshell-telemetry invocations inside shell.qml.
@@ -14,6 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${CONSUMER_SYNC_ROOT:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
 WORKSPACE="scripts/ai/aq-workspace"
 MENU="scripts/system/ouros-menu"
+CLI_MOD="nix/modules/core/ouros-cli.nix"
 BRANDING="nix/modules/core/ouros-branding.nix"
 BASE_NIX="nix/home/base.nix"
 FAILURES=0
@@ -24,7 +25,11 @@ warn() { echo "WARN: $1 | $2 | $3" >&2; }
 is_packaged() {
     local name="$1" path="${2:-}"
     case "$path" in scripts/ai/*) return 0 ;; esac   # scripts/ai is on home.sessionPath
-    grep -Fq "bin/${name}\"" "$ROOT/$BRANDING" 2>/dev/null && return 0
+    local module
+    for module in "$CLI_MOD" "$BRANDING"; do
+        [ -f "$ROOT/$module" ] || continue
+        grep -Fq "bin/${name}\"" "$ROOT/$module" && return 0
+    done
     grep -Eq "writeShellScriptBin \"${name}\"" -r "$ROOT/nix" 2>/dev/null && return 0
     return 1
 }
@@ -49,8 +54,8 @@ if [ -f "$ROOT/$WORKSPACE" ]; then
             fail "$WORKSPACE:$lineno" "cli-missing-on-disk: '$rel' invoked by aq-workspace does not exist" \
                  "create $rel or point the subcommand at the real script"
         elif ! is_packaged "$name" "$rel"; then
-            fail "$WORKSPACE:$lineno" "cli-not-packaged: '$name' is not installed by $BRANDING and not under scripts/ai (sessionPath)" \
-                 "add: install -m 0755 \${../../../$rel} \"\$out/bin/$name\" to $BRANDING"
+            fail "$WORKSPACE:$lineno" "cli-not-packaged: '$name' is not installed by $CLI_MOD or $BRANDING and not under scripts/ai (sessionPath)" \
+                 "add: install -m 0755 \${../../../$rel} \"\$out/bin/$name\" to $CLI_MOD"
         fi
     done < <(awk '
         /^  (hud|research|skills|skill-audit|sandbox)(\||\))/ { arm = 1 }
@@ -84,10 +89,10 @@ if [ -f "$ROOT/$MENU" ]; then
             elif ! is_packaged "$name" "$rel"; then
                 if [ "$guarded" -eq 1 ]; then
                     warn "$MENU:$lineno" "cli-not-packaged (guarded by command -v): '$name' ($rel) not installed" \
-                         "package it: install -m 0755 \${../../../$rel} \"\$out/bin/$name\" in $BRANDING"
+                         "package it: install -m 0755 \${../../../$rel} \"\$out/bin/$name\" in $CLI_MOD"
                 else
                     fail "$MENU:$lineno" "cli-not-packaged: '$name' ($rel) invoked unguarded but not installed" \
-                         "add install line to $BRANDING or guard with command -v"
+                         "add install line to $CLI_MOD or guard with command -v"
                 fi
             fi
         done < <(printf '%s\n' "$text" | grep -Eo '\b(aq|ouros)-[a-z0-9-]+\b' | grep -Ev '^ouros-menu$' | sort -u)
