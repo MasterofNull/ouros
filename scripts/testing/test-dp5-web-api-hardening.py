@@ -24,6 +24,8 @@ class Hardening(unittest.TestCase):
         }
         cases = [
             (headers, "127.0.0.1", ""),
+            (headers, {"listen": "127.0.0.1:8080"}, ""),
+            (headers, {"listen": "[::1]:8080"}, ""),
             ({}, "::1", "Content-Security-Policy"),
             ({}, "::1", "nosniff"),
             (dict(headers, **{"Access-Control-Allow-Origin": "*",

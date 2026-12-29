@@ -30,7 +30,7 @@ def main() -> int:
     except (ValueError, OSError) as error:
         parser.error(str(error))
 
-    pattern = r"\b(breaking|removed|deprecated|renamed|defaults? (?:have |has )?changed|changed (?:the )?defaults?)\b"
+    pattern = r"\b(breaking|remove|removes|removed|drop|drops|dropped|deprecated|renamed|defaults? (?:have |has )?changed|changed (?:the )?defaults?)\b"
     notices = [line for line in notes.splitlines() if re.search(pattern, line, re.I)]
     removed = sorted(old - new)
     report = {

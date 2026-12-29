@@ -43,6 +43,10 @@ def main() -> int:
                 errors.append("Missing AppArmor profile body")
             if re.search(r"\bunconfined\b|\bchange_profile\b|\\\s*\n", profile):
                 errors.append("Unsafe or unsupported AppArmor transition")
+            if re.search(r"\bflags\s*=\s*\([^)]*\bcomplain\b", profile):
+                errors.append("Unsafe AppArmor complain flag")
+            if re.search(r"(?:^|[{,])\s*(?:allow\s+)?(?:file|capability)\s*,", profile, re.M):
+                errors.append("Blanket AppArmor permission")
             for mode in re.findall(r"\b([a-zA-Z]*x[a-zA-Z]*)\b(?=\s*(?:,|->)|\s+[\"/])", profile):
                 if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
                     errors.append(f"Disallowed AppArmor execution mode {mode}")

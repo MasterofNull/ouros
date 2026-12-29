@@ -3,6 +3,7 @@
 import argparse
 import ipaddress
 import json
+import re
 from pathlib import Path
 
 
@@ -52,6 +53,10 @@ def check_bindings(config: dict, errors: list[str]) -> None:
             continue
         if not isinstance(host, str):
             raise ValueError(f"invalid {key}")
+        host = host.strip()
+        endpoint = re.fullmatch(r"(?:\[([^\]]+)\]|([^:]+)):[0-9]+", host)
+        if endpoint:
+            host = endpoint.group(1) or endpoint.group(2)
         try:
             local = ipaddress.ip_address(host.strip()).is_loopback
         except ValueError:

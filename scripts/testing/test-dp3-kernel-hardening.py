@@ -25,15 +25,21 @@ class Hardening(unittest.TestCase):
                     unit.write_text(unit.read_text() + "NoNewPrivileges=true\n")
                 rule = mode if " " in mode else f"/bin/tool {mode}"
                 profile.write_text(f"profile sample {{ {rule}, }}")
-                result = subprocess.run(["scripts/security/ouros-confinement-profile-check",
+                self.check_profile(unit, profile, violation)
+            for declaration in ("flags=(complain) { /bin/tool ix, }", "{ file, }", "{ capability, }"):
+                profile.write_text("profile sample " + declaration)
+                self.check_profile(unit, profile, "AppArmor")
+
+    def check_profile(self, unit: Path, profile: Path, violation: str) -> None:
+        result = subprocess.run(["scripts/security/ouros-confinement-profile-check",
                                          "--unit-file", unit, "--apparmor", profile, "--json"],
                                         check=False, capture_output=True, text=True)
-                self.assertEqual(result.returncode, int(bool(violation)), result.stderr)
-                errors = json.loads(result.stdout)["violations"]
-                if violation:
-                    self.assertIn(violation, str(errors))
-                else:
-                    self.assertEqual(errors, [])
+        self.assertEqual(result.returncode, int(bool(violation)), result.stderr)
+        errors = json.loads(result.stdout)["violations"]
+        if violation:
+            self.assertIn(violation, str(errors))
+        else:
+            self.assertEqual(errors, [])
 
 
 if __name__ == "__main__":

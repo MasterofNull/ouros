@@ -37,7 +37,8 @@ def main() -> int:
             name = path.relative_to(args.rules_dir).as_posix()
             data = path.read_bytes()
             content = data.decode("utf-8")
-            if any(re.search(r"/home/|/Users/|(?<![A-Za-z0-9_-])(?:sk-|ghp_|AKIA)", value)
+            if any(re.search(r"/home/|/Users/|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+                             r"|(?<![A-Za-z0-9_-])(?:sk-|ghp_|github_pat_|gho_|ghs_|AKIA|xox[baprs]-)", value)
                    for value in (content, name)):
                 return fail("Secret or private path detected")
             rules[name] = content

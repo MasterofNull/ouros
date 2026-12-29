@@ -30,7 +30,7 @@ class Commons(unittest.TestCase):
                 self.assertEqual(manifest["license"], license_id)
                 self.assertEqual(manifest["sha256"][rule.name], hashlib.sha256(rule.read_bytes()).hexdigest())
             self.assertEqual(subprocess.run([*command, "GPL"], check=False).returncode, 1)
-            for marker in ("/home/", "/Users/", "sk-", "ghp_", "AKIA"):
+            for marker in ("/home/", "/Users/", "sk-", "ghp_", "AKIA", "github_pat_", "-----BEGIN PRIVATE KEY-----"):
                 rule.write_text(marker + "example")
                 result = subprocess.run([*command, "MIT", "--json"], check=False, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1)

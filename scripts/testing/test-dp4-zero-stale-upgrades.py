@@ -21,6 +21,10 @@ class UpgradeTests(unittest.TestCase):
             command = ["scripts/governance/ouros-upgrade-diff-check", "--json",
                        "--release-notes", str(notes), "--v1-flags", '["--old"]',
                        "--v2-flags"]
+            for verb in ("remove", "removes", "removed", "drop", "drops", "dropped"):
+                notes.write_text(verb + " support")
+                result = subprocess.run([*command, '["--old"]'], capture_output=True, check=False)
+                self.assertEqual(result.returncode, 1)
             notice = "BREAKING: renamed --old to --new"
             notes.write_text(notice)
             result = subprocess.run([*command, '["--new"]'], capture_output=True, check=False)
