@@ -51,9 +51,17 @@ class Hardening(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             response = Path(directory) / "headers"
             config = Path(directory) / "config"
+            cases.extend([
+                (headers, {"listenAddress": "0.0.0.0"}, "without auth"),  # noqa: S104
+                (headers, {"bindAddress": "0.0.0.0"}, "without auth"),  # noqa: S104
+                (headers, '{"host":"0.0.0.0","host":"127.0.0.1"}', "duplicate JSON key"),
+            ])
             for values, host, expected in cases:
                 response.write_text(json.dumps(values))
-                config.write_text(json.dumps(host if isinstance(host, dict) else {"host": host, "auth_enabled": False}))
+                if expected == "duplicate JSON key":
+                    config.write_text(host)
+                else:
+                    config.write_text(json.dumps(host if isinstance(host, dict) else {"host": host, "auth_enabled": False}))
                 result = subprocess.run([
                     str(ROOT / "scripts/security/ouros-web-api-hardening-check"), "--headers-json",
                     response, "--config-json", config, "--json"

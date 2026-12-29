@@ -7,8 +7,17 @@ import re
 from pathlib import Path
 
 
+def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def read(path: Path) -> dict:
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(), object_pairs_hook=unique_object)
     if not isinstance(data, dict):
         raise ValueError("expected JSON object")
     return data
@@ -47,9 +56,9 @@ def audit(headers: dict, config: dict) -> list[str]:
 
 def check_bindings(config: dict, errors: list[str]) -> None:
     for name, host in config.items():
-        key = name.lower()
-        if key not in {"host", "address", "bind", "listen", "bind_host", "listen_host",
-                       "bind_address", "listen_address", "bind_addr", "listen_addr"}:
+        key = re.sub(r"[_-]", "", name).lower()
+        if key not in {"host", "hostname", "bind", "bindaddr", "bindaddress", "listen",
+                       "listenaddr", "listenaddress", "address", "serverhost", "bindhost", "listenhost"}:
             continue
         if not isinstance(host, str):
             raise ValueError(f"invalid {key}")
