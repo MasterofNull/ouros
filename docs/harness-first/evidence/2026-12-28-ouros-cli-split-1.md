@@ -19,3 +19,17 @@ $ bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
 $ git diff --cached --check
 (no output)
 ```
+
+## Round-2 Consumer & Formatter Verification
+All 7 affected CLI-packaging tests, CI test coverage, and Alejandra formatting passed:
+```text
+PASS: test-ouros-cli.py
+PASS: test-temporal-and-trajectories.py
+PASS: test-local-model-perf-and-routing.py
+PASS: test-hw-profile.py
+PASS: test-restic-backups.py
+PASS: test-fleet-installer-and-flywheels.py
+PASS: test-battery-care.py
+[tier0.d/check-ci-test-coverage] PASS (1025 tests: 937 declared, 88 exempt)
+alejandra --check nix/modules/core/ouros-cli.nix nix/modules/core/ouros-branding.nix -> OK
+```

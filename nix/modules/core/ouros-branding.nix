@@ -145,7 +145,6 @@ in {
       pkgs.adwaita-icon-theme
     ];
 
-
     boot = {
       plymouth = lib.mkIf cfg.plymouth {
         enable = lib.mkDefault true;
