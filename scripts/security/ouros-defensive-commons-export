@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Export offline defensive rules with per-file integrity checks."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rules-dir", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--license", default="MIT")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    if args.license not in ("MIT", "Apache-2.0"):
+        return 1
+    rules: dict[str, str] = {}
+    checksums: dict[str, str] = {}
+    try:
+        for path in sorted(args.rules_dir.rglob("*")):
+            if path.is_symlink():
+                return 1
+            if path.suffix.lower() not in (".yaml", ".yml", ".rego", ".json") or path.is_dir():
+                continue
+            if not path.is_file() or path.resolve() == args.out.resolve():
+                return 1
+            name = path.relative_to(args.rules_dir).as_posix()
+            data = path.read_bytes()
+            content = data.decode("utf-8")
+            if any(marker in content or marker in name for marker in ("/home/", "/Users/", "sk-", "ghp_", "AKIA")):
+                return 1
+            rules[name] = content
+            checksums[name] = hashlib.sha256(data).hexdigest()
+        if not rules:
+            return 1
+        manifest = json.dumps(dict(license=args.license, rules=rules, sha256=checksums), sort_keys=True, indent=2)
+        args.out.write_text(manifest + "\n", encoding="utf-8")
+        if args.json:
+            print(manifest)
+    except (OSError, UnicodeError):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

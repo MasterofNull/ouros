@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "dp6-games-as-security",
+  "name": "DP6 — Games as Security — Air-Gapped Red-vs-Blue Arenas & Netcode Hardening",
+  "status": "active",
+  "entry_manifest": "factory/factory.yaml",
+  "upstream_tools": [
+    "python3"
+  ],
+  "isolation_mode": "airgapped-netns",
+  "parity_test": "scripts/testing/test-dp6-games-as-security.py",
+  "layers": [
+    "factory/factory.yaml",
+    "contracts/factory-domain-pack-v1.json",
+    "scripts/ai/aq-factory",
+    "scripts/security/ouros-arena-isolation-check",
+    "scripts/testing/test-dp6-games-as-security.py"
+  ],
+  "prerequisites": [
+    "dp2-exploit-closure-reciprocity",
+    "dp5-web-api-network-infra"
+  ]
+}

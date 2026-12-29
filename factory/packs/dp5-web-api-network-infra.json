@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "dp5-web-api-network-infra",
+  "name": "DP5 \u2014 Secure-by-Default Web, API & Network Infrastructure Pack",
+  "status": "active",
+  "entry_manifest": "factory/factory.yaml",
+  "upstream_tools": [
+    "warpdotdev/open-factory-spec"
+  ],
+  "isolation_mode": "portable-host",
+  "parity_test": "scripts/testing/test-dp5-web-api-hardening.py",
+  "layers": [
+    "factory/factory.yaml",
+    "scripts/ai/aq-factory",
+    "scripts/security/ouros-web-api-hardening-check",
+    "scripts/testing/test-dp5-web-api-hardening.py"
+  ],
+  "prerequisites": [
+    "dp1-portable-core-kit"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "dp4-zero-stale-upgrades",
+  "name": "DP4 \u2014 Zero-Stale Language, Runtime & Dependency Upgrade Pack",
+  "status": "active",
+  "entry_manifest": "factory/factory.yaml",
+  "upstream_tools": [
+    "python3"
+  ],
+  "isolation_mode": "portable-host",
+  "parity_test": "scripts/testing/test-dp4-zero-stale-upgrades.py",
+  "layers": [
+    "scripts/ai/aq-factory",
+    "contracts/factory-domain-pack-v1.json",
+    "scripts/governance/ouros-upgrade-diff-check",
+    "scripts/testing/test-dp4-zero-stale-upgrades.py"
+  ]
+}

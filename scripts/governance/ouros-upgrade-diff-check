@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Compare JSON flag arrays or flag-keyed objects and scan local release notes."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+
+def flags(raw: str) -> set[str]:
+    data = json.loads(raw)
+    if not isinstance(data, (list, dict)) or not all(
+        isinstance(item, str) and item.startswith("-") for item in data
+    ):
+        raise ValueError("Expected a JSON array of flags or flag-keyed object")
+    return set(data)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release-notes", type=Path, required=True)
+    parser.add_argument("--v1-flags", required=True)
+    parser.add_argument("--v2-flags", required=True)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--allow-breaking", action="store_true")
+    args = parser.parse_args()
+    try:
+        old, new = flags(args.v1_flags), flags(args.v2_flags)
+        notes = args.release_notes.read_text(encoding="utf-8")
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+
+    pattern = r"\b(breaking|removed|deprecated|renamed|defaults? (?:have |has )?changed|changed (?:the )?defaults?)\b"
+    notices = [line for line in notes.splitlines() if re.search(pattern, line, re.I)]
+    removed = sorted(old - new)
+    report = {
+        "removed_flags": removed,
+        "added_flags": sorted(new - old),
+        "release_note_breaks": notices,
+        "breaking": bool(removed or notices),
+        "allow_breaking": args.allow_breaking,
+    }
+    if args.json:
+        print(json.dumps(report))
+    else:
+        for key, value in report.items():
+            print(key, value)
+    return int(report["breaking"] and not args.allow_breaking)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
