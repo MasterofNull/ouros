@@ -11,5 +11,9 @@ name = "ouros-alerts"
 version = "0.1.0"
 
 [[package]]
+name = "ouros-doctor"
+version = "0.1.0"
+
+[[package]]
 name = "ouros-live-flush"
 version = "0.1.0"
