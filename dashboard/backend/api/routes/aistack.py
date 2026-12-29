@@ -1,5 +1,7 @@
 """AI Stack specific API endpoints for learning stats, circuit breakers, and Ralph"""
 import ast
+import copy
+import inspect
 import asyncio
 import hashlib
 import importlib.machinery
@@ -15,9 +17,10 @@ import threading
 import time
 from collections import deque
 from datetime import UTC, datetime, timedelta, timezone
-from functools import lru_cache
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from collections.abc import Awaitable, Callable
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import aiohttp
@@ -4180,21 +4183,62 @@ async def proxy_memory_stats() -> Dict[str, Any]:
     }
 
 
+_SLOW_ENDPOINT_CACHES: list[dict[Any, Any]] = []
+
+
+def clear_slow_endpoint_caches() -> None:
+    for cache in _SLOW_ENDPOINT_CACHES:
+        cache.clear()
+
+
+def _slow_endpoint_cache(ttl: float):
+    def decorate(loader: Callable[..., Awaitable[tuple[Dict[str, Any], bool]]]):
+        signature = inspect.signature(loader)
+        cache: dict[Any, Any] = {}
+        _SLOW_ENDPOINT_CACHES.append(cache)
+
+        @wraps(loader)
+        async def cached(*args: Any, **kwargs: Any) -> Dict[str, Any]:
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            key = tuple(bound.arguments.items())
+            entry = cache.get(key)
+            if entry and time.monotonic() < entry[0]:
+                return copy.deepcopy(entry[1])
+
+            payload, success = await loader(*args, **kwargs)
+            if success and ttl > 0:
+                if len(cache) >= 64 and key not in cache:
+                    del cache[next(iter(cache))]
+                cache[key] = (time.monotonic() + ttl, copy.deepcopy(payload))
+            return payload
+
+        return cached
+
+    return decorate
+
+
 @router.get("/hints/stats")
 async def proxy_hints_stats() -> Dict[str, Any]:
+    return await _load_proxy_hints_stats()
+
+
+@_slow_endpoint_cache(float(os.getenv("DASHBOARD_HINTS_STATS_TTL_SECONDS", "30")))
+async def _load_proxy_hints_stats() -> tuple[Dict[str, Any], bool]:
     """Compatibility hints stats for older command-center cards."""
     hints = await fetch_with_fallback(
         f"{SERVICES['hybrid']}/hints?q=dashboard",
         {"available": False, "hints": []},
         headers=_hybrid_dual_auth_headers(),
     )
+    success = isinstance(hints, dict) and hints.get("available", True) and not hints.get("error")
     hint_rows = hints.get("hints", []) if isinstance(hints, dict) else []
     return {
-        "available": isinstance(hints, dict),
+        "available": bool(success),
         "hint_count": len(hint_rows),
         "top_hints": hint_rows[:5],
         "generated_at": hints.get("generated_at") if isinstance(hints, dict) else None,
-    }
+    }, success
 
 
 @router.get("/hints/report")
@@ -8877,6 +8921,11 @@ async def get_workflow_graph() -> Dict[str, Any]:
 
 @router.get("/insights/tools/heatmap")
 async def get_tool_execution_heatmap() -> Dict[str, Any]:
+    return await _load_get_tool_execution_heatmap()
+
+
+@_slow_endpoint_cache(float(os.getenv("DASHBOARD_TOOLS_HEATMAP_TTL_SECONDS", "60")))
+async def _load_get_tool_execution_heatmap() -> tuple[Dict[str, Any], bool]:
     """
     Phase 64.3: Tool execution heatmap — aggregate tool_audit.jsonl by tool name.
 
@@ -8897,6 +8946,7 @@ async def get_tool_execution_heatmap() -> Dict[str, Any]:
 
     tools: Dict[str, Dict] = {}
 
+    success = audit_log is not None
     if audit_log:
         try:
             lines = audit_log.read_text(errors="replace").splitlines()[-1000:]
@@ -8924,7 +8974,7 @@ async def get_tool_execution_heatmap() -> Dict[str, Any]:
                 if ts > rec["last_called"]:
                     rec["last_called"] = ts
         except OSError:
-            pass
+            success = False
 
     heatmap = []
     for rec in sorted(tools.values(), key=lambda r: -r["call_count"]):
@@ -8943,7 +8993,7 @@ async def get_tool_execution_heatmap() -> Dict[str, Any]:
         "audit_log": str(audit_log) if audit_log else None,
         "window_entries": min(len(heatmap) * 1000, 1000),
         "generated_at": datetime.now(timezone.utc).isoformat(),
-    }
+    }, success
 
 
 # ---------------------------------------------------------------------------
@@ -9862,7 +9912,13 @@ async def get_training_dataset_health() -> Dict[str, Any]:
 
 @router.get("/training/health")
 async def get_training_health() -> Dict[str, Any]:
+    return await _load_get_training_health()
+
+
+@_slow_endpoint_cache(float(os.getenv("DASHBOARD_TRAINING_HEALTH_TTL_SECONDS", "30")))
+async def _load_get_training_health() -> tuple[Dict[str, Any], bool]:
     """Slice 173-E: Training pipeline health metrics."""
+    success = True
     dataset_size = 0
     tool_result_samples = 0
     last_ingest_ts = None
@@ -9906,6 +9962,7 @@ async def get_training_health() -> Dict[str, Any]:
             dataset_size, tool_result_samples, last_ingest_ts, ingest_count_24h = \
                 await asyncio.to_thread(scan_dataset)
         except Exception as exc:
+            success = False
             logger.debug("training dataset scan failed: %s", exc)
 
     # RAGAS fields from hybrid coordinator
@@ -9916,8 +9973,9 @@ async def get_training_health() -> Dict[str, Any]:
     context_precision_avg = None
     answer_relevance_avg = None
     try:
-        coord_url = "http://127.0.0.1:8003/eval/trend"
+        coord_url = f"{SERVICES['hybrid']}/eval/trend"
         res = await fetch_with_fallback(coord_url, fallback={})
+        success = success and isinstance(res, dict) and bool(res) and not res.get("error") and res.get("available", True)
         if isinstance(res, dict) and res:
             raw_ragas = res.get("ragas_metrics")
             ragas_metrics: dict[str, Any] = raw_ragas if isinstance(raw_ragas, dict) else {}
@@ -9941,6 +9999,7 @@ async def get_training_health() -> Dict[str, Any]:
             context_precision_avg = ragas_metrics.get("context_precision_avg")
             answer_relevance_avg = ragas_metrics.get("answer_relevance_avg")
     except Exception as exc:
+        success = False
         logger.debug("ragas trend fetch failed: %s", exc)
 
     return {
@@ -9955,7 +10014,7 @@ async def get_training_health() -> Dict[str, Any]:
         "answer_relevance_avg": answer_relevance_avg,
         "last_ingest_ts": last_ingest_ts.isoformat() if last_ingest_ts else None,
         "tool_result_samples": tool_result_samples,
-    }
+    }, success
 
 
 @router.get("/stats/telemetry/event-distribution")
