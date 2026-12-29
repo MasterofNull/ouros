@@ -260,7 +260,8 @@
       ],
       "detection": {
         "commit_match": [
-          "factory-kit-k11"
+          "factory-kit-k11",
+          "production wiring waves 1-2, tempo service graph"
         ],
         "wired_caller": {
           "file": "scripts/governance/tier0.d/check-kit-parity.sh",
