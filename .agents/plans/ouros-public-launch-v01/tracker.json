@@ -73,7 +73,7 @@
           "(#1052)"
         ],
         "wired_caller": {
-          "file": "nix/modules/core/ouros-branding.nix",
+          "file": "nix/modules/core/ouros-cli.nix",
           "pattern": "ouros-host-init"
         },
         "tests": [
@@ -96,7 +96,7 @@
           "(#1092)"
         ],
         "wired_caller": {
-          "file": "nix/modules/core/ouros-branding.nix",
+          "file": "nix/modules/core/ouros-cli.nix",
           "pattern": "ouros-welcome"
         },
         "tests": [
@@ -142,7 +142,7 @@
           "(#1092)"
         ],
         "wired_caller": {
-          "file": "nix/modules/core/ouros-branding.nix",
+          "file": "nix/modules/core/ouros-cli.nix",
           "pattern": "ouros-starter"
         },
         "tests": [
@@ -206,7 +206,7 @@
           "(#1091)"
         ],
         "wired_caller": {
-          "file": "nix/modules/core/ouros-branding.nix",
+          "file": "nix/modules/core/ouros-cli.nix",
           "pattern": "ouros-doctor"
         },
         "tests": [

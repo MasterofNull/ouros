@@ -47,7 +47,7 @@ def main() -> None:
             assert result.stdout == f"{target}\n{flag}\n"
         print("PASS exact dispatch arguments")
 
-    module = (ROOT / "nix/modules/core/ouros-branding.nix").read_text()
+    module = (ROOT / "nix/modules/core/ouros-cli.nix").read_text()
     assert 'scripts/system/ouros} "$out/bin/ouros"' in module
     assert 'for bin in "$out"/bin/aq-*' in module
     assert "ouros-''${base#aq-}" in module
