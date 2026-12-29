@@ -2,7 +2,7 @@
 # ouros-update-available — Check if Ouros repo has upstream updates and show an actionable notification.
 set -euo pipefail
 
-REPO_DIR="${OUROS_REPO_DIR:-$HOME/Documents/NixOS-Dev-Quick-Deploy}"
+REPO_DIR="${OUROS_REPO_DIR:-$HOME/Documents/ouros}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ouros"
 STATUS_FILE="$CACHE_DIR/update-status.json"
 NOTIFY="${OUROS_UPDATE_NOTIFY:-1}"

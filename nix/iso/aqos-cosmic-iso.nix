@@ -162,7 +162,7 @@
       if [[ -z "$TARGET_ROOT" ]]; then
         if [[ "$DRY_RUN" == "1" ]]; then TARGET_ROOT="$(mktemp -d /tmp/aqos-dry-run.XXXXXX)"; else TARGET_ROOT=/mnt; fi
       fi
-      DEST="$TARGET_ROOT/home/$USER_NAME/Documents/NixOS-Dev-Quick-Deploy"
+      DEST="$TARGET_ROOT/home/$USER_NAME/Documents/ouros"
       FLAKE_ATTR="$HOST-$PROFILE"
 
       echo "[aqos-install-flake] Profile=$PROFILE Host=$HOST User=$USER_NAME Target=$TARGET_ROOT DryRun=$DRY_RUN"

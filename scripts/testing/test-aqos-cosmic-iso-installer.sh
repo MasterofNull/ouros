@@ -53,7 +53,7 @@ AQOS_DRY_RUN=1 AQOS_TARGET_ROOT="$TARGET" AQOS_OFFLINE_REPO="$OFFLINE" \
 AQOS_PASSWORD_FILE="$WORK/pw" AQOS_DISK=/dev/vda AQOS_SKIP_EVAL="${AQOS_SKIP_EVAL:-0}" \
   "$INSTALLER" </dev/null >"$LOG" 2>&1 || { cat "$LOG" >&2; fail "installer exited non-zero"; }
 
-DEST="$TARGET/home/$USER_NAME/Documents/NixOS-Dev-Quick-Deploy"
+DEST="$TARGET/home/$USER_NAME/Documents/ouros"
 H="$DEST/nix/hosts/$HOST"
 for f in facts.nix default.nix home.nix hardware-configuration.nix; do
   [[ -s "$H/$f" ]] || fail "missing scaffolded $H/$f"
@@ -87,7 +87,7 @@ NL="$WORK/nl"
 HOST=nolukbox USER_NAME=bob PROFILE=ai-dev AQOS_DRY_RUN=1 AQOS_TARGET_ROOT="$NL" AQOS_OFFLINE_REPO="$OFFLINE" \
 AQOS_PASSWORD_FILE="$WORK/pw" AQOS_DISK=/dev/vda AQOS_SKIP_EVAL=1 "$INSTALLER" --no-luks </dev/null >"$WORK/nl.log" 2>&1 \
   || { cat "$WORK/nl.log" >&2; fail "--no-luks dry run failed"; }
-NLD="$NL/home/bob/Documents/NixOS-Dev-Quick-Deploy/nix/hosts/nolukbox/disko-install.nix"
+NLD="$NL/home/bob/Documents/ouros/nix/hosts/nolukbox/disko-install.nix"
 nix-instantiate --parse "$NLD" >/dev/null || fail "no-luks layout does not parse"
 grep -a -q -F 'type = "luks"' "$NLD" && fail "no-luks layout still has LUKS"
 grep -a -q -F 'type = "btrfs"' "$NLD" || fail "no-luks layout lacks btrfs"
