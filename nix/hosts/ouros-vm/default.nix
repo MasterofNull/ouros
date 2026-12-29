@@ -109,6 +109,8 @@ in
       };
     };
     services.openssh.enable = lib.mkForce true;
+    services.openssh.settings.PasswordAuthentication = false;
+    services.openssh.settings.KbdInteractiveAuthentication = false;
     environment.etc."ssh/ouros-vm-auth-keys" = {
       mode = "0755";
       text = ''#!${pkgs.bash}/bin/bash
