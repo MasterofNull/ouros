@@ -69,7 +69,7 @@ def main() -> int:
                 errors.append("Unsafe or unsupported AppArmor transition")
             if re.search(r"\([^)]*\b(?:complain|unconfined|default_allow)\b", profile):
                 errors.append("Unsafe AppArmor profile flag")
-            if re.search(r"(?:^|[{,])\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:file|capability|all|network|mount|ptrace|signal|unix|dbus|userns|pivot_root)\s*,", profile, re.M):
+            if re.search(r"(?:^|[{,])\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:file|capability|all|network|mount|umount|remount|mqueue|io_uring|ptrace|signal|unix|dbus|userns|pivot_root)\s*,", profile, re.M):
                 errors.append("Blanket AppArmor permission")
             for rule in statements(profile):
                 if re.match(r"\s*(?:audit\s+)?deny\b", rule):
@@ -79,10 +79,18 @@ def main() -> int:
                     operands = re.sub(r"\([^)]*\)", "", rule)
                     if not re.search(r'(?:^|\s)"?(?:/|@\{|\./|\.\./)', operands):
                         errors.append("Blanket AppArmor mount permission")
-                if any(token.strip('"').startswith(("/*", "/[^", "@{HOME}/**"))
-                       or re.fullmatch(r"/(?:\*+|\{[^}]*\*\*[^}]*\})(?:/\*+)*", token.strip('"'))
-                       for token in tokens):
-                    errors.append("Root-wide AppArmor permission")
+                for token in tokens:
+                    path = token.strip('"')
+                    if path.startswith("@{HOME}/**"):
+                        errors.append("Root-wide AppArmor permission")
+                        break
+                    if not path.startswith("/"):
+                        continue
+                    first = path[1:].split("/", 1)[0]
+                    if (first in ("*", "**") or first.startswith(("*", "[^"))
+                            or ("**" in path and any(char in first for char in "*?[{"))):
+                        errors.append("Root-wide AppArmor permission")
+                        break
                 for mode in re.findall(r"(?<!\S)([rwalmk]*(?:[pPcC]?[uU]|[pPcC]?[iI]|[pPcC]?)x[rwalmk]*)(?!\S)", rule):
                     if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
                         errors.append(f"Disallowed AppArmor execution mode {mode}")
