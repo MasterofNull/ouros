@@ -11,18 +11,18 @@ in {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Enable the AQ-OS SOTA Help Center, user manual, and training service.";
+      description = "Enable the Ouros Help Center, user manual, and training service.";
     };
     port = lib.mkOption {
       type = lib.types.port;
       default = 8890;
-      description = "Port to serve AQ-OS Help Center.";
+      description = "Port to serve Ouros Help Center.";
     };
   };
 
   config = lib.mkIf (cfg.services.helpCenter.enable) {
     systemd.services.aq-help-center = {
-      description = "AQ-OS Interactive SOTA Help Center & Training Manual";
+      description = "Ouros Interactive Help Center & Training Manual";
       wantedBy = ["multi-user.target"];
       after = ["network.target"];
       serviceConfig = {
