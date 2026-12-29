@@ -7,37 +7,30 @@ import re
 from pathlib import Path
 
 
-def strip_comments(text: str) -> str:
-    return re.sub(r'"(?:\\.|[^"\\])*"|#[^\n]*',
-                  lambda match: "" if match[0].startswith("#") else match[0], text)
-
-
-def statements(profile: str, errors: list[str]) -> list[str]:
-    rules: list[str] = []
-    start = depth = 0
-    path_depth = 0
-    for token in re.finditer(r'"(?:\\.|[^"\\])*"|[{},]', profile):
-        char = token[0]
-        if path_depth:
-            path_depth += (char == "{") - (char == "}")
+def safe_profile(text: str) -> bool:
+    lines = []
+    for raw in text.split("\n"):
+        line = raw.strip(" \t")
+        if line and (not line.startswith("#") or line.startswith("#include")):
+            lines.append(line)
+    flag = r"(?:enforce|attach_disconnected|mediate_deleted)"
+    header = rf"profile[ \t]+[\w./-]+(?:[ \t]+flags=\({flag}(?:[ \t]*,[ \t]*{flag})*\))?[ \t]*\{{"
+    block = re.fullmatch(header + r"(.*)\}", "\n".join(lines), re.S | re.ASCII)
+    if not block:
+        return False
+    path = r"(?:/[\w.+-]+/[\w./+*?\[\]-]*|/[\w.+-]+|@\{\w+\}/[\w./+-]+)"
+    rule = rf"(?:(?:audit|allow|owner)[ \t]+)*{path}[ \t]+(?:[rwaklm]|ix)+,"
+    for raw in block[1].split("\n"):
+        line = raw.strip(" \t")
+        if not line:
             continue
-        if char == "{" and re.search(r'(?:^|[\s,])(?:/\S*|@)$', profile[start:token.start()]):
-            path_depth = 1
+        if re.fullmatch(r"#?include(?:[ \t]+if[ \t]+exists)?[ \t]+<[\w./+-]+>", line):
             continue
-        if char == "{":
-            depth += 1
-            if depth > 1:
-                errors.append("Unsupported nested AppArmor profile or hat block")
-        elif char == "}":
-            depth -= 1
-        if depth and char in ("{", ","):
-            rules.append(profile[start:token.start()])
-            start = token.end()
-        elif char == "}":
-            rules.append(profile[start:token.start()])
-            start = token.end()
-    rules.append(profile[start:])
-    return rules
+        if re.fullmatch(r"deny[ \t]+[^,{};#\\\"\x00-\x1f]+,", line):
+            continue
+        if not re.fullmatch(rule, line, re.ASCII):
+            return False
+    return True
 
 
 def main() -> int:
@@ -70,38 +63,8 @@ def main() -> int:
         for key, allowed in required.items():
             if settings.get(key) not in allowed:
                 errors.append(f"{key} requires {' or '.join(sorted(allowed))}")
-        if args.apparmor:
-            profile = strip_comments(args.apparmor.read_text())
-            if not re.search(r"\{[^}]*\}", profile):
-                errors.append("Missing AppArmor profile body")
-            if re.search(r"\bunconfined\b|\bchange_profile\b|\\\s*\n", profile):
-                errors.append("Unsafe or unsupported AppArmor transition")
-            if re.search(r"\([^)]*\b(?:complain|unconfined|default_allow)\b", profile):
-                errors.append("Unsafe AppArmor profile flag")
-            if re.search(r"(?:^|[{,])\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:file|capability|all|network|mount|umount|remount|mqueue|io_uring|ptrace|signal|unix|dbus|userns|pivot_root|link)\s*,", profile, re.M):
-                errors.append("Blanket AppArmor permission")
-            for rule in statements(profile, errors):
-                if re.match(r"\s*(?:audit\s+)?deny\b", rule):
-                    continue
-                tokens = re.findall(r'"(?:\\.|[^"\\])*"|\S+', rule)
-                if re.match(r"^\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*mount\b", rule):
-                    operands = re.sub(r"\([^)]*\)", "", rule)
-                    if not re.search(r'(?:^|\s)"?(?:/|@\{|\./|\.\./)', operands):
-                        errors.append("Blanket AppArmor mount permission")
-                for token in tokens:
-                    path = token.strip('"')
-                    if path.startswith("@{") and any(char in path for char in "*?[{"):
-                        errors.append("Root-wide AppArmor permission")
-                        break
-                    if not path.startswith("/"):
-                        continue
-                    first = path[1:].split("/", 1)[0]
-                    if any(char in first for char in "*?[{"):
-                        errors.append("Root-wide AppArmor permission")
-                        break
-                for mode in re.findall(r"(?<!\S)([rwalmk]*(?:[pPcC]?[uU]|[pPcC]?[iI]|[pPcC]?)x[rwalmk]*)(?!\S)", rule.strip().rstrip(",")):
-                    if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
-                        errors.append(f"Disallowed AppArmor execution mode {mode}")
+        if args.apparmor and not safe_profile(args.apparmor.read_text()):
+            errors.append("Unsupported or unsafe AppArmor rule")
     except (OSError, UnicodeError) as exc:
         errors.append(str(exc))
     if args.json:

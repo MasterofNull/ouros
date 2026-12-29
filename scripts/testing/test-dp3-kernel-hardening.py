@@ -35,16 +35,23 @@ class Hardening(unittest.TestCase):
             unit = Path(directory, "unit")
             profile = Path(directory, "profile")
             unit.write_text("[Service]\nPrivateTmp=true\nProtectSystem=strict\nProtectHome=read-only\n")
-            for mode, violation in [("ix", "NoNewPrivileges"), ("ix", ""), ("ux", "ux"), ("ux /bin/sh", "ux"), ("Ux /bin/bash", "Ux")]:
+            for mode, violation in [("ix", "NoNewPrivileges"), ("ix", ""), ("ux", "AppArmor"), ("ux /bin/sh", "AppArmor"), ("Ux /bin/bash", "AppArmor")]:
                 if not violation:
                     unit.write_text(unit.read_text() + "NoNewPrivileges=true\n")
                 rule = mode if " " in mode else f"/bin/tool {mode}"
                 profile.write_text(f"profile sample {{ {rule}, }}")
                 self.check_profile(unit, profile, violation)
-            for rule in ("network unix", "unix (send, receive)", "/var/lib/nix r", "deny /bin/sh x"):
+            for rule in ("@{PROC}/1/status r", "/var/lib/nix r", "deny /bin/sh x"):
                 profile.write_text(f"profile s {{ {rule}, }}")
                 self.check_profile(unit, profile, "")
             for probe in (
+                "profile s {\n /tmp/a#b r, /usr/bin/bash ux,\n}",
+                "profile s {\n /tmp/a#b r, capability,\n}",
+                "profile s { priority=1 capability, }",
+                "profile s { ptrace (trace), }",
+                "profile s { signal (send), }",
+                "profile s { network unix, }",
+                "profile s { unix (send, receive), }",
                 "profile s { profile c { /bin/sh ux, } }",
                 "profile s { ^h { /bin/sh ux, } }",
                 "profile s { @{HOME}/{,**} rw, }",
