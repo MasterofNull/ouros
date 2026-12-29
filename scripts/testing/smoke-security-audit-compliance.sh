@@ -47,7 +47,7 @@ post_json() {
     || fail "request failed: ${url}"
 }
 
-# Track if we accepted a stale report (sudo unavailable)
+# Track if we accepted a stale report
 ACCEPTED_STALE_REPORT=0
 
 refresh_security_audit_if_stale() {
@@ -60,9 +60,8 @@ refresh_security_audit_if_stale() {
     return 0
   fi
 
-  # Try to refresh via systemctl, but don't fail if sudo isn't available
-  # (e.g., CI environments or after system issues)
-  if sudo -n systemctl start ai-security-audit.service 2>/dev/null; then
+  # Even a denied sudo probe triggers active-defense alerts.
+  if [[ ${EUID:-$(id -u)} -eq 0 ]] && systemctl start ai-security-audit.service 2>/dev/null; then
     for _ in {1..12}; do
       sleep 2
       get_json "${audit_url}" "${TMP_DIR}/security-audit.json"
@@ -76,12 +75,12 @@ refresh_security_audit_if_stale() {
     # Sudo not available - check if we have a valid report at all (even if stale)
     # This allows CI and non-privileged environments to pass if security infrastructure exists
     if jq -e '.status != null and .generated_at != null' "${TMP_DIR}/security-audit.json" >/dev/null 2>&1; then
-      printf '[WARN] security audit report is stale (generated_at=%s) but sudo unavailable for refresh\n' "${generated_at}" >&2
+      printf '[WARN] security audit report is stale (generated_at=%s) but refresh unavailable\n' "${generated_at}" >&2
       printf '[INFO] security audit infrastructure is present; accepting stale report for validation\n' >&2
       ACCEPTED_STALE_REPORT=1
       return 0
     fi
-    fail "security audit report is stale and ai-security-audit.service could not be started (sudo unavailable)"
+    fail "security audit report is stale and ai-security-audit.service could not be started"
   fi
 }
 

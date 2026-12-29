@@ -97,6 +97,7 @@ let
         [
           (repoRoot + "/ai-stack")
           (repoRoot + "/config")
+          (repoRoot + "/nix/hosts")
           (repoRoot + "/scripts")
           (repoRoot + "/lib")
         ]
@@ -1916,6 +1917,7 @@ in {
           StandardError = "journal";
         };
         environment = {
+          SECURITY_AUDIT_HOST = config.networking.hostName;
           # Pass configuration from options (Phase 11.5.2)
           AI_SECURITY_AUDIT_HIGH_CVSS_THRESHOLD = toString cfg.deployment.securityAuditHighCvssThreshold;
           AI_SECURITY_AUDIT_NOTIFY_USER = svcUser;
@@ -3072,6 +3074,9 @@ in {
             # Use **/bin/<cmd> (not pkg*/bin/) because store path starts with hash.
             /nix/store/**/bin/ip ix,
             /nix/store/**/bin/nft ix,
+            ${config.mySystem.security.netwatch.package}/bin/ouros-netwatch ix,
+            /proc/net/tcp r,
+            /proc/net/udp r,
 
             # Secrets — NixOS mounts secrets at /run/secrets/ AND /run/secrets.d/<N>/
             /run/secrets/ r,

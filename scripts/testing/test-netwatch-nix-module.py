@@ -25,7 +25,10 @@ assert (
 assert "./netwatch.nix" in (security / "default.nix").read_text()
 for option in ("enable", "enableOpenSnitch", "hideProcPid"):
     assert f"{option} = lib.mkEnableOption" in module
-assert "config = lib.mkIf cfg.enable {" in module
+assert (
+    "config = lib.mkMerge [ { environment.systemPackages = [ ouros-netwatch ]; } "
+    "(lib.mkIf cfg.enable { mySystem.security.tetragon.enable = lib.mkDefault true;"
+) in " ".join(module.split())
 assert "tetragon.enable = lib.mkDefault true;" in module
 assert 'ProcMonitorMethod = "ebpf";' in module
 assert 'DefaultAction = "allow";' in module

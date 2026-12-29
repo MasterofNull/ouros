@@ -883,6 +883,78 @@
         "external-integration"
       ],
       "activation_notes": "Default-OFF NixOS module nix/modules/services/openclaw.nix staged; runtime stays disabled until flake input pin and parity review complete."
+    },
+    {
+      "id": "beads",
+      "name": "Beads (gastownhall/beads)",
+      "category": "operations",
+      "source_url": "https://github.com/gastownhall/beads",
+      "maturity": "third-party-reference",
+      "priority": "medium",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "blocked_reason": "Candidate needs-review before activation.",
+      "unblock_condition": "Verify source, pin release, scan dependencies, sandbox runtime, allowlist tools, document visibility and rollback.",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Git and Dolt-backed dependency-aware issue tracking for coding agents.",
+      "risks": [
+        "tool-execution",
+        "authority-duplication",
+        "external-integration"
+      ],
+      "activation_notes": "Disabled pending explicit admission review.",
+      "pinned_version": "candidate-unpinned",
+      "mitigations": [
+        "Deny-by-default: disabled until source audit, version pin, dependency scan, and sandbox profile are approved."
+      ],
+      "update_plan": "manual review-by: 2027-03-31 compare gastownhall/beads Dolt runtime against native pure-std Rust crates/ouros-tickets"
+    },
+    {
+      "id": "synthadoc",
+      "name": "SynthaDoc by Axoviq Technologies",
+      "category": "code-understanding",
+      "source_url": "https://github.com/axoviq/synthadoc",
+      "maturity": "third-party-reference",
+      "priority": "medium",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "blocked_reason": "Candidate needs-review before activation.",
+      "unblock_condition": "Verify source, pin release, scan dependencies, sandbox runtime, allowlist tools, document visibility and rollback.",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": "localhost",
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Self-hosted Markdown wiki engine with compile-at-ingest contradiction linting and an MCP server.",
+      "risks": [
+        "llm-generated-graph-inaccuracy",
+        "mcp-tool-authority-expansion",
+        "external-integration"
+      ],
+      "activation_notes": "Disabled pending explicit admission review.",
+      "pinned_version": "candidate-unpinned",
+      "mitigations": [
+        "Deny-by-default: disabled until source audit, version pin, dependency scan, and sandbox profile are approved."
+      ],
+      "update_plan": "manual review-by: 2027-03-31 compare axoviq/synthadoc compile-at-ingest wiki against native Help Center and wiki contradiction linter"
     }
   ]
 }
