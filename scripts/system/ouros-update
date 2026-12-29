@@ -13,7 +13,7 @@ C_RED='\033[38;2;247;118;142m'
 C_BOLD='\033[1m'
 
 # Defaults (all parameterized for multi-user / fresh-host installs)
-REPO_DIR="${OUROS_REPO_DIR:-$HOME/Documents/NixOS-Dev-Quick-Deploy}"
+REPO_DIR="${OUROS_REPO_DIR:-$HOME/Documents/ouros}"
 HOST_NAME="${OUROS_HOST:-$(hostname)}"
 USER_NAME="${USER:-$(id -un)}"
 PROFILE="${OUROS_PROFILE:-ai-dev}"
