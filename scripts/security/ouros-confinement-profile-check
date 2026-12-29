@@ -45,11 +45,14 @@ def main() -> int:
                 errors.append("Unsafe or unsupported AppArmor transition")
             if re.search(r"\([^)]*\b(?:complain|unconfined|default_allow)\b", profile):
                 errors.append("Unsafe AppArmor profile flag")
-            if re.search(r"(?:^|[{,])\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:file|capability)\s*,", profile, re.M):
+            if re.search(r"(?:^|[{,])\s*(?:(?:audit|allow|owner|safe|unsafe)\s+)*(?:file|capability|all)\s*,", profile, re.M):
                 errors.append("Blanket AppArmor permission")
-            for mode in re.findall(r"\b([a-zA-Z]*x[a-zA-Z]*)\b(?=\s*(?:,|->)|\s+(?!,)(?=\S))", profile):
-                if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
-                    errors.append(f"Disallowed AppArmor execution mode {mode}")
+            for rule in re.split(r"[,{}]", re.sub(r"@\{[^}]*\}", "@var", profile)):
+                if re.match(r"\s*(?:audit\s+)?deny\b", rule):
+                    continue
+                for mode in re.findall(r"(?<!\S)([rwalmk]*(?:[pPcC]?[uU]|[pPcC]?[iI]|[pPcC]?)x[rwalmk]*)(?!\S)", rule):
+                    if not re.fullmatch(r"[rwalmk]*(?:ix|px|Px)[rwalmk]*", mode):
+                        errors.append(f"Disallowed AppArmor execution mode {mode}")
     except (OSError, UnicodeError) as exc:
         errors.append(str(exc))
     if args.json:

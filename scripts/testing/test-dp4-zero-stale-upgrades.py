@@ -36,6 +36,13 @@ class UpgradeTests(unittest.TestCase):
             command = [str(ROOT / "scripts/governance/ouros-upgrade-diff-check"), "--json",
                        "--release-notes", str(notes), "--v1-flags", '["--old"]',
                        "--v2-flags"]
+            notes.write_text("The default value of --x is now off. --y is no longer supported.")
+            result = subprocess.run([*command[:-3], "--v1-flags", '{"--x":"on"}',
+                                     "--v2-flags", '{"--x":"off"}'], capture_output=True, check=False)
+            self.assertEqual(result.returncode, 1)
+            report = json.loads(result.stdout)
+            self.assertTrue(report["breaking"])
+            self.assertEqual(report["changed_defaults"], ["--x"])
             for verb in ("remove", "removes", "removed", "drop", "drops", "dropped"):
                 notes.write_text(verb + " support")
                 result = subprocess.run([*command, '["--old"]'], capture_output=True, check=False)

@@ -7,13 +7,13 @@ import re
 from pathlib import Path
 
 
-def flags(raw: str) -> set[str]:
+def flags(raw: str) -> dict[str, object]:
     data = json.loads(raw)
     if not isinstance(data, (list, dict)) or not all(
         isinstance(item, str) and item.startswith("-") for item in data
     ):
         raise ValueError("Expected a JSON array of flags or flag-keyed object")
-    return set(data)
+    return data if isinstance(data, dict) else dict.fromkeys(data)
 
 
 def main() -> int:
@@ -30,14 +30,18 @@ def main() -> int:
     except (ValueError, OSError) as error:
         parser.error(str(error))
 
-    pattern = r"\b(breaking|remove|removes|removed|drop|drops|dropped|deprecated|renamed|defaults? (?:have |has )?changed|changed (?:the )?defaults?)\b"
+    pattern = r"\b(breaking|remove|removes|removed|drop|drops|dropped|deprecat(?:ed|ion)|rename[ds]?|no longer|default value.*is now|incompatible|removal|removing|defaults? (?:have |has )?changed|changed (?:the )?defaults?)\b"
     notices = [line for line in notes.splitlines() if re.search(pattern, line, re.I)]
-    removed = sorted(old - new)
+    removed = sorted(old.keys() - new.keys())
+    mappings = all(isinstance(json.loads(raw), dict) for raw in (args.v1_flags, args.v2_flags))
+    changed = sorted(key for key in old.keys() & new.keys()
+                     if mappings and old[key] != new[key])
     report = {
+        "changed_defaults": changed,
         "removed_flags": removed,
-        "added_flags": sorted(new - old),
+        "added_flags": sorted(new.keys() - old.keys()),
         "release_note_breaks": notices,
-        "breaking": bool(removed or notices),
+        "breaking": bool(removed or notices or changed),
         "allow_breaking": args.allow_breaking,
     }
     if args.json:

@@ -41,7 +41,12 @@ class Hardening(unittest.TestCase):
                 rule = mode if " " in mode else f"/bin/tool {mode}"
                 profile.write_text(f"profile sample {{ {rule}, }}")
                 self.check_profile(unit, profile, violation)
+            for rule in ("network unix", "unix (send, receive)", "/var/lib/nix r", "deny /bin/sh x"):
+                profile.write_text(f"profile s {{ {rule}, }}")
+                self.check_profile(unit, profile, "")
             for probe in (
+                "profile s { all, }",
+                "profile s flags=(enforce) { allow all, }",
                 "profile s (complain) { /bin/a ix, }",
                 "profile s flags=(default_allow) { }",
                 "profile s { audit file, }",
