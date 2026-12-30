@@ -3,8 +3,11 @@
 import http.client
 import json
 import runpy
+import shutil
+import subprocess
 import tempfile
 import threading
+import unittest
 from http.server import HTTPServer
 from pathlib import Path
 from typing import Any
@@ -66,5 +69,36 @@ def main() -> None:
                 thread.join()
 
 
+class HelpCenterTests(unittest.TestCase):
+    def test_backend(self) -> None:
+        main()
+
+    def test_frontend(self) -> None:
+        script = Path(__file__).resolve().parents[1] / "ai" / "aq-help-center"
+        page = runpy.run_path(str(script))["HELP_HTML_TEMPLATE"]
+        for marker in (
+            'id="sidebar"', "Tutorials", "How-To Guides", "Reference", "Explanation",
+            "CLI Catalog", 'id="searchModal"', "event.metaKey || event.ctrlKey",
+            "/api/search?q=", "ArrowUp", "ArrowDown", "Enter", "Escape",
+            "snippet.textContent", "button.textContent = doc.title", 'id="toc"',
+            "scrollspy", "h2,h3", "pre code", "navigator.clipboard.writeText",
+            "document.createElement('template')", "ALLOWED_TAGS.test(element.tagName)",
+            "element.removeAttribute(attr.name)", "https?:[/][/]|[/](?![/])|#)/i.test(href)",
+            "setAttribute('aria-current', 'location')", "setAttribute('aria-current', 'page')",
+            "removeAttribute('aria-current')", "currentDocId = id",
+            "if (id !== currentDocId) loadDoc(id);",
+            "Copied", "history.pushState", "onpopstate",
+        ):
+            self.assertIn(marker, page)
+        self.assertEqual(page.count("<script>"), 1)
+        self.assertEqual(page.count("</script>"), 1)
+        js = page.split("<script>")[1].split("</script>")[0]
+        node = shutil.which("node")
+        if node:
+            subprocess.run([node, "--check"], input=js, text=True, check=True)
+        else:
+            self.assertEqual(js.count("{"), js.count("}"))
+
+
 if __name__ == "__main__":
-    main()
+    unittest.main()

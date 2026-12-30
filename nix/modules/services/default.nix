@@ -14,6 +14,7 @@
     ./agent-mesh.nix
     ./world-model.nix
     ./meta-optimization.nix
+    ./copilot-cli.nix
     ./crowdsec.nix
     ./active-defense.nix
     ./lore-sync.nix
