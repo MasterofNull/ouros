@@ -272,10 +272,13 @@ in {
         then cfg.deployment.nixAllowedUris
         else []
       );
-      # Prevent silent fallback to unsandboxed builds or unsigned binary-cache substitutions.
-      sandbox = true;
-      sandbox-fallback = false;
-      require-sigs = true;
+      sandbox = lib.mkForce true;
+      sandbox-fallback = lib.mkForce false;
+      # Phase 11.2.2 — require cryptographic signatures on all substituted
+      # store paths.  This is the NixOS default (true) but we set it
+      # explicitly here so no host config can accidentally override it to
+      # false and silently weaken supply-chain integrity.
+      require-sigs = lib.mkForce true;
     };
     nix.gc = {
       automatic = lib.mkDefault true;

@@ -10,7 +10,11 @@ class SupplyChain(unittest.TestCase):
         source = (ROOT / "nix/modules/core/base.nix").read_text()
         settings = re.search(r"(?ms)^([ \t]*)nix\.settings = \{(.*?)^\1\};", source)
         self.assertIsNotNone(settings)
-        for setting in ("sandbox = true;", "sandbox-fallback = false;", "require-sigs = true;"):
+        for setting in (
+            "sandbox = lib.mkForce true;",
+            "sandbox-fallback = lib.mkForce false;",
+            "require-sigs = lib.mkForce true;",
+        ):
             with self.subTest(setting=setting):
                 self.assertIn(setting, map(str.strip, settings[2].splitlines()))
 

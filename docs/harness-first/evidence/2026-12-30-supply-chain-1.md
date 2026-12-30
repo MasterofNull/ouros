@@ -4,7 +4,7 @@ Require sandboxed builds without fallback, signed substitutions and full workflo
 
 ## Workflow/Session IDs
 
-SUPPLY-CHAIN-1 / codex-20261230-030135-2wl52j
+SUPPLY-CHAIN-1 / codex-20261230-030435-f147z1
 
 ## Delegation Decision
 
@@ -22,15 +22,12 @@ nix fmt -- --fail-on-change nix/modules/core/base.nix
 
 ## Validation Evidence
 
-Before (selected output)
+Against origin/main, the settings test read the baseline module through a patched Path.read_text.
 
 ```text
-.FFF
-FAIL: test_nix_supply_chain_settings (__main__.SupplyChain.test_nix_supply_chain_settings) (setting='sandbox = true;')
-FAIL: test_nix_supply_chain_settings (__main__.SupplyChain.test_nix_supply_chain_settings) (setting='sandbox-fallback = false;')
-FAIL: test_nix_supply_chain_settings (__main__.SupplyChain.test_nix_supply_chain_settings) (setting='require-sigs = true;')
-Ran 2 tests in 0.017s
-FAILED (failures=3)
+FAIL: test_nix_supply_chain_settings (<run_path>.SupplyChain.test_nix_supply_chain_settings) (setting='sandbox = lib.mkForce true;')
+FAIL: test_nix_supply_chain_settings (<run_path>.SupplyChain.test_nix_supply_chain_settings) (setting='sandbox-fallback = lib.mkForce false;')
+FAILED (failures=2)
 ```
 
 After
@@ -38,21 +35,23 @@ After
 ```text
 ..
 ----------------------------------------------------------------------
-Ran 2 tests in 0.053s
+Ran 2 tests in 0.018s
 
 OK
 ```
 
-Ruff, compilation and parsing passed. Formatting reported 0 changed. Both tests-aq arrays contain the test.
+All checks passed!
+Python compilation and Nix parsing exited 0.
+formatted 1 files (0 changed) in 42ms
 
 ## Rollback Plan
 
-Revert the four-file slice together and reevaluate the host configuration.
+Revert the three-file update and reevaluate the host configuration.
 
 ## Residual Risk
 
-The literal signature assignment replaces lib.mkForce true. Conflicting host definitions can cause evaluation errors. The offline scan covers line-based workflow syntax. Runtime enforcement remains unverified.
+The offline scan covers line-based workflow syntax. Runtime enforcement remains unverified.
 
 ## Hint Feedback
 
-The baseline signature failure reflects assignment syntax. Signature verification was already forced.
+All three settings use lib.mkForce. The Phase 11.2.2 signature comment is restored.
