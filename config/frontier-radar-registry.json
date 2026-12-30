@@ -981,6 +981,78 @@
       "auto_promote": false,
       "min_corroborating_sources": 2,
       "active": true
+    },
+    {
+      "id": "lean4",
+      "name": "Lean 4",
+      "category": "formal_verification",
+      "url": "https://github.com/leanprover/lean4/releases",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "kani",
+      "name": "AWS Kani Rust Verifier",
+      "category": "formal_verification",
+      "url": "https://github.com/model-checking/kani/releases",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "verus",
+      "name": "Verus Rust Verifier",
+      "category": "formal_verification",
+      "url": "https://github.com/verus-lang/verus",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "quint",
+      "name": "Quint / Informal Systems",
+      "category": "formal_verification",
+      "url": "https://github.com/informalsystems/quint/releases",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "z3",
+      "name": "Z3 Theorem Prover",
+      "category": "formal_verification",
+      "url": "https://github.com/Z3Prover/z3/releases",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "cedar",
+      "name": "AWS Cedar Policy Language",
+      "category": "formal_verification",
+      "url": "https://github.com/cedar-policy/cedar",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "slsa",
+      "name": "Sigstore / SLSA",
+      "category": "cve_national_authorities",
+      "url": "https://slsa.dev/",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "nist-pqc",
+      "name": "NIST Post-Quantum Cryptography",
+      "category": "cve_national_authorities",
+      "url": "https://csrc.nist.gov/projects/post-quantum-cryptography",
+      "type": "web_json",
+      "trust_tier": "tier1_authoritative",
+      "active": true
     }
   ]
 }
