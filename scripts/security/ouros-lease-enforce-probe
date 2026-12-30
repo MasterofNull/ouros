@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Exercise candidate lease admission without contacting live authorities."""
+import argparse
+import ast
+import json
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+
+
+def wiring(directory):
+    runner = ast.parse((directory / "execution_cell_runner.py").read_bytes())
+    result = {"gate_import": any(
+        alias.name == "capability_lease_gate" and alias.asname == "clg"
+        for node in runner.body if isinstance(node, ast.Import)
+        for alias in node.names
+    )}
+    for name in ("process_grant", "_supervise", "_confine_run_validate"):
+        result[name] = any(
+            isinstance(call, ast.Call) and ast.unparse(call.func) == "clg.resolve_current_epoch"
+            for fn in runner.body if isinstance(fn, ast.FunctionDef) and fn.name == name
+            for call in ast.walk(fn)
+        )
+    return result
+
+
+def probes(gate):
+    lease = gate.cl
+    key = os.urandom(32)
+    now = datetime.now(timezone.utc)
+    tool = "probe.read"
+
+    def signed(minutes):
+        return lease.lease_from_spec(dict(
+            lease_id="probe", version=1, source="external", owner="probe",
+            issued_to="probe", issued_at=(now - timedelta(minutes=2)).isoformat(),
+            expires_at=(now + timedelta(minutes=minutes)).isoformat(),
+            permissions=dict(actions=[tool], resources=[], constraints={}),
+            input_schema={}, output_schema={}, trust_tier=1, zero_trust_behavior="none",
+            cost_class="low", parent_lease_id=None, revocation_epoch=1,
+        ), key).to_dict()
+
+    valid = signed(1)
+    cases = {
+        "valid": (tool, [valid], 1, lease.VERIFY_OK),
+        "missing": (tool, [], 1, None),
+        "expired": (tool, [signed(-1)], 1, lease.VERIFY_EXPIRED),
+        "revoked_epoch": (tool, [valid], 2, lease.VERIFY_EPOCH_STALE),
+        "out_of_scope": ("probe.write", [valid], 1, lease.VERIFY_OK),
+    }
+    results = {}
+    with patch.dict(os.environ, {}, clear=True), patch.multiple(
+        gate, _load_manifest=lambda: {}, _load_lease_signer_keys_json=lambda: {},
+        _emit_lease_spans_shadow=lambda *args, **kwargs: None,
+        _scheduler_context_issuer_enabled=lambda: False,
+    ):
+        for name, (requested, candidates, epoch, verdict) in cases.items():
+            admitted, decisions = gate.enforce(
+                {requested}, {"candidate_leases": candidates, "bundle_tools": []},
+                epoch_source=epoch, key_resolver=lambda: (key, False),
+            )
+            allowed = name == "valid"
+            reason = "candidate-lease-verified" if allowed else "no-admitting-lease"
+            results[name] = (
+                admitted == ({requested} if allowed else set())
+                and len(decisions) == 1 and decisions[0]["tool"] == requested
+                and decisions[0]["reason"] == reason
+                and decisions[0]["decision"] == (gate.DECISION_ADMIT if allowed else gate.DECISION_DENY)
+                and (not candidates or lease.verify(candidates[0], key, current_epoch=epoch) == verdict)
+            )
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", required=True, type=Path)
+    parser.add_argument("--json", action="store_true")
+    directory = parser.parse_args().repo.resolve() / "ai-stack/switchboard"
+    static, checks, failures = {}, {}, []
+    try:
+        static = wiring(directory)
+        sys.path.insert(0, str(directory))
+        import capability_lease_gate as gate
+        static["runtime_gate"] = Path(gate.__file__).resolve() == directory / "capability_lease_gate.py"
+        checks = probes(gate)
+    except Exception as exc:
+        failures.append(type(exc).__name__)
+    failures.extend(name for name, passed in {**static, **checks}.items() if not passed)
+    print(json.dumps(dict(ok=not failures, static_wiring=static,
+                          enforcement_probes=checks, failures=failures)))
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
