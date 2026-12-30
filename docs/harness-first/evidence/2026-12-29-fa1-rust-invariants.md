@@ -15,6 +15,7 @@ The delegated slice covers both Rust crates and this evidence.
 ## Commands Executed
 
 ```sh
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --manifest-path crates/ouros-tickets/Cargo.toml
 cargo test --manifest-path crates/ouros-netwatch/Cargo.toml
 bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
@@ -22,6 +23,10 @@ git diff --cached --check
 ```
 
 ## Validation Evidence
+
+```
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+```
 
 Verbatim test output from the first test group through the final result for each crate.
 
