@@ -13,7 +13,17 @@
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
+      install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
+      install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
+      patchShebangs "$out/bin/ouros-authority-prove"
       patchShebangs "$out/bin/ouros-acquire"
+      cat > "$out/bin/ouros-conformal-gate" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-conformal-gate} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-conformal-gate"
       cat > "$out/bin/ouros-grade" <<EOF
       #!${pkgs.bash}/bin/bash
       export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
@@ -64,6 +74,7 @@
         "$out/bin/ouros-arena-isolation-check" "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
+      install -m 0755 ${../../../scripts/governance/ouros-state-verify} "$out/bin/ouros-state-verify"
       install -m 0755 ${../../../scripts/system/ouros-update-available} "$out/bin/ouros-update-available"
       install -m 0755 ${../../../scripts/system/ouros-menu} "$out/bin/ouros-menu"
       install -m 0755 ${../../../scripts/system/ouros-credits} "$out/bin/ouros-credits"

@@ -3,9 +3,9 @@ set -euo pipefail
 
 groups=(
   "Start & Learn: setup init host-init doctor vet credits"
-  "Build & AI: acquire workspace bench hints research tracker brief frontier-triage"
+  "Build & AI: conformal-gate acquire workspace bench hints research tracker brief frontier-triage"
   "System & Hardware: update maint firmware power dns menu spinner"
-  "Security & Ops: qa grade utcp-export release-attest redteam sandbox guard autonomy"
+  "Security & Ops: state-verify qa grade utcp-export release-attest redteam sandbox guard autonomy authority-prove"
 )
 
 case "${1-}" in

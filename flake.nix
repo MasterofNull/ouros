@@ -129,6 +129,7 @@
               unstablePkgs = import inputs."nixpkgs-unstable" {
                 system = system';
                 config.allowUnfree = true;
+                overlays = [(import ./nix/overlays/security-fixes.nix)];
               };
             }
           ))
