@@ -2,6 +2,60 @@
   "version": "2.3.0",
   "sources": [
     {
+      "id": "dawo-core",
+      "name": "DAWO Core sovereign NixOS workstation",
+      "category": "runtime_systems",
+      "url": "https://code.overheid.nl/DAWO/DAWO-Core.rss",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "minbzk-dawo",
+      "name": "MinBZK DAWO and DAWO-AI workspace governance",
+      "category": "runtime_systems",
+      "url": "https://code.overheid.nl/MinBZK/DAWO.rss",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "minbzk-amt",
+      "name": "MinBZK Algorithm Management Toolkit",
+      "category": "runtime_systems",
+      "url": "https://code.overheid.nl/MinBZK/amt.rss",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "internet-nl",
+      "name": "Forum Standaardisatie Internet.nl",
+      "category": "runtime_systems",
+      "url": "https://code.overheid.nl/ForumStandaardisatie/Internet.nl.rss",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "nsa-ghidra",
+      "name": "NSA Ghidra Releases",
+      "category": "cve_national_authorities",
+      "url": "https://github.com/NationalSecurityAgency/ghidra/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "cisa-advisories",
+      "name": "CISA / NSA Joint Cybersecurity Advisories",
+      "category": "cve_national_authorities",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
       "id": "cisa-kev",
       "name": "CISA Known Exploited Vulnerabilities",
       "category": "cve_national_authorities",
@@ -980,6 +1034,78 @@
       "corroboration_required": true,
       "auto_promote": false,
       "min_corroborating_sources": 2,
+      "active": true
+    },
+    {
+      "id": "lean4",
+      "name": "Lean 4",
+      "category": "formal_verification",
+      "url": "https://github.com/leanprover/lean4/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "kani",
+      "name": "AWS Kani Rust Verifier",
+      "category": "formal_verification",
+      "url": "https://github.com/model-checking/kani/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "verus",
+      "name": "Verus Rust Verifier",
+      "category": "formal_verification",
+      "url": "https://github.com/verus-lang/verus/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "quint",
+      "name": "Quint / Informal Systems",
+      "category": "formal_verification",
+      "url": "https://github.com/informalsystems/quint/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "z3",
+      "name": "Z3 Theorem Prover",
+      "category": "formal_verification",
+      "url": "https://github.com/Z3Prover/z3/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "cedar",
+      "name": "AWS Cedar Policy Language",
+      "category": "formal_verification",
+      "url": "https://github.com/cedar-policy/cedar/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "slsa",
+      "name": "Sigstore / SLSA",
+      "category": "formal_verification",
+      "url": "https://github.com/slsa-framework/slsa/releases.atom",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
+      "active": true
+    },
+    {
+      "id": "nist-pqc",
+      "name": "NIST Post-Quantum Cryptography",
+      "category": "formal_verification",
+      "url": "https://www.nist.gov/blogs/cybersecurity-insights/rss.xml",
+      "type": "rss",
+      "trust_tier": "tier1_authoritative",
       "active": true
     }
   ]

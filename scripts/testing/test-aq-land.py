@@ -483,6 +483,18 @@ class Landing(Base):
         self.g("checkout", "-q", "feat/x")
         return remote
 
+    def test_slice_preflight_failure_stops_before_tier0_and_review(self):
+        path = "scripts/ai/ouros-slice-preflight"
+        self.change(path, "#!/bin/sh\ngit diff --cached --name-only | grep -q scripts/staged.py || exit 2\necho staged-rejected >&2\nexit 7\n", commit=False)
+        (self.wd / path).chmod(0o755)
+        self.g("add", path)
+        self.change("scripts/staged.py", "pass\n", commit=False)
+        result = self.land("--preflight", expect=1)
+        self.assertIn("STOP preflight:", result.stderr)
+        self.assertIn("staged-rejected", result.stderr)
+        self.assertFalse((self.S / "tier0.log").exists())
+        self.assertEqual(self.calls("gemini"), [])
+
     def test_preflight_fast_forwards_to_remote_before_review(self):
         remote = self.advance_remote()
         self.land(expect=0)
@@ -1470,7 +1482,7 @@ class DepFastLane(Base):
         copy.write_text(TOOL.read_text())
         self.dep_branch()
         self.cfg({"gemini": {"mode": "ok"}, "codex": {"mode": "ok"}})
-        with unittest.mock.patch.object(sys.modules[__name__], "TOOL", copy):
+        with unittest.mock.patch.dict(self.land.__globals__, {"TOOL": copy}):
             r = self.land("--author-lane", "claude", expect=0)
         self.assertIn("WARN default review criteria unreadable", r.stdout)
         text = (self.S / "prompt-gemini.txt").read_text()

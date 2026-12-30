@@ -272,6 +272,8 @@ in {
         then cfg.deployment.nixAllowedUris
         else []
       );
+      sandbox = lib.mkForce true;
+      sandbox-fallback = lib.mkForce false;
       # Phase 11.2.2 — require cryptographic signatures on all substituted
       # store paths.  This is the NixOS default (true) but we set it
       # explicitly here so no host config can accidentally override it to

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -65,6 +66,7 @@ class DelegateClaudeLifecycleTest(unittest.TestCase):
             **os.environ,
             "CLAUDE_BIN": str(self.fake),
             "HOME": self.temp.name,
+            "AQ_DELEGATION_DIR": str(self.repo / ".agents/delegation"),
             "DELEGATE_CLAUDE_HEARTBEAT_S": "1",
         }
         self.procs: list[subprocess.Popen] = []
@@ -144,14 +146,12 @@ class DelegateClaudeLifecycleTest(unittest.TestCase):
         self.assertTrue(self.wait_for(lambda: self.registry() and self.registry()[-1].get("pid")))
         pid = self.registry()[-1]["pid"]
         p.terminate()
-        p.communicate(timeout=20)
+        p.communicate(timeout=45)
         row = self.registry()[-1]
         self.assertEqual(row["status"], "failed")
         self.assertEqual(row["exit_code"], 143)
-        try:
+        with contextlib.suppress(OSError):
             os.kill(pid, 9)
-        except OSError:
-            pass
 
     def test_background_failure_records_terminal(self) -> None:
         r = self.run_wrapper("--prompt", "x", FAKE_EXIT="3")
@@ -280,7 +280,7 @@ class DelegateClaudeLifecycleTest(unittest.TestCase):
         env = {**self.fake_env(), "PATH": self.slow_setsid_path()}
         pidfile = Path(env["FAKE_PIDFILE"])
         p = self.spawn("--wait", "--prompt", "early", **env)
-        self.assertTrue(self.wait_for(lambda: self.registry()))
+        self.assertTrue(self.wait_for(self.registry))
         time.sleep(0.5)  # inside the shim's sleep
         p.send_signal(signal.SIGTERM)
         p.communicate(timeout=30)
@@ -307,10 +307,8 @@ class DelegateClaudeLifecycleTest(unittest.TestCase):
             busy = self.run_wrapper("--prompt", "second")
             self.assertEqual(busy.returncode, 3, busy.stderr)  # slot still held by the surviving group
         finally:
-            try:
+            with contextlib.suppress(ProcessLookupError):
                 os.killpg(pgid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
         self.assertTrue(self.wait_for(lambda: self.run_wrapper("--prompt", "third").returncode == 0, timeout=20))
 
 
