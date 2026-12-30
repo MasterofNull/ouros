@@ -262,6 +262,8 @@ def test_registry_schema() -> None:
         "piyaz-patterns", "sn1per-reference", "raptor-loop-hunt-reference",
         "herdr-agent-multiplexer", "ecc-reference", "rea-reverse-engineering",
         "artex-defensive", "openclaw-nix", "beads", "synthadoc",
+        "opensnitch", "yara-x", "maigret", "holehe", "lynis",
+        "sigstore-cosign-sbom", "arti-tor-client",
     }
     assert len(candidates[:11]) == 11
     assert candidates[10]["id"] == "t3mp3st"
