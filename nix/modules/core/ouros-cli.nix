@@ -13,6 +13,9 @@
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
+      install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
+      install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
+      patchShebangs "$out/bin/ouros-authority-prove"
       patchShebangs "$out/bin/ouros-acquire"
       cat > "$out/bin/ouros-conformal-gate" <<EOF
       #!${pkgs.bash}/bin/bash
@@ -35,6 +38,7 @@
       install -m 0755 ${../../../scripts/system/ouros-proto-sync} "$out/bin/ouros-proto-sync"
       install -m 0755 ${../../../scripts/system/ouros-welcome} "$out/bin/ouros-welcome"
       install -m 0755 ${../../../scripts/system/ouros-starter} "$out/bin/ouros-starter"
+      install -m 0755 ${../../../scripts/security/ouros-sanitize} "$out/bin/ouros-sanitize"
       install -m 0755 ${../../../scripts/security/ouros-exploit-closure-rehearsal} "$out/bin/ouros-exploit-closure-rehearsal"
       install -m 0755 ${../../../scripts/security/ouros-confinement-profile-check} "$out/bin/ouros-confinement-profile-check"
       install -Dm644 ${../../../dashboard/backend/api/routes/utcp.py} "$out/dashboard/backend/api/routes/utcp.py"
