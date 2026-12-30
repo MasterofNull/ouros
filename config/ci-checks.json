@@ -1160,6 +1160,7 @@
         "dashboard/backend/api/routes/grade.py",
         "scripts/governance/check-release-sterility.sh",
         "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/testing/test-ouros-grade-vm-worktree.py",
         "scripts/ai/ouros-frontier-triage",
         "config/frontier-claim-cards.json",
         "config/frontier-topic-taxonomy.json",
