@@ -53,21 +53,37 @@ class AuthorityTest(unittest.TestCase):
             shutil.copy(CLI, cli)
             shutil.copy(CLI.parents[2] / "formal/ouros-authority/Authority.lean", proof)
             command = [sys.executable, str(cli), "--json", "--run-lean"]
-            for code in (None, 0, 1):
+            valid = """'no_self_review' depends on axioms: [propext]
+'exact_sha_binding' depends on axioms: [propext]
+'owner_only_irreversible' depends on axioms: [propext]
+'deny_by_default_intake' does not depend on any axioms
+authority-ok"""
+            for code, output in (
+                (None, ""),
+                (0, valid),
+                (1, valid),
+                (0, ""),
+                (0, valid.replace("authority-ok", "missing")),
+                (0, valid.split("\n", 1)[1]),
+                (0, valid.replace("propext", "sorryAx")),
+                (0, valid.replace("propext", "Lean.ofReduceBool")),
+            ):
                 if code is not None:
                     stub = root / "lean"
-                    stub.write_text(f"#!/bin/sh\nexit {code}\n")
+                    stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "{output}"\nexit {code}\n')
                     stub.chmod(0o700)
                 result = subprocess.run(
                     command, env={"PATH": folder}, capture_output=True, check=False
                 )
-                self.assertEqual(result.returncode, 0 if code == 0 else 2)
+                self.assertEqual(result.returncode, 0 if code == 0 and output == valid else 2)
                 self.assertEqual(
                     json.loads(result.stdout)["lean_checked"], code is not None
                 )
 
     def test_execution(self) -> None:
         execute = cast(Callable[[str, str], bool], POLICY["can_execute"])
+        self.assertFalse(execute("", "routine"))
+        self.assertFalse(execute("owner", ""))
         self.assertFalse(execute("agent", "irreversible"))
 
     def test_injection(self) -> None:
@@ -76,6 +92,9 @@ class AuthorityTest(unittest.TestCase):
             path = Path(folder) / "Authority.lean"
             original = source.read_text()
             for extra in (
+                'have _ := "--"; sorry',
+                'def a := "/-"\naxiom',
+                "native_decide",
                 "sorryAx",
                 "unsafe",
                 "axiom",

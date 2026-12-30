@@ -11,36 +11,34 @@ One delegated implementation slice with independent review reserved for the orch
 
 ## Commands Executed
 ```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess, tempfile
+with tempfile.TemporaryDirectory() as folder:
+    proof = Path(folder) / "Authority.lean"
+    proof.write_text(Path("formal/ouros-authority/Authority.lean").read_text() + "
+sorryAx
+")
+    result = subprocess.run(["python3", "scripts/governance/ouros-authority-prove", "--source", str(proof), "--run-lean", "--json"])
+    assert result.returncode == 2
+PY
 ruff check scripts/governance/ouros-authority-prove scripts/testing/test-ouros-authority-prove.py
 basedpyright scripts/governance/ouros-authority-prove scripts/testing/test-ouros-authority-prove.py
 python3 scripts/testing/test-ouros-authority-prove.py
-python3 scripts/testing/test-ouros-cli.py
-git diff --stat origin/main -- config/ci-checks.json
+python3 scripts/governance/ouros-authority-prove --run-lean --json
 bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
-python3 scripts/governance/ouros-authority-prove --json --run-lean
 ```
 
 ## Validation Evidence
-The injected sorryAx failed before compilation.
-```
+```text
 {"status": "fail", "lean_checked": false, "cases_checked": 64, "violations": 1, "lean_sorry_count": 0}
-```
-
-Post-fix output in command order.
-```
 All checks passed!
 0 errors, 0 warnings, 0 notes
 .....
 ----------------------------------------------------------------------
-Ran 5 tests in 1.957s
+Ran 5 tests in 2.110s
 
 OK
-PASS syntax, help, list, version, unknown command
-PASS exact dispatch arguments
-PASS Nix install and compatibility links
- config/ci-checks.json | 8 ++++++--
- 1 file changed, 6 insertions(+), 2 deletions(-)
-[tier0.d/check-sterility-leak-guard] PASS
 'no_self_review' depends on axioms: [propext]
 'exact_sha_binding' depends on axioms: [propext]
 'owner_only_irreversible' depends on axioms: [propext]
@@ -48,13 +46,14 @@ PASS Nix install and compatibility links
 authority-ok
 
 {"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
+[tier0.d/check-sterility-leak-guard] PASS
 ```
 
 ## Rollback Plan
 Revert the integrated FA-3 change as a unit.
 
 ## Residual Risk
-The finite Python checks use two representative lanes. Lean proves the predicates for arbitrary strings. The wiring gate selected zero targets.
+The finite Python checks use two representative lanes. Lean proves the predicates for arbitrary strings.
 
 ## Hint Feedback
 The installed Lean compiler supported direct verification.

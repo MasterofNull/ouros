@@ -23,6 +23,8 @@ def can_publish_receipt(
 
 
 def can_execute(actor: str, action: str) -> bool:
+    if actor not in ("owner", "agent") or action not in ("routine", "irreversible"):
+        return False
     return action == "routine" or actor == "owner"
 
 
@@ -79,7 +81,14 @@ def main() -> int:
         parts: list[str] = []
         position = 0
         while position < len(proof):
-            if proof.startswith("/-", position):
+            if not depth and proof[position] == '"':
+                literal = re.compile(r'"(?:\\.|[^"\\])*"').match(proof, position)
+                if literal is None:
+                    violations += 1
+                    break
+                parts.append(literal.group())
+                position = literal.end()
+            elif proof.startswith("/-", position):
                 depth += 1
                 parts.append(" ")
                 position += 2
@@ -101,7 +110,7 @@ def main() -> int:
         count = len(re.findall(r"\bsorry\b", clean))
         violations += count + len(
             re.findall(
-                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern)\b", clean
+                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide)\b", clean
             )
         )
         signatures = (
@@ -132,13 +141,21 @@ def main() -> int:
                 run_lean = True
                 print(result.stdout + result.stderr, file=sys.stderr)
                 violations += result.returncode != 0
-                for dependencies in re.findall(
-                    r"depends on axioms: \[(.*?)\]", result.stdout, re.S
-                ):
-                    violations += bool(
-                        set(dependencies.replace(",", " ").split())
-                        - {"propext", "Classical.choice", "Quot.sound"}
-                    )
+                lines = result.stdout.splitlines()
+                violations += "authority-ok" not in lines
+                allowed = {"propext", "Classical.choice", "Quot.sound"}
+                for signature in signatures:
+                    name = signature.split()[0]
+                    prefix = f"'{name}' "
+                    reports = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+                    if len(reports) != 1:
+                        violations += 1
+                        continue
+                    if reports[0] == "does not depend on any axioms":
+                        continue
+                    report = re.fullmatch(r"depends on axioms: \[([^]]+)\]", reports[0])
+                    if not report or set(map(str.strip, report[1].split(","))) - allowed:
+                        violations += 1
     except (OSError, UnicodeError) as error:
         print(error, file=sys.stderr)
         violations += 1
