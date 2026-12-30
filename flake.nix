@@ -129,6 +129,7 @@
               unstablePkgs = import inputs."nixpkgs-unstable" {
                 system = system';
                 config.allowUnfree = true;
+                overlays = [(import ./nix/overlays/security-fixes.nix)];
               };
             }
           ))
@@ -402,7 +403,7 @@
       {}
       hostDirs;
   in {
-    lib = { inherit mkHost; };
+    lib = {inherit mkHost;};
     nixosConfigurations =
       mkHostConfigs
       # P3 VM-dogfood activation gate (scripts/testing/aqos-vm-dogfood.sh):

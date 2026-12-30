@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "rubric_version": "2026-Q4",
+  "last_calibrated": "2026-12-29",
+  "ratchet_policy": "up_only",
+  "floors": {
+    "security": "B",
+    "verification": "F",
+    "zero_debt": "F",
+    "performance": "A",
+    "ux": "A+"
+  }
+}

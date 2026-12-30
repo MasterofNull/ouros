@@ -97,3 +97,10 @@ fetch.url = "https://open-vsx.org/api/max-SS/Cyberpunk/universal/$ver/file/max-S
 [artex]
 src.github = "BaaRai/ARTEX"
 fetch.github = "BaaRai/ARTEX"
+
+# pin: nix/overlays/security-fixes.nix
+# update: pin-update.yml
+[unbound]
+src.regex = "unbound-([0-9.]+)\\.tar\\.gz"
+src.url = "https://nlnetlabs.nl/downloads/unbound/"
+fetch.url = "https://nlnetlabs.nl/downloads/unbound/unbound-$ver.tar.gz"

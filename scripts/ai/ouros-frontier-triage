@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Validate and prioritize frontier claims."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+from datetime import UTC, date, datetime
+from fractions import Fraction
+from pathlib import Path
+
+
+def required(item, fields):
+    for field in fields.split():
+        value = item.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"missing or invalid {field}")
+
+
+def priority(card):
+    scores = card["scores"]
+    names = ("threat_elimination", "yield_gain", "complexity_deleted",
+             "blast_radius", "effort", "migration_risk")
+    for name in names:
+        value = scores[name]
+        if type(value) is not int or not 1 <= value <= 5:
+            raise ValueError(f"{name} must be an integer from 1 to 5")
+    return Fraction(sum(scores[k] for k in names[:3]),
+                    scores["blast_radius"] * scores["effort"] * scores["migration_risk"])
+
+
+def validate(data):
+    if data["schema_version"] != "1.0":
+        raise ValueError("unsupported schema_version")
+    for key in ("cards", "rejections"):
+        if not isinstance(data[key], list):
+            raise ValueError(f"{key} must be an array")
+    for entry in data["rejections"]:
+        required(entry, "id rejection_reason recheck_trigger")
+    for card in data["cards"]:
+        required(card, "id domain claim target_subsystem class status evidence_tier recheck_trigger")
+        for key, allowed in (("class", "A B C D"), ("status", "proposed bakeoff adopted watchlist"),
+                             ("evidence_tier", "paper poc production")):
+            if card[key] not in allowed.split():
+                raise ValueError(f"invalid {key}")
+        if not isinstance(card["supersedes"], str):
+            raise ValueError("invalid supersedes")
+        if card["status"] == "adopted":
+            required(card, "supersedes")
+        targets = card["target_prds"]
+        if not isinstance(targets, list) or not all(
+            isinstance(name, str) and re.fullmatch(r"PROJECT-[^/]+-PRD\.md", name)
+            for name in targets
+        ):
+            raise ValueError("invalid target_prds")
+        priority(card)
+
+
+def rank(cards):
+    return sorted(cards, key=lambda c: (c["class"], -priority(c), c["id"]))
+
+
+def open_sections(register):
+    if not register.exists():
+        return
+    start = 1
+    for section in re.split(r"(?m)(?=^#{1,6} )", register.read_text()):
+        lines = section.splitlines()
+        if section.strip() and not re.match(r"^#+ .*?\b(?:FIXED|RESOLVED|CLOSED)\b", lines[0]):
+            yield start, section
+        start += len(lines)
+
+
+def diff(root, cards):
+    agent = root / ".agent"
+    prds = {p.name: p for p in agent.glob("PROJECT-*-PRD.md")}
+    register = agent / "WORKAROUND-REGISTER.md"
+    lines = [item for start, section in open_sections(register) for item in enumerate(section.splitlines(), start)]
+    actions = []
+    for card in cards:
+        if card["class"] not in ("A", "B") or card["status"] in ("watchlist", "adopted"):
+            continue
+        action = "Preempt now" if card["class"] == "A" else "Inject next wave"
+        for name in sorted(set(card["target_prds"]) & prds.keys()):
+            content = prds[name].read_text()
+            if SHIPPED.search("\n".join(content.splitlines()[:25])):
+                continue
+            actions.append({"id": card["id"], "prd": name, "action": f"{action}: {card['claim']}"})
+        old = card["supersedes"].strip()
+        for number, line in lines:
+            if old and old.casefold() in line.casefold():
+                actions.append({"id": card["id"], "workaround": f"{register.name}:{number}",
+                                    "action": f"Compress after proof: replace {old} with {card['claim']}"})
+    return actions
+
+
+SHIPPED = re.compile(r"(?im)^\s*(?:[-*]\s+)?\*{0,2}status\*{0,2}:\*{0,2}\s*\*{0,2}(?:retired|closed|archived|delivered|complete[d]?|superseded|historical|shipped|done)\b")
+
+
+def matches(card, text):
+    tokens = set(re.findall(r"[a-z0-9]{3,}", text.lower()))
+    for phrase in (card["target_subsystem"], card["supersedes"]):
+        words = set(re.findall(r"[a-z0-9]{3,}", phrase.lower()))
+        if words and words <= tokens:
+            return True
+    return False
+
+
+def audit(root, cards, args):
+    agent = root / ".agent"
+    targets = []
+    for path in sorted(agent.glob("PROJECT-*-PRD.md")):
+        content = path.read_bytes()
+        shipped = SHIPPED.search("\n".join(content.decode().splitlines()[:25]))
+        if not shipped or args.include_shipped:
+            targets.append((str(path.relative_to(root)), content,
+                            "shipped_prd" if shipped else "active_prd", path.stem))
+    manifest = root / "config/activation-manifest.json"
+    if args.include_shipped and manifest.exists():
+        for feature in json.loads(manifest.read_text())["features"]:
+            label = " ".join(str(feature.get(k, "")) for k in
+                             ("id", "feature", "feature_id", "path", "entrypoint", "subsystem"))
+            target = f"config/activation-manifest.json#{label.strip()}"
+            targets.append((target, json.dumps(feature, sort_keys=True).encode(), "shipped_code", label))
+    register = agent / "WORKAROUND-REGISTER.md"
+    for _, section in open_sections(register):
+        title = section.strip().splitlines()[0]
+        targets.append((f".agent/{register.name}#{title}", section.encode(), "workaround", section))
+    actions = {"active_prd": "ACTIVE_PIVOT", "shipped_prd": "REOPEN_SUPERSEDE",
+                   "shipped_code": "CHALLENGE_SHIPPED_CODE", "workaround": "COLLAPSE_WORKAROUND"}
+    rows = {}
+    for card in cards:
+        if card["status"] in ("watchlist", "adopted"):
+            continue
+        cid = card["id"]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", cid):
+            raise ValueError("unsafe claim id")
+        for target, content, stratum, label in targets:
+            if Path(target).name not in card["target_prds"] and not matches(card, label):
+                continue
+            sha = hashlib.sha256(content).hexdigest()
+            key = hashlib.sha256(f"{cid}:{target}:{sha}".encode()).hexdigest()[:16]
+            if key in rows:
+                continue
+            row = {"dedup_key": key, "stratum": stratum, "action": actions[stratum], "claim_id": cid,
+                       "claim_class": card["class"], "target": target, "supersedes": card["supersedes"]}
+            if args.trigger_pivots:
+                if card["evidence_tier"] == "paper":
+                    row["action"] = "SHADOW_BAKEOFF_REQUIRED"
+                elif card["class"] in ("A", "B"):
+                    draft(args, card, row)
+                else:
+                    continue
+            rows[key] = row
+    return list(rows.values())
+
+
+def draft(args, card, row):
+    directory = args.out_dir or args.repo_root / ".agents/plans/frontier-pivots"
+    path = directory / f"PIVOT-{card['id']}-{row['dedup_key']}.md"
+    row["skipped_existing"] = path.exists()
+    if args.dry_run:
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x") as stream:
+            stream.write(f"""# Revision PRD — {card['id']}
+
+Status: DRAFT_PIVOT — requires Rule 8 independent review
+
+Triggering Claim Card: {json.dumps(card)}
+Stratum: {row['stratum']}
+Target: {row['target']}
+Supersedes: {card['supersedes']}
+
+## Acceptance
+
+Scenario: Compare the proposed revision with the current baseline
+  Given a recorded baseline for the target
+  When the candidate runs against the same acceptance cases
+  Then it must beat the baseline and preserve required invariants
+
+## Proof Gate
+
+Require live ouros-grade results, formal proof or an ouros-vm bake-off before replacement.
+Record failed challenges in rejections[].
+
+## Rollback Plan
+
+Retain the baseline revision and restore it if the candidate regresses.
+Repeat the baseline checks after restoration.
+""")
+    except FileExistsError:
+        row["skipped_existing"] = True
+
+
+def ttl_audit(root, today):
+    features = json.loads((root / "config/activation-manifest.json").read_text())["features"]
+    due = []
+    counts = {"fast_30d": 0, "core_90d": 0}
+    for feature in features:
+        label = " ".join(feature.get(key, "") for key in ("feature", "entrypoint", "subsystem"))
+        fast = re.search(r"\b(ai|security|crypto\w*|formal|frontier|agent\w*|llm|model|guard|authority)\b", label, re.I)
+        tier = "fast_30d" if fast else "core_90d"
+        counts[tier] += 1
+        stamp = (feature.get("last_verified") or feature.get("freshness") or feature.get("date")
+                 or feature.get("deferral", {}).get("date"))
+        if isinstance(stamp, dict):
+            stamp = stamp.get("date")
+        age = (today - date.fromisoformat(stamp)).days if stamp else None
+        if age is None or age < 0 or age >= (30 if fast else 90):
+            due.append({"feature": feature["feature"], "tier": tier, "age_days": age})
+    return {**counts, "due_for_reeval": len(due), "due": due}
+
+
+def budget(path, limit):
+    result = {"status": "unknown_baseline", "max_share": limit}
+    if not 0 <= limit <= 0.20:
+        raise ValueError("max-share must be between zero and 0.20")
+    try:
+        data = json.loads(path.read_text())
+    except FileNotFoundError:
+        return result
+    total = data.get("total_slices")
+    used = data.get("rsi_slices")
+    if total is None or used is None:
+        return result
+    if type(total) is not int or type(used) is not int or not 0 <= used <= total:
+        raise ValueError("invalid slice counts")
+    if total == 0 and used == 0:
+        return result
+    share = used / total
+    return {**result, "share": share, "status": "over_budget" if share > limit else "within_budget"}
+
+
+def hygiene_audit(root):
+    rules = ("CLAUDE.md", "AGENTS.md", ".agent/GEMINI.md", ".agent/CODEX.md", ".agent/LOCAL-AGENT.md")
+    sizes = {name: (root / name).stat().st_size if (root / name).is_file() else None for name in rules}
+    entries = sum(1 for path in root.iterdir() if path.name != ".git")
+    ignored = {}
+    for name in ("prompts", "outputs", "claims"):
+        path = f".agents/delegation/{name}/"
+        result = subprocess.run(["git", "check-ignore", "--no-index", "--quiet", path],
+                                cwd=root, check=False)
+        if result.returncode > 1:
+            raise ValueError(f"Git ignore check failed for {path}")
+        ignored[path] = result.returncode == 0
+    hard = [name for name, size in sizes.items() if size is None or size > 24000]
+    soft = [name for name, size in sizes.items() if size is not None and size > 16000]
+    if entries > 40:
+        soft.append("root_entries")
+    failed = hard or soft or not all(ignored.values())
+    return {"status": "over_budget" if failed else "ok", "rule_bytes": sizes,
+            "hard_cap_bytes": 24000, "soft_cap_bytes": 16000, "hard_failures": hard,
+            "soft_excesses": soft, "root_entries": entries, "root_cap": 40, "ignored": ignored}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", type=Path, default=os.getenv("OUROS_REPO_ROOT") or Path(__file__).resolve().parents[2])
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--check", action="store_true", help="validate registry")
+    modes.add_argument("--rank", action="store_true", help="rank by class and score")
+    modes.add_argument("--diff-prds", action="store_true", help="identify PRD and workaround actions")
+    modes.add_argument("--reeval-all", action="store_true")
+    modes.add_argument("--trigger-pivots", action="store_true")
+    parser.add_argument("--include-shipped", action="store_true")
+    parser.add_argument("--out-dir", type=Path)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true", help="emit JSON")
+    modes.add_argument("--hygiene-audit", action="store_true")
+    modes.add_argument("--ttl-audit", action="store_true")
+    modes.add_argument("--rsi-budget-check", action="store_true")
+    parser.add_argument("--now", type=date.fromisoformat, default=datetime.now(UTC).date())
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--max-share", type=float, default=0.20)
+    args = parser.parse_args()
+    try:
+        if args.hygiene_audit:
+            report = hygiene_audit(args.repo_root)
+            print(json.dumps(report) if args.json else report)
+            return 0 if report["status"] == "ok" else 1
+        if args.ttl_audit or args.rsi_budget_check:
+            report = (ttl_audit(args.repo_root, args.now) if args.ttl_audit else
+                      budget(args.checkpoint or args.repo_root / ".agent/collaboration/rsi-checkpoint.json", args.max_share))
+            print(json.dumps(report) if args.json else report)
+            if report.get("status") == "over_budget":
+                raise SystemExit(1)
+            return
+        data = json.loads((args.repo_root / "config/frontier-claim-cards.json").read_text())
+        validate(data)
+        cards = rank(data["cards"])
+        if args.check:
+            print("OK")
+            return
+        rows = audit(args.repo_root, cards, args) if args.reeval_all or args.trigger_pivots else ([{"id": c["id"], "class": c["class"], "score": float(priority(c))}
+                 for c in cards] if args.rank else diff(args.repo_root, cards))
+        if args.json:
+            print(json.dumps(rows))
+        else:
+            for row in rows:
+                print(" ".join(map(str, row.values())))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
