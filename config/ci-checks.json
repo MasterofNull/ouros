@@ -1168,7 +1168,9 @@
         "scripts/system/ouros-release-attest",
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
-        "scripts/testing/test-copilot-sota-config.py"
+        "scripts/testing/test-copilot-sota-config.py",
+        "scripts/governance/ouros-state-verify",
+        "scripts/testing/test-ouros-state-verify.py"
       ],
       "needs": [
         "python3",
@@ -1316,7 +1318,8 @@
         "scripts/testing/test-release-sterility.py",
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
-        "scripts/testing/test-copilot-sota-config.py"
+        "scripts/testing/test-copilot-sota-config.py",
+        "scripts/testing/test-ouros-state-verify.py"
       ]
     },
     {
