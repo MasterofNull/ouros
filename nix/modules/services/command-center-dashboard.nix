@@ -205,6 +205,7 @@
       cryptography
     ]);
   dashboardPathPackages = [
+    pkgs.ripgrep
     pkgs.bash
     pkgs.coreutils
     pkgs.crowdsec
@@ -350,7 +351,7 @@ in {
     ];
 
     systemd.tmpfiles.rules = [
-        "d ${dashboardRoot}/.agents/attention 2775 ${svcUser} ai-stack -"
+      "d ${dashboardRoot}/.agents/attention 2775 ${svcUser} ai-stack -"
       "d ${cc.dataDir} 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir}/cache 0750 ${svcUser} ${svcGroup} -"
       "d ${cc.dataDir}/telemetry 0750 ${svcUser} ${svcGroup} -"

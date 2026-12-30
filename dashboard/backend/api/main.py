@@ -115,6 +115,8 @@ async def lifespan(app: FastAPI):
     insights_service = get_insights_service()
     
     # Start background metrics collection
+    _grade_prewarm_task = asyncio.create_task(grade_mod.prewarm_grade_cache())
+    app.state.grade_prewarm_task = _grade_prewarm_task
     asyncio.create_task(broadcast_metrics())
     
     logger.info("Dashboard API started successfully")
@@ -320,6 +322,11 @@ app.include_router(observability_mod.router, prefix="/api", tags=["observability
 
 from .routes import momentum as momentum_mod
 app.include_router(momentum_mod.router, prefix="/api", tags=["momentum"])
+
+from .routes import grade as grade_mod  # noqa: E402
+from .routes import utcp  # noqa: E402
+app.include_router(utcp.router)
+app.include_router(grade_mod.router, prefix="/api", tags=["grade"])
 
 
 # ── Direct routes — must be registered BEFORE the StaticFiles mount ──────────
