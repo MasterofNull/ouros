@@ -958,6 +958,7 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
         ".github/instructions/python.instructions.md",
@@ -1117,8 +1118,6 @@
         "scripts/testing/test-aq-delegate-lanes.py",
         "scripts/ai/aq-delegate",
         "scripts/ai/aq-collab-round",
-        "scripts/testing/test-aq-agent-panel.py",
-        "scripts/testing/test-aq-live-oracle-and-yield.py",
         "scripts/testing/test-aq-research-v2.py",
         "scripts/testing/test-aq-topbar-tray.py",
         "scripts/ai/aq-race",
@@ -1128,6 +1127,7 @@
         "scripts/ai/lib/tape_recorder.py",
         "scripts/testing/test-golden-patterns.py",
         "scripts/testing/test-kernel-containment-and-cred-radar.py",
+        "scripts/testing/test-keyring-single-owner.py",
         "scripts/testing/test-lora-and-sweep.py",
         "scripts/testing/test-mutate-gate.py",
         "scripts/testing/test-property-invariants.py",
@@ -1168,14 +1168,15 @@
         "scripts/system/ouros-release-attest",
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
-        "scripts/testing/test-copilot-sota-config.py",
         "scripts/governance/ouros-state-verify",
         "scripts/testing/test-ouros-state-verify.py",
         "scripts/ai/ouros-conformal-gate",
         "scripts/testing/test-ouros-conformal-gate.py",
         "formal/ouros-authority/Authority.lean",
         "scripts/governance/ouros-authority-prove",
-        "scripts/testing/test-ouros-authority-prove.py"
+        "scripts/testing/test-ouros-authority-prove.py",
+        "nix/modules/core/base.nix",
+        ".github/workflows/**"
       ],
       "needs": [
         "python3",
@@ -1184,6 +1185,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-supply-chain-hardening.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
@@ -1306,6 +1308,7 @@
         "scripts/testing/test-aq-replay-run.py",
         "scripts/testing/test-golden-patterns.py",
         "scripts/testing/test-kernel-containment-and-cred-radar.py",
+        "scripts/testing/test-keyring-single-owner.py",
         "scripts/testing/test-lora-and-sweep.py",
         "scripts/testing/test-mutate-gate.py",
         "scripts/testing/test-property-invariants.py",
