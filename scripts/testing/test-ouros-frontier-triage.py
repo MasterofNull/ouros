@@ -34,6 +34,29 @@ class Triage(unittest.TestCase):
         self.assertEqual(result.returncode != 0, fail, result.stderr)
         return result.stderr if fail else result.stdout
 
+    def test_hygiene(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        (self.root / ".gitignore").write_text(".agents/delegation/*/\n")
+        (self.root / ".agent").mkdir(exist_ok=True)
+        for name in ("CLAUDE.md", "AGENTS.md", ".agent/GEMINI.md", ".agent/CODEX.md", ".agent/LOCAL-AGENT.md"):
+            (self.root / name).write_bytes(b"x" * 16000)
+        for size, code in ((16000, 0), (16001, 1), (24001, 1)):
+            (self.root / "AGENTS.md").write_bytes(b"x" * size)
+            result = subprocess.run([sys.executable, CLI, "--repo-root", self.root, "--hygiene-audit", "--json"],
+                                    capture_output=True, check=False)
+            self.assertEqual(result.returncode, code, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["rule_bytes"]["AGENTS.md"], size)
+            self.assertEqual("AGENTS.md" in report["hard_failures"], size > 24000)
+            self.assertTrue(all(report["ignored"].values()))
+
+    def test_copilot(self):
+        content = (ROOT / ".github/copilot-instructions.md").read_bytes()
+        self.assertLess(len(content), 6000)
+        for term in ("Rule 13", "Rule 12", "archive", "nix/modules/core/options.nix", "personal usernames",
+                     "personal paths", "ruff check", "basedpyright", "nix fmt", "independent cross-model review"):
+            self.assertIn(term, content.decode())
+
     def test_ttl(self):
         features = [{"feature": label, "date": stamp} for label, stamp in (
             ("AI", "2026-11-29"), ("Nix", "2026-09-30"),
