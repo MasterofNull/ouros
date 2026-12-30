@@ -31,26 +31,33 @@ if ((${#paths[@]} == 0)); then
     fi
     exit 1
 fi
+if command -v rg >/dev/null; then
+    scan=(rg --no-config --hidden --no-ignore --text --no-filename)
+    filter=(rg --no-config)
+else
+    scan=(grep -E -a -r -h)
+    filter=(grep -E -a)
+fi
 status=PASS
 if (("${#paths[@]}")); then
     # Only count matches so credentials never appear in diagnostics.
-    counts=$(rg --no-config --hidden --no-ignore --text --count --no-filename \
+    counts=$("${scan[@]}" -c \
         -e '\b([s]k-|[g]hp_|[A]KIA)' \
         -- "${paths[@]}") || {
         [[ $? == 1 ]] || exit 2
     }
-    if [[ -z $counts ]]; then
+    if [[ ! $counts =~ [1-9] ]]; then
         # Keep matching lines inside the pipeline and propagate scan errors.
-        matches=$(rg --no-config --hidden --no-ignore --text --no-filename \
+        matches=$("${scan[@]}" \
             -e '\b[h]yperd\b|Documents/NixOS-Dev-Quick-Dep[l]oy' -- "${paths[@]}" |
-            rg --no-config -v -c '# sterility-ok\b' -
+            "${filter[@]}" -v -c '# sterility-ok\b' -
             codes=("${PIPESTATUS[@]}")
             ((codes[0] <= 1 && codes[1] <= 1)) || exit 2
             exit 0
         ) || exit 2
         counts=$matches
     fi
-    if [[ -n $counts ]]; then
+    if [[ $counts =~ [1-9] ]]; then
         status=FAIL
     fi
 fi
