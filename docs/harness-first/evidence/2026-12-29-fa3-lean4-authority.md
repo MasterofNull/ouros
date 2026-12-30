@@ -16,7 +16,7 @@ from pathlib import Path
 import subprocess, tempfile
 with tempfile.TemporaryDirectory() as folder:
     proof = Path(folder) / "Authority.lean"
-    proof.write_text(Path("formal/ouros-authority/Authority.lean").read_text() + "\nsorryAx\n")
+    proof.write_text(Path("formal/ouros-authority/Authority.lean").read_text() + "\ntheorem broken : False := True.intro\n")
     result = subprocess.run(["python3", "scripts/governance/ouros-authority-prove", "--source", str(proof), "--run-lean", "--json"])
     assert result.returncode == 2
 PY
@@ -29,26 +29,38 @@ bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
 
 ## Validation Evidence
 ```text
-{"status": "fail", "lean_checked": false, "cases_checked": 64, "violations": 1, "lean_sorry_count": 0}
-exit 2
 All checks passed!
 exit 0
 0 errors, 0 warnings, 0 notes
 exit 0
 .....
 ----------------------------------------------------------------------
-Ran 5 tests in 5.198s
+Ran 5 tests in 3.245s
 
 OK
 exit 0
-{"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
 'no_self_review' depends on axioms: [propext]
 'exact_sha_binding' depends on axioms: [propext]
 'owner_only_irreversible' depends on axioms: [propext]
 'deny_by_default_intake' does not depend on any axioms
 authority-ok
 
+{"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
 exit 0
+/tmp/tmp1h2jbp8o/Check.lean:41:26: error: Type mismatch
+  True.intro
+has type
+  True
+but is expected to have type
+  False
+'no_self_review' depends on axioms: [propext]
+'exact_sha_binding' depends on axioms: [propext]
+'owner_only_irreversible' depends on axioms: [propext]
+'deny_by_default_intake' does not depend on any axioms
+authority-ok
+
+{"status": "fail", "lean_checked": true, "cases_checked": 64, "violations": 1, "lean_sorry_count": 0}
+exit 2 (expected Lean type error)
 [tier0.d/check-sterility-leak-guard] PASS
 exit 0
 ```

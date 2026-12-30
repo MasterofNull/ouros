@@ -72,7 +72,7 @@ def main() -> int:
         )
     for values in [("", "b", "x", "x"), ("a", "", "x", "x"), ("a", "b", "", "")]:
         violations += can_publish_receipt(*values)
-        checks.append("!canPublishReceipt " + " ".join(map(json.dumps, values)))
+        checks.append("_root_.canPublishReceipt " + " ".join(map(json.dumps, values)) + " == false")
 
     count = 0
     try:
@@ -81,6 +81,9 @@ def main() -> int:
         parts: list[str] = []
         position = 0
         while position < len(proof):
+            if not depth and proof.startswith(('s!"', 'm!"', 'f!"'), position):
+                violations += 1
+                break
             if not depth and (raw := re.compile(r'r(#+|)"').match(proof, position)):
                 end = proof.find('"' + raw[1], raw.end())
                 if end < 0:
@@ -127,7 +130,10 @@ def main() -> int:
         count = len(re.findall(r"\bsorry\b", clean))
         violations += count + len(
             re.findall(
-                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide|namespace)\b|#eval\b",
+                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide|namespace|"
+                r"macro|macro_rules|syntax|elab|notation|infix|infixl|infixr|prefix|postfix|"
+                r"local|scoped|section|open|import|run_cmd|initialize|builtin_initialize|"
+                r"attribute|instance|declare_syntax_cat|set_option|partial)\b|#(?:eval|check)\b",
                 clean,
             )
         )

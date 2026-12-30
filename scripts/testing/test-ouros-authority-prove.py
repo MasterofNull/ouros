@@ -117,6 +117,11 @@ authority-ok"""
                 """def a := '"'
 sorry
 def b := '"'""",
+                'local notation "ok" => true',
+                'def message := s!"{by sorry}"',
+                'def message := m!"{by sorry}"',
+                'def message := f!"{by sorry}"',
+                "import Lean",
                 "#eval 1",
                 "namespace Shadow",
                 "unsafe",
