@@ -59,7 +59,10 @@ def main() -> None:
                     "tutorials", "how-to", "reference", "explanation"
                 }
                 assert any(doc["id"] == "ouros-cli-reference" for doc in catalog)
-                assert "Demo summary" in request("/api/doc?id=ouros-cli-reference")["html"]
+                reference = request("/api/doc?id=ouros-cli-reference")["html"]
+                assert "Demo summary" in reference
+                for command in ("ouros-land", "ouros-qa", "ouros-alerts", "ouros-help-center"):
+                    assert command in reference
                 assert request("/api/search?q=")["count"] == 0
                 results = request("/api/search?q=NEEDLE")["results"]
                 assert len(results) == 5 and results[-1]["id"] == "sota-manual"
