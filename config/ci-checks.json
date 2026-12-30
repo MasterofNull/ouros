@@ -958,6 +958,18 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        ".github/instructions/nix.instructions.md",
+        ".github/instructions/rust.instructions.md",
+        ".github/instructions/python.instructions.md",
+        ".github/instructions/formal.instructions.md",
+        ".github/instructions/governance.instructions.md",
+        ".github/agents/ouros-cve-remediator.agent.md",
+        ".github/agents/ouros-reviewer.agent.md",
+        ".github/agents/ouros-hygiene-sweeper.agent.md",
+        ".github/workflows/copilot-setup-steps.yml",
+        "nix/modules/services/copilot-cli.nix",
+        "nix/modules/services/default.nix",
+        "scripts/testing/test-copilot-sota-config.py",
         "config/ouros-grade-floor.json",
         "dashboard/backend/api/main.py",
         "scripts/ai/aq-threat-attrib",
@@ -1152,7 +1164,8 @@
         "scripts/system/ouros-utcp-export",
         "scripts/system/ouros-release-attest",
         "scripts/testing/test-ouros-utcp.py",
-        "scripts/testing/test-ouros-release-attest.py"
+        "scripts/testing/test-ouros-release-attest.py",
+        "scripts/testing/test-copilot-sota-config.py"
       ],
       "needs": [
         "python3",
@@ -1298,7 +1311,8 @@
         "scripts/testing/test-dashboard-grade-route.py",
         "scripts/testing/test-release-sterility.py",
         "scripts/testing/test-ouros-utcp.py",
-        "scripts/testing/test-ouros-release-attest.py"
+        "scripts/testing/test-ouros-release-attest.py",
+        "scripts/testing/test-copilot-sota-config.py"
       ]
     },
     {
