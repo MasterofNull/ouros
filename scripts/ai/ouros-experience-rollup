@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+import argparse
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ai-stack/mcp-servers/hybrid-coordinator"))
+from telemetry.otel_genai import (
+    compute_daily_experience_rollup, compute_version_priors, detect_experience_divergence,
+)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", required=True, type=Path)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--fail-on-divergence", action="store_true")
+    parser.add_argument("--retention-days", type=int, default=30)
+    args = parser.parse_args()
+    try:
+        with args.input.open(encoding="utf-8") as stream:
+            rollup = compute_daily_experience_rollup(
+                (json.loads(line) for line in stream), args.retention_days)
+        priors = compute_version_priors(rollup)
+        alerts = detect_experience_divergence(priors)
+        print(json.dumps(dict(rollup=rollup, version_priors=priors, divergence_alerts=alerts),
+                         allow_nan=False, indent=None if args.json else 2))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as error:
+        parser.error(str(error))
+    return int(args.fail_on_divergence and bool(alerts))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
