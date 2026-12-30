@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+"""Test PRSI dispatch limits in the AI stack configuration."""
+
 import re
 import unittest
 from pathlib import Path
@@ -16,6 +19,7 @@ class DispatchLimits(unittest.TestCase):
                     source,
                 )
                 self.assertIsNotNone(unit)
+                assert unit is not None
                 self.assertRegex(
                     unit.group(1),
                     rf"{config} = \{{[^{{}}]*?\b{key} = 0;",
