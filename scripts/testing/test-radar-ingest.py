@@ -102,10 +102,10 @@ def test_community():
         assert source["type"] == "rss"
 
     tiers = ["tier1_authoritative", "tier2_peer_reviewed", "tier3_community_signal"]
-    assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [22, 71, 21], strict=True))
+    assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [24, 71, 21], strict=True))
     by_id = {source["id"]: source for source in data["sources"]}
-    assert len(by_id) == len(data["sources"]) == 114
-    for feed_id in ("dawo-core", "minbzk-dawo", "minbzk-amt", "internet-nl"):
+    assert len(by_id) == len(data["sources"]) == 116
+    for feed_id in ("dawo-core", "minbzk-dawo", "minbzk-amt", "internet-nl", "nsa-ghidra", "cisa-advisories"):
         assert by_id[feed_id]["active"] is True
         assert by_id[feed_id]["type"] == "rss"
     policy = {"corroboration_required": True, "auto_promote": False, "min_corroborating_sources": 2}
@@ -121,7 +121,7 @@ def test_community():
     for title in ["", "Help!"]:
         assert not apply({"title": title}, tiers[-1], 1.0)
     assert not apply(items[-1], tiers[-1], 0.25)
-    print("PASS: v2.3.0 schema, 22/71/21 active sources, trust weights, noise and review policy")
+    print("PASS: v2.3.0 schema, 24/71/21 active sources, trust weights, noise and review policy")
 
 
 def test_feeds():
