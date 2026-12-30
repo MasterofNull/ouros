@@ -300,10 +300,11 @@ app.include_router(approvals_mod.view_router, tags=["approvals-view"])
 # (assets/aqos-progress-tracker.html) — GET /api/pm/progress. See
 # dashboard/backend/api/routes/pm.py module docstring for why it shells out
 # to `scripts/ai/aq-pm-tracker --all-json` instead of importing it.
-from .routes import netwatch
+from .routes import a2a, netwatch
 from .routes import pm as pm_mod
 
 app.include_router(pm_mod.router, prefix="/api", tags=["pm"])
+app.include_router(a2a.router, tags=["a2a"])
 app.include_router(netwatch.router, prefix="/api", tags=["netwatch"])
 
 # Understand-Anything graph summary (assets/modules/understand-anything.html + dashboard tile dot)

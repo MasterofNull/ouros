@@ -958,6 +958,7 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/testing/test-dashboard-a2a-route.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
         ".github/instructions/python.instructions.md",
@@ -1181,6 +1182,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-dashboard-a2a-route.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
