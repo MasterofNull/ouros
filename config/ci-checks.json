@@ -21,6 +21,16 @@
   },
   "checks": [
     {
+      "id": "lite-profile",
+      "cmd": "python3 scripts/testing/test-lite-profile-nix.py",
+      "paths": [
+        "scripts/testing/test-lite-profile-nix.py",
+        "nix/modules/profiles/lite.nix",
+        "docs/operations/OFFLINE-INSTALLER-RUNBOOK.md"
+      ],
+      "needs": ["python3", "nix-instantiate"]
+    },
+    {
       "id": "cargo-deny-ignore-expiry",
       "cmd": "scripts/governance/check-cargo-deny-ignore-expiry.py deny.toml",
       "paths": [
