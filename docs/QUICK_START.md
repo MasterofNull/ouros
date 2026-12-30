@@ -10,7 +10,7 @@ This guide covers the currently supported `nixos-quick-deploy.sh` workflow.
 - repo cloned locally
 
 ```bash
-git clone https://github.com/MasterofNull/ouros.git ~/ouros
+git clone https://github.com/ouros-os/ouros.git ~/ouros
 cd ~/ouros
 chmod +x nixos-quick-deploy.sh
 ```

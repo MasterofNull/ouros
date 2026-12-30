@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LICENSE_HASH = "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
 
 
+import unittest
+
+
 def main() -> None:
     if sha256((ROOT / "LICENSE").read_bytes()).hexdigest() != LICENSE_HASH:
         raise SystemExit("LICENSE differs from the original AGPL-3.0 text")
@@ -17,7 +20,7 @@ def main() -> None:
             "AGPL-3.0-or-later",
             "LICENSE-MIT-historical",
             "AGPLv3 Section 7(b) Additional Terms — Attribution",
-            "Powered by Ouros — https://github.com/MasterofNull/ouros",
+            "Powered by Ouros — https://github.com/ouros-os/ouros",
             "Text & Data Mining (TDM) and Proprietary AI Training Reservation",
             "Article 4(3)",
             "docs/development/COMMERCIAL-LICENSE.md",
@@ -59,6 +62,11 @@ def main() -> None:
             if phrase not in content:
                 raise SystemExit(f"{name} missing {phrase!r}")
     print("PASS: AGPL-3.0 checksum and Ouros licensing documents")
+
+
+class RepositoryChecks(unittest.TestCase):
+    def test_documents(self):
+        main()
 
 
 if __name__ == "__main__":

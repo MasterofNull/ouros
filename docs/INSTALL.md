@@ -48,7 +48,7 @@ If the installer reports the target is not mounted, the disk step did not finish
 Two commands:
 
 ```bash
-git clone https://github.com/MasterofNull/ouros.git ~/ouros
+git clone https://github.com/ouros-os/ouros.git ~/ouros
 cd ~/ouros && bash nixos-quick-deploy.sh --host <name> --user <user>
 ```
 

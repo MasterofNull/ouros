@@ -102,7 +102,7 @@ Full walkthrough with prerequisites, TPM2/Secure Boot, and troubleshooting: **[d
    - *Blank machine (recommended):* boot the Ouros COSMIC live ISO and click **Install Ouros**.
    - *Existing NixOS host:*
      ```bash
-     git clone https://github.com/MasterofNull/ouros.git ~/ouros
+     git clone https://github.com/ouros-os/ouros.git ~/ouros
      cd ~/ouros && bash nixos-quick-deploy.sh --host <name> --user <user>
      ```
 2. **Choose a local model (optional).** After first boot, open the Command Center at <http://127.0.0.1:8889>, go to **Models**, and download a model marked **Recommended** for your hardware.
