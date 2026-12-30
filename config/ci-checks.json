@@ -973,6 +973,8 @@
         "scripts/testing/test-copilot-sota-config.py",
         "config/ouros-grade-floor.json",
         "dashboard/backend/api/main.py",
+        "scripts/ai/ouros-workspace-dispatch",
+        "scripts/testing/test-ouros-workspace-dispatch.py",
         "scripts/ai/aq-threat-attrib",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/ai/aq-agent-panel",
@@ -1195,6 +1197,7 @@
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
         "scripts/testing/test-supply-chain-hardening.py",
+        "scripts/testing/test-ouros-workspace-dispatch.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
