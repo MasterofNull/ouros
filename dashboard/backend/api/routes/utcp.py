@@ -17,6 +17,7 @@ CLI_TOOLS = {
         "ouros-vm verify --dry-run --include-host-tests",
         "Plan ephemeral VM verification with host tests",
     ),
+    "ouros.cli.release.attest": ("ouros-release-attest", "Generate release attestation"),
     "ouros.cli.sterility": (
         "scripts/governance/check-release-sterility.sh --json",
         "Check AAA release sterility",

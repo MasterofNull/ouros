@@ -31,25 +31,52 @@ python3 -m py_compile dashboard/backend/api/routes/utcp.py scripts/system/ouros-
 
 ## Validation Evidence
 
-UTCP unittest output from the request onward, omitting path-bearing startup logs. Silent commands exited zero.
+R4 output with path-bearing startup and Git warnings omitted.
+
+`python3 scripts/testing/test-ouros-utcp.py`
 
 ```text
-20261229-180218-senutg/assets
-2026-12-29 18:03:19,036 - httpx2 - INFO - HTTP Request: GET http://testserver/.well-known/utcp.json "HTTP/1.1 200 OK"
-.
+UTCP exporter and dashboard passed
+2026-12-29 19:26:45,640 - httpx2 - INFO - HTTP Request: GET http://testserver/.well-known/utcp.json "HTTP/1.1 200 OK"
+..
 ----------------------------------------------------------------------
-Ran 1 test in 0.725s
+Ran 2 tests in 4.904s
 
 OK
-UTCP exporter and dashboard passed
 ```
 
+`python3 scripts/testing/test-ouros-release-attest.py`
+
 ```text
-.
+..
 ----------------------------------------------------------------------
-Ran 1 test in 0.253s
+Ran 2 tests in 1.030s
 
 OK
+```
+
+`python3 scripts/testing/test-ouros-grade-m4.py`
+
+```text
+.............
+----------------------------------------------------------------------
+Ran 13 tests in 49.947s
+
+OK
+```
+
+`nix fmt -- --fail-on-change nix/modules/core/ouros-cli.nix`
+
+```text
+traversed 1 files
+emitted 1 files for processing
+formatted 0 files (0 changed) in 2ms
+```
+
+`Parsed installPhase`
+
+```text
+installPhase EOF and shebang indentation passed
 ```
 
 ```text

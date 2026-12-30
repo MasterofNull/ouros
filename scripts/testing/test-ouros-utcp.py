@@ -23,8 +23,9 @@ class ContractTest(unittest.TestCase):
         nix = (ROOT / "nix/modules/core/ouros-cli.nix").read_text()
         route = "dashboard/backend/api/routes/utcp.py"
         self.assertIn('install -Dm644 ${../../../' + route + '} "$out/' + route + '"', nix)
-        for tool in ("ouros-utcp-export", "ouros-release-attest"):
-            self.assertIn("exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/" + tool + "}", nix)
+        self.assertIn('install -Dm755 ${../../../scripts/system/ouros-utcp-export} "$out/libexec/ouros-utcp-export"', nix)
+        self.assertIn('exec ${pkgs.python3}/bin/python3 "$out/libexec/ouros-utcp-export"', nix)
+        self.assertIn("exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-release-attest}", nix)
 
     def test_contract(self):
 
@@ -39,7 +40,7 @@ class ContractTest(unittest.TestCase):
         env = dict(os.environ, API_TOKEN=sentinel, SERVICE_HOST="private.example")
         output = subprocess.check_output([exporter], env=env, text=True)
         with tempfile.TemporaryDirectory() as directory:
-            installed = Path(directory) / "bin" / exporter.name
+            installed = Path(directory) / "libexec" / exporter.name
             route = Path(directory) / "dashboard/backend/api/routes/utcp.py"
             for target, source in (
                 (installed, exporter),
@@ -47,6 +48,7 @@ class ContractTest(unittest.TestCase):
             ):
                 target.parent.mkdir(parents=True)
                 shutil.copy2(source, target)
+            env["OUROS_REPO_ROOT"] = tempfile.gettempdir()
             assert subprocess.check_output([installed], env=env, text=True) == output
         assert sentinel not in output and "private.example" not in output
         manual = json.loads(output)
@@ -64,6 +66,7 @@ class ContractTest(unittest.TestCase):
         assert {t["call_template_type"] for t in templates} == {"http", "cli"}
         assert any(t.get("url", "").endswith("/api/grade") for t in templates)
         expected = {
+            "ouros.cli.release.attest": "ouros-release-attest",
             "ouros.cli.grade": "ouros-grade --json",
             "ouros.cli.alerts": "ouros-alerts",
             "ouros.cli.vm.verify": "ouros-vm verify --dry-run --include-host-tests",
