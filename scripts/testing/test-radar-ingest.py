@@ -96,6 +96,11 @@ def test_community():
         for source_id in ids:
             source = sources[source_id]
             assert source["category"] == category and source["active"]
+    for source_id in ("lean4", "kani", "verus", "quint", "z3", "cedar", "slsa", "nist-pqc"):
+        source = sources[source_id]
+        assert source["category"] == "formal_verification" and source["active"]
+        assert source["type"] == "rss"
+
     tiers = ["tier1_authoritative", "tier2_peer_reviewed", "tier3_community_signal"]
     assert Counter(s["trust_tier"] for s in data["sources"] if s["active"]) == dict(zip(tiers, [18, 71, 21], strict=True))
     policy = {"corroboration_required": True, "auto_promote": False, "min_corroborating_sources": 2}

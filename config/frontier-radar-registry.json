@@ -1049,7 +1049,7 @@
       "id": "nist-pqc",
       "name": "NIST Post-Quantum Cryptography",
       "category": "formal_verification",
-      "url": "https://csrc.nist.gov/csrc/media/feeds/metafeeds/all.rss",
+      "url": "https://www.nist.gov/blogs/cybersecurity-insights/rss.xml",
       "type": "rss",
       "trust_tier": "tier1_authoritative",
       "active": true

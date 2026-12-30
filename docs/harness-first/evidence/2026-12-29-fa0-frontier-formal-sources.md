@@ -47,11 +47,13 @@ ALL RADAR INGEST TESTS PASSED
 
 Ruff printed `All checks passed!` and py_compile exited 0 silently.
 
+The NIST feed at https://www.nist.gov/blogs/cybersecurity-insights/rss.xml returned HTTP 200 with the radar user agent. ElementTree parsed 40 RSS items.
+
 ## Rollback Plan
-Restore the three files from f209ef43b.
+Restore the registry and ingest test from the pre-FA-0 origin/main baseline b89d6f6fa49afd2c8e64a17e94bff18085cee2cb to remove the eight entries and revert the test. Remove this evidence file.
 
 ## Residual Risk
 Live collection remains unverified.
 
 ## Hint Feedback
-Deep scans route rss sources to the Atom and RSS parser. Use GitHub release feeds and the NIST CSRC feed.
+Deep scans route rss sources to the Atom and RSS parser. Use GitHub release feeds and the NIST Cybersecurity Insights feed.
