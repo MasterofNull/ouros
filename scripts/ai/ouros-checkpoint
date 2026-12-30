@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Persist and verify atomic phase checkpoints."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+PHASES = ("plan", "staged", "tested", "reviewed", "merged")
+
+
+def encode(value: object) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def checksum(payload: object) -> str:
+    return hashlib.sha256(encode(payload).encode()).hexdigest()
+
+
+def read(path: Path) -> dict[str, Any]:
+    if path.is_symlink():
+        raise ValueError("symlink")
+    record = json.loads(path.read_bytes())
+    if (
+        not isinstance(record, dict)
+        or record["task_id"] != path.stem
+        or record["phase"] not in PHASES
+        or not isinstance(record["timestamp"], str)
+        or record["sha256"] != checksum(record["payload"])
+    ):
+        raise ValueError("invalid checkpoint")
+    return record
+
+
+def entries(root: Path) -> dict[Path, dict[str, Any]]:
+    verified = {}
+    for path in sorted(
+        (p for p in root.glob("*.json") if not p.is_symlink() and p.is_file()),
+        key=lambda p: p.stat().st_mtime_ns,
+        reverse=True,
+    ):
+        try:
+            verified[path] = read(path)
+        except (ValueError, KeyError, RecursionError):
+            continue
+    return verified
+
+
+def save(root: Path, args: argparse.Namespace, fd: int) -> dict[str, Any]:
+    payload = json.loads(args.payload)
+    record = {
+        "task_id": args.task_id,
+        "phase": args.phase,
+        "payload": payload,
+        "timestamp": datetime.now(UTC).isoformat(),
+        "sha256": checksum(payload),
+    }
+    target = root / f"{args.task_id}.json"
+    with tempfile.NamedTemporaryFile(dir=root, suffix=".tmp", delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(encode(record).encode())
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            temp.unlink()
+            raise
+    try:
+        os.replace(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
+    os.fsync(fd)
+    old = [p for p in entries(root) if p != target]
+    for path in old[args.max_entries - 1 :]:
+        path.unlink()
+    os.fsync(fd)
+    return record
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    for action in ("save", "load", "list"):
+        sub = commands.add_parser(action)
+        sub.add_argument("--state-dir", type=Path, required=True)
+        sub.add_argument("--allow-tmp", action="store_true")
+        sub.add_argument("--json", action="store_true")
+        if action != "list":
+            sub.add_argument("--task-id", required=True)
+        if action == "save":
+            sub.add_argument("--phase", choices=PHASES, required=True)
+            sub.add_argument("--payload", required=True)
+            sub.add_argument("--max-entries", type=int, default=20)
+    args = parser.parse_args()
+    if args.command != "list" and not re.fullmatch(
+        r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", args.task_id
+    ):
+        parser.error("invalid task ID")
+    if args.command == "save" and args.max_entries < 1:
+        parser.error("max-entries must be positive")
+    try:
+        root = args.state_dir.resolve()
+        if root.is_relative_to("/tmp"):  # noqa: S108
+            if not args.allow_tmp:
+                parser.error("ephemeral /tmp requires --allow-tmp")
+            print("Warning: ephemeral tmpfs may lose checkpoints", file=sys.stderr)
+        if args.command == "save":
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(root, os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX if args.command == "save" else fcntl.LOCK_SH)
+            if args.command == "save":
+                result = save(root, args, fd)
+            elif args.command == "load":
+                result = read(root / f"{args.task_id}.json")
+            else:
+                paths = entries(root)
+                result = {
+                    "count": len(paths),
+                    "total_bytes": sum(p.stat().st_size for p in paths),
+                    "checkpoints": list(paths.values()),
+                }
+            print(json.dumps(result, indent=None if args.json else 2))
+        finally:
+            os.close(fd)
+    except OSError as error:
+        print(error, file=sys.stderr)
+        return 1
+    except (ValueError, KeyError, RecursionError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

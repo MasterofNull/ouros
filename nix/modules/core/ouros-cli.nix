@@ -13,7 +13,17 @@
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
+      install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
+      install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
+      patchShebangs "$out/bin/ouros-authority-prove"
       patchShebangs "$out/bin/ouros-acquire"
+      cat > "$out/bin/ouros-conformal-gate" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-conformal-gate} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-conformal-gate"
       cat > "$out/bin/ouros-grade" <<EOF
       #!${pkgs.bash}/bin/bash
       export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
@@ -28,6 +38,7 @@
       install -m 0755 ${../../../scripts/system/ouros-proto-sync} "$out/bin/ouros-proto-sync"
       install -m 0755 ${../../../scripts/system/ouros-welcome} "$out/bin/ouros-welcome"
       install -m 0755 ${../../../scripts/system/ouros-starter} "$out/bin/ouros-starter"
+      install -m 0755 ${../../../scripts/security/ouros-sanitize} "$out/bin/ouros-sanitize"
       install -m 0755 ${../../../scripts/security/ouros-exploit-closure-rehearsal} "$out/bin/ouros-exploit-closure-rehearsal"
       install -m 0755 ${../../../scripts/security/ouros-confinement-profile-check} "$out/bin/ouros-confinement-profile-check"
       install -Dm644 ${../../../dashboard/backend/api/routes/utcp.py} "$out/dashboard/backend/api/routes/utcp.py"
@@ -57,13 +68,15 @@
       install -m 0755 ${../../../scripts/security/ouros-web-api-hardening-check} "$out/bin/ouros-web-api-hardening-check"
       install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"
       install -m 0755 ${../../../scripts/security/ouros-defensive-commons-export} "$out/bin/ouros-defensive-commons-export"
-      patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
+      install -m 0755 ${../../../scripts/ai/ouros-checkpoint} "$out/bin/ouros-checkpoint"
+      patchShebangs "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
         "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
         "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" \
         "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
         "$out/bin/ouros-arena-isolation-check" "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
+      install -m 0755 ${../../../scripts/governance/ouros-state-verify} "$out/bin/ouros-state-verify"
       install -m 0755 ${../../../scripts/system/ouros-update-available} "$out/bin/ouros-update-available"
       install -m 0755 ${../../../scripts/system/ouros-menu} "$out/bin/ouros-menu"
       install -m 0755 ${../../../scripts/system/ouros-credits} "$out/bin/ouros-credits"
@@ -211,10 +224,37 @@
       patchShebangs "$out/bin" "$out/share/ouros/scripts"
     '';
   };
+  ourosParityAliases = pkgs.runCommand "ouros-cli-parity-aliases" {} ''
+    mkdir -p "$out/bin"
+    for name in \
+      activation-sign agent-send autonomous-improve autoresearch \
+      cache-prewarm cache-warm capability-catalog-append capability-gap \
+      capability-patch-apply capability-patch-prep capability-plan capability-promote \
+      capability-remediate capability-stub chat collaborate \
+      commit-agent commit-facts container-run context-bootstrap \
+      context-card context-manage crowdsec-decision-delete federated-learning \
+      feedback-loop gap-auto-remediate gap-import gaps \
+      git-status-agent index insights integrity-scan \
+      introspection-validate llama-debug llama-set-active-model llm-monitor \
+      local-surface-scan maint-brief memory meta-optimize \
+      mine network-policy nft-dashboard operational-perspective \
+      optimizer patterns prime prompt-eval \
+      prsi-review rag-prewarm rate report-agent \
+      runtime runtime-act runtime-diagnose runtime-plan \
+      runtime-remediate session-zero skill-suggest slice-helper \
+      system-act system-state tempest throttler \
+      top tui-dashboard workflow \
+    ; do
+      wrapper="$out/bin/ouros-$name"
+      printf '#!/bin/sh\nexec /run/current-system/sw/bin/aq-%s "$@"\n' "$name" > "$wrapper"
+      chmod 0755 "$wrapper"
+    done
+  '';
 in {
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [
       ourosCliPkg
+      ourosParityAliases
       pkgs.brightnessctl
       pkgs.nvd
       pkgs.nix-output-monitor

@@ -3282,6 +3282,11 @@ in {
       # a lost-event backstop. The Python queue lock and per-cycle limit bound work.
       systemd.services.ai-prsi-rsi-dispatch = {
         description = "Bounded PRSI incident repair dispatch";
+        # The Python queue lock serializes this bounded oneshot (--limit=1).
+        # Bursts on rsi-incidents.new otherwise wedge the path in unit-start-limit-hit.
+        unitConfig = {
+          StartLimitIntervalSec = 0;
+        };
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
         # delegate-to-local is `#!/usr/bin/env bash` and shells out to python3,
@@ -3351,6 +3356,7 @@ in {
           # Marker rewritten only when an incident is newly opened (rsi_lifecycle.failure). The ledger
           # itself is rewritten every ~25s by health-spider count/last_seen bumps, which wedged this path
           # in unit-start-limit-hit (2026-11-25). The 5-minute timer remains the lost-event backstop.
+          TriggerLimitIntervalSec = 0;
           PathChanged = "${mutableRsiDir}/rsi-incidents.new";
           Unit = "ai-prsi-rsi-dispatch.service";
         };
