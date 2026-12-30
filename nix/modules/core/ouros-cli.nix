@@ -14,6 +14,8 @@
       mkdir -p "$out/bin" "$out/share/ouros"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       patchShebangs "$out/bin/ouros-acquire"
+      install -m 0755 ${../../../scripts/ai/ouros-conformal-gate} "$out/bin/ouros-conformal-gate"
+      patchShebangs "$out/bin/ouros-conformal-gate"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"

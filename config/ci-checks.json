@@ -1139,7 +1139,9 @@
         "scripts/testing/test-mtp-autotune.py",
         "scripts/testing/test-device-firmware-workbench.py",
         "scripts/testing/test-system-maintenance-health.py",
-        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py"
+        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
+        "scripts/ai/ouros-conformal-gate",
+        "scripts/testing/test-ouros-conformal-gate.py"
       ],
       "needs": [
         "python3",
@@ -1280,7 +1282,8 @@
         "scripts/testing/test-mtp-autotune.py",
         "scripts/testing/test-device-firmware-workbench.py",
         "scripts/testing/test-system-maintenance-health.py",
-        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py"
+        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
+        "scripts/testing/test-ouros-conformal-gate.py"
       ]
     },
     {
