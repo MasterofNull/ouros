@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate and prioritize frontier claims."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -70,15 +71,115 @@ def diff(root, cards):
         action = "Preempt now" if card["class"] == "A" else "Inject next wave"
         for name in sorted(set(card["target_prds"]) & prds.keys()):
             content = prds[name].read_text()
-            if re.search(r"(?im)^\s*(?:[-*]\s+)?\*{0,2}status\*{0,2}:\*{0,2}\s*\*{0,2}(?:retired|closed|archived|delivered|complete[d]?|superseded|historical)\b", content):
+            if SHIPPED.search(content):
                 continue
-            actions.append(dict(id=card["id"], prd=name, action=f"{action}: {card['claim']}"))
+            actions.append({"id": card["id"], "prd": name, "action": f"{action}: {card['claim']}"})
         old = card["supersedes"].strip()
         for number, line in enumerate(lines, 1):
             if old and old.casefold() in line.casefold():
-                actions.append(dict(id=card["id"], workaround=f"{register.name}:{number}",
-                                    action=f"Compress after proof: replace {old} with {card['claim']}"))
+                actions.append({"id": card["id"], "workaround": f"{register.name}:{number}",
+                                    "action": f"Compress after proof: replace {old} with {card['claim']}"})
     return actions
+
+
+SHIPPED = re.compile(r"(?im)^\s*(?:[-*]\s+)?\*{0,2}status\*{0,2}:\*{0,2}\s*\*{0,2}(?:retired|closed|archived|delivered|complete[d]?|superseded|historical|shipped|done)\b")
+
+
+def matches(card, text):
+    tokens = set(re.findall(r"[a-z0-9]{3,}", text.lower()))
+    for phrase in (card["target_subsystem"], card["supersedes"]):
+        words = set(re.findall(r"[a-z0-9]{3,}", phrase.lower()))
+        if words and words <= tokens:
+            return True
+    return False
+
+
+def audit(root, cards, args):
+    agent = root / ".agent"
+    targets = []
+    for path in sorted(agent.glob("PROJECT-*-PRD.md")):
+        content = path.read_bytes()
+        shipped = SHIPPED.search(content.decode()[:4096])
+        if not shipped or args.include_shipped:
+            targets.append((str(path.relative_to(root)), content,
+                            "shipped_prd" if shipped else "active_prd", path.stem))
+    manifest = root / "config/activation-manifest.json"
+    if manifest.exists():
+        for feature in json.loads(manifest.read_text())["features"]:
+            label = " ".join(str(feature.get(k, "")) for k in
+                             ("id", "feature", "feature_id", "path", "entrypoint", "subsystem"))
+            target = f"config/activation-manifest.json#{label.strip()}"
+            targets.append((target, json.dumps(feature, sort_keys=True).encode(), "shipped_code", label))
+    register = agent / "WORKAROUND-REGISTER.md"
+    if register.exists():
+        for section in re.split(r"(?m)(?=^## )", register.read_text()):
+            if section.strip():
+                title = section.strip().splitlines()[0]
+                targets.append((f".agent/{register.name}#{title}", section.encode(), "workaround", section))
+    actions = {"active_prd": "ACTIVE_PIVOT", "shipped_prd": "REOPEN_SUPERSEDE",
+                   "shipped_code": "CHALLENGE_SHIPPED_CODE", "workaround": "COLLAPSE_WORKAROUND"}
+    rows = {}
+    for card in cards:
+        cid = card["id"]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", cid):
+            raise ValueError("unsafe claim id")
+        for target, content, stratum, label in targets:
+            if Path(target).name not in card["target_prds"] and not matches(card, label):
+                continue
+            sha = hashlib.sha256(content).hexdigest()
+            key = hashlib.sha256(f"{cid}:{target}:{sha}".encode()).hexdigest()[:16]
+            if key in rows:
+                continue
+            row = {"dedup_key": key, "stratum": stratum, "action": actions[stratum], "claim_id": cid,
+                       "claim_class": card["class"], "target": target, "supersedes": card["supersedes"]}
+            if args.trigger_pivots:
+                if card["evidence_tier"] == "paper":
+                    row["action"] = "SHADOW_BAKEOFF_REQUIRED"
+                elif card["class"] in ("A", "B"):
+                    draft(args, card, row)
+                else:
+                    continue
+            rows[key] = row
+    return list(rows.values())
+
+
+def draft(args, card, row):
+    directory = args.out_dir or args.repo_root / ".agents/plans/frontier-pivots"
+    path = directory / f"PIVOT-{card['id']}-{row['dedup_key']}.md"
+    row["skipped_existing"] = path.exists()
+    if args.dry_run:
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x") as stream:
+            stream.write(f"""# Revision PRD — {card['id']}
+
+Status: DRAFT_PIVOT — requires Rule 8 independent review
+
+Triggering Claim Card: {json.dumps(card)}
+Stratum: {row['stratum']}
+Target: {row['target']}
+Supersedes: {card['supersedes']}
+
+## Acceptance
+
+Scenario: Compare the proposed revision with the current baseline
+  Given a recorded baseline for the target
+  When the candidate runs against the same acceptance cases
+  Then it must beat the baseline and preserve required invariants
+
+## Proof Gate
+
+Require live ouros-grade results, formal proof or an ouros-vm bake-off before replacement.
+Record failed challenges in rejections[].
+
+## Rollback Plan
+
+Retain the baseline revision and restore it if the candidate regresses.
+Repeat the baseline checks after restoration.
+""")
+    except FileExistsError:
+        row["skipped_existing"] = True
 
 
 def main():
@@ -88,6 +189,11 @@ def main():
     modes.add_argument("--check", action="store_true", help="validate registry")
     modes.add_argument("--rank", action="store_true", help="rank by class and score")
     modes.add_argument("--diff-prds", action="store_true", help="identify PRD and workaround actions")
+    modes.add_argument("--reeval-all", action="store_true")
+    modes.add_argument("--trigger-pivots", action="store_true")
+    parser.add_argument("--include-shipped", action="store_true")
+    parser.add_argument("--out-dir", type=Path)
+    parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json", action="store_true", help="emit JSON")
     args = parser.parse_args()
     try:
@@ -97,7 +203,7 @@ def main():
         if args.check:
             print("OK")
             return
-        rows = ([{"id": c["id"], "class": c["class"], "score": float(priority(c))}
+        rows = audit(args.repo_root, cards, args) if args.reeval_all or args.trigger_pivots else ([{"id": c["id"], "class": c["class"], "score": float(priority(c))}
                  for c in cards] if args.rank else diff(args.repo_root, cards))
         if args.json:
             print(json.dumps(rows))

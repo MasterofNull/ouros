@@ -28,7 +28,7 @@ class Triage(unittest.TestCase):
         command.extend(["--repo-root", str(ROOT if real else self.root)])
         env = os.environ.copy()
         env.pop("OUROS_REPO_ROOT", None)
-        result = subprocess.run(command, capture_output=True, text=True, cwd=self.root, env=env)
+        result = subprocess.run(command, check=False, capture_output=True, text=True, cwd=self.root, env=env)
         self.assertEqual(result.returncode != 0, fail, result.stderr)
         return result.stderr if fail else result.stdout
 
@@ -49,7 +49,7 @@ class Triage(unittest.TestCase):
 
     def test_rank(self):
         cards = self.data["cards"]
-        for card, tier, effort in zip(cards, "ABBA", (5, 2, 1, 4)):
+        for card, tier, effort in zip(cards, "ABBA", (5, 2, 1, 4), strict=False):
             card["class"] = tier
             card["scores"]["effort"] = effort
         rows = json.loads(self.cli("--rank", "--json"))
@@ -70,6 +70,37 @@ class Triage(unittest.TestCase):
                 (agent / name).write_text(status)
                 rows = json.loads(self.cli("--diff-prds", "--json"))
                 self.assertFalse(any(row.get("prd") == name for row in rows))
+
+
+    def test_lifecycle(self):
+        agent = self.root / ".agent"
+        agent.mkdir()
+        self.card.update(target_subsystem="widget", supersedes="manual widget", **{"class": "A"})
+        (agent / self.card["target_prds"][0]).write_text("**Status:** Completed")
+        (agent / "WORKAROUND-REGISTER.md").write_text("## Manual widget")
+        (self.root / "config/activation-manifest.json").write_text(
+            json.dumps({"features": [{"id": "widget"}]}))
+        rows = json.loads(self.cli("--reeval-all", "--include-shipped", "--json"))
+        self.assertEqual({r["action"] for r in rows}, {
+            "REOPEN_SUPERSEDE", "CHALLENGE_SHIPPED_CODE", "COLLAPSE_WORKAROUND"})
+        self.data["cards"] = [self.card]
+        out = self.root / "drafts"
+        args = ("--trigger-pivots", "--include-shipped", "--out-dir", str(out), "--json")
+        self.card["evidence_tier"] = "paper"
+        self.assertTrue(all(r["action"] == "SHADOW_BAKEOFF_REQUIRED"
+                            for r in json.loads(self.cli(*args))))
+        self.assertFalse(out.exists())
+        for tier, grade in (("poc", "A"), ("production", "B")):
+            self.card.update(id=tier, evidence_tier=tier, **{"class": grade})
+            self.cli(*args, "--dry-run")
+            rows = json.loads(self.cli(*args))
+            self.assertEqual(len(rows), 3)
+            for row in rows:
+                body = (out / f"PIVOT-{tier}-{row['dedup_key']}.md").read_text()
+                for word in ("DRAFT_PIVOT", "Given", "When", "Then", "Proof Gate", "Rollback Plan"):
+                    self.assertIn(word, body)
+            self.assertTrue(all(r["skipped_existing"] for r in json.loads(self.cli(*args))))
+        self.assertEqual(len(list(out.iterdir())), 6)
 
 
 if __name__ == "__main__":

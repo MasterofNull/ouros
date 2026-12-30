@@ -9,3 +9,22 @@
 3. Before each slice and every 10 commits run `scripts/ai/ouros-frontier-triage --diff-prds`. Attach A/B actions to the affected PRD, ticket and wave. Freeze in-flight work through completion of `ouros-land` unless A applies.
 4. Gate on proof. Capture baseline telemetry before pivoting and compare identical workloads for yield, failures and cost. Quarantine new supply-chain inputs until the flake is at least 48 hours old, deny-by-default `capability-intake` approves, CBOM is recorded and sandbox checks pass.
 5. Institutionalize verified gains and sunset superseded code. Compress overlapping backlog tickets and workaround entries against the proof. Preserve negative results in rejections with reason and recheck trigger before reopening.
+
+## Zero-Cemented-Systems Policy (Active + Shipped Re-Evaluation)
+
+On each new Claim Card or expired review interval, run
+`ouros-frontier-triage --reeval-all --include-shipped --json`.
+Review fast-moving AI, security, crypto and formal surfaces every 30 days
+and core OS and Nix plumbing every 90 days.
+
+Audit active PRDs and waves, shipped and completed PRDs and past decisions,
+live shipped implementations in `config/activation-manifest.json` and their
+subsystems, and entries in `.agent/WORKAROUND-REGISTER.md`.
+
+Use `--trigger-pivots --include-shipped` to draft revisions for independent review.
+Paper evidence requires a shadow bake-off.
+
+**Grounded-Truth Proof Gate** — A `REOPEN_SUPERSEDE` proposal may replace a
+shipped implementation only after beating its baseline on live ground truth
+through ouros-grade, formal proof or an ouros-vm bake-off. Record failed
+challenges in `rejections[]` with a reason and recheck trigger.
