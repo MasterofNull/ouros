@@ -29,22 +29,28 @@ bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
 
 ## Validation Evidence
 ```text
+{"status": "fail", "lean_checked": false, "cases_checked": 64, "violations": 1, "lean_sorry_count": 0}
+exit 2
 All checks passed!
+exit 0
 0 errors, 0 warnings, 0 notes
-..{'status': 'fail', 'lean_checked': False, 'cases_checked': 64, 'violations': 1, 'lean_sorry_count': 0}
-...
+exit 0
+.....
 ----------------------------------------------------------------------
-Ran 5 tests in 2.153s
+Ran 5 tests in 5.198s
 
 OK
+exit 0
+{"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
 'no_self_review' depends on axioms: [propext]
 'exact_sha_binding' depends on axioms: [propext]
 'owner_only_irreversible' depends on axioms: [propext]
 'deny_by_default_intake' does not depend on any axioms
 authority-ok
 
-{"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
+exit 0
 [tier0.d/check-sterility-leak-guard] PASS
+exit 0
 ```
 
 ## Rollback Plan

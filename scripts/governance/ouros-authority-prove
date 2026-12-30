@@ -65,9 +65,9 @@ def main() -> int:
 
         checks.extend(
             [
-                f'canPublishReceipt "{author}" "{reviewer}" "a" "{receipt}" == {str(author != reviewer and match).lower()}',
-                f"canExecute .{actor} .{action} == {str(actor == 'owner' or action == 'routine').lower()}",
-                f"canEnableCapability ⟨{str(admitted).lower()}⟩ == {str(admitted).lower()}",
+                f'_root_.canPublishReceipt "{author}" "{reviewer}" "a" "{receipt}" == {str(author != reviewer and match).lower()}',
+                f"_root_.canExecute .{actor} .{action} == {str(actor == 'owner' or action == 'routine').lower()}",
+                f"_root_.canEnableCapability ⟨{str(admitted).lower()}⟩ == {str(admitted).lower()}",
             ]
         )
     for values in [("", "b", "x", "x"), ("a", "", "x", "x"), ("a", "b", "", "")]:
@@ -93,8 +93,11 @@ def main() -> int:
                 if end < 0:
                     violations += 1
                     break
-                parts.append("«»")
+                parts.append(" " + proof[position + 1 : end] + " ")
                 position = end + 1
+            elif not depth and (char := re.compile(r"'(?:\\.|[^'\\])'").match(proof, position)):
+                parts.append(" ")
+                position = char.end()
             elif not depth and proof[position] == '"':
                 literal = re.compile(r'"(?:\\.|[^"\\])*"').match(proof, position)
                 if literal is None:
@@ -124,7 +127,7 @@ def main() -> int:
         count = len(re.findall(r"\bsorry\b", clean))
         violations += count + len(
             re.findall(
-                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide)\b",
+                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide|namespace)\b|#eval\b",
                 clean,
             )
         )
@@ -144,7 +147,7 @@ def main() -> int:
             with tempfile.TemporaryDirectory() as folder:
                 wrapper = Path(folder) / "Check.lean"
                 axioms = "".join(
-                    f"#print axioms {sig.split()[0]}\n" for sig in signatures
+                    f"#print axioms _root_.{sig.split()[0]}\n" for sig in signatures
                 )
                 bindings = ""
                 for signature in signatures:
@@ -157,7 +160,7 @@ def main() -> int:
                     bindings += f"example : ∀ {qualified.replace('} : ', '}, ')} := @_root_.{name}\n"
                 assertions = ",\n".join(checks)
                 wrapper.write_text(
-                    f'{proof}\n{bindings}{axioms}#eval if [{assertions}].all _root_.id then _root_.IO.println "authority-ok" else throw (IO.userError "policy mismatch")\n'
+                    f'{proof}\n{bindings}{axioms}#eval if [{assertions}].all _root_.id then _root_.IO.println "authority-ok" else _root_.MonadExceptOf.throw (_root_.IO.userError "policy mismatch")\n'
                 )
                 result = subprocess.run(
                     [lean, str(wrapper)], capture_output=True, text=True, check=False

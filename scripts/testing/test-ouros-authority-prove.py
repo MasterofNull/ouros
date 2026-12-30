@@ -95,11 +95,8 @@ authority-ok"""
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "Authority.lean"
             original = source.read_text()
-            signature = next(
-                line
-                for line in original.splitlines()
-                if line.startswith("theorem no_self_review")
-            )
+            signature = " ".join(original.split()).split("theorem no_self_review", 1)[1]
+            signature = "theorem no_self_review" + signature.split(":=", 1)[0] + ":="
             fake = (
                 original.replace("no_self_review", "missing")
                 + f'\ndef fake := "{signature}"'
@@ -107,7 +104,7 @@ authority-ok"""
             path.write_text(fake)
             self.assertEqual(
                 subprocess.run(
-                    [sys.executable, str(CLI), "--source", str(path)], check=False
+                    [sys.executable, str(CLI), "--source", str(path)], capture_output=True, check=False
                 ).returncode,
                 2,
             )
@@ -116,6 +113,12 @@ authority-ok"""
                 'def a := "/-"\naxiom',
                 "native_decide",
                 "sorryAx",
+                "«sorryAx»",
+                """def a := '"'
+sorry
+def b := '"'""",
+                "#eval 1",
+                "namespace Shadow",
                 "unsafe",
                 "axiom",
                 "admit",
