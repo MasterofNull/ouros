@@ -1,33 +1,32 @@
-# FIX-PRSI-PATH-LIMIT-1
+# FIX-PRSI-PATH-LIMIT-1: Declarative Start/Trigger Limit Fix for ai-prsi-rsi-dispatch
 
-## Scope
+## Objective
+Prevent `ai-prsi-rsi-dispatch.path` from faulting permanently with `Result: unit-start-limit-hit` during burst incident writes to `rsi-incidents.new`.
 
-PRSI incident dispatch on 2026-12-30.
+## Workflow/Session IDs
+FIX-PRSI-PATH-LIMIT-1
 
-## Problem
+## Delegation Decision
+Bounded Nix module + regression test slice implemented by Codex in an isolated worktree; orchestrator validates and lands via `ouros-land`.
 
-The path unit reported `unit-start-limit-hit`.
+## Commands Executed
+```sh
+python3 scripts/testing/test-prsi-dispatch-path-unit.py
+ruff check scripts/testing/test-prsi-dispatch-path-unit.py
+python3 -m py_compile scripts/testing/test-prsi-dispatch-path-unit.py
+nix-instantiate --parse nix/modules/roles/ai-stack.nix >/dev/null
+nix fmt -- --fail-on-change nix/modules/roles/ai-stack.nix
+```
 
-## Root cause
+## Validation Evidence
+- Fails-without-the-fix: both assertions in `scripts/testing/test-prsi-dispatch-path-unit.py` failed against pre-fix `nix/modules/roles/ai-stack.nix` (`FAILED (failures=2)`).
+- After fix: `Ran 1 test in 0.005s — OK`, `ruff check`: `All checks passed!`, `nix fmt -- --fail-on-change`: `formatted 1 files (0 changed)`, `nix-instantiate --parse`: exit 0.
 
-Rapid updates to `rsi-incidents.new` can exhaust the service start allowance.
+## Rollback Plan
+Revert the `unitConfig` and `TriggerLimitIntervalSec` additions in `nix/modules/roles/ai-stack.nix` and remove `scripts/testing/test-prsi-dispatch-path-unit.py` from `config/ci-checks.json`.
 
-## Change
+## Residual Risk
+Declarative Nix changes take effect on the next `nixos-rebuild switch`; live host clearing requires `sudo systemctl reset-failed ai-prsi-rsi-dispatch.path && sudo systemctl start ai-prsi-rsi-dispatch.path`.
 
-The service sets `StartLimitIntervalSec = 0` and the path sets `TriggerLimitIntervalSec = 0`.
-
-## Regression test
-
-Run `python3 scripts/testing/test-prsi-dispatch-path-unit.py`.
-
-## Before
-
-Both unit assertions failed on the base revision. The runner reported `FAILED (failures=2)`.
-
-## After
-
-The runner reported `Ran 1 test` and `OK`. Ruff, Python compilation, Nix parsing and formatting passed.
-
-## Limitations
-
-These checks cover declarations. Live activation remains pending.
+## Hint Feedback
+`ai-prsi-rsi-dispatch.service` is already serialized by its Python queue lock and `--limit=1`, so removing systemd's 5-per-10s start burst limit prevents false permanent `.path` unit failure during multi-probe incident bursts.
