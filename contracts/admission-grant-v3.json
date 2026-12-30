@@ -1,0 +1,107 @@
+{
+  "type": "object",
+  "properties": {
+    "scope": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "policy_revision": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "issued_by": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "author_lane": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "reviewer_lane": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "assurance_deficit": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "schema_version": {
+      "const": "3.0.0"
+    },
+    "kind": {
+      "enum": [
+        "grant",
+        "local_waiver"
+      ]
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "never_a_review_receipt": {
+      "const": true
+    },
+    "candidate_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "tree_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "candidate_sha",
+    "tree_sha",
+    "policy_revision",
+    "scope",
+    "issued_by",
+    "expires_at"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "grant"
+        }
+      },
+      "required": [
+        "author_lane",
+        "reviewer_lane"
+      ],
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "assurance_deficit",
+            "never_a_review_receipt"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "local_waiver"
+        },
+        "issued_by": {
+          "const": "owner"
+        }
+      },
+      "required": [
+        "assurance_deficit",
+        "never_a_review_receipt"
+      ],
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "author_lane",
+            "reviewer_lane"
+          ]
+        }
+      }
+    }
+  ]
+}
