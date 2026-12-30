@@ -82,7 +82,12 @@ $ python3 -m unittest scripts/testing/test-review-disposition-check.py
 /nix/store/y3jxvficjq2rpxvbfn49sbhb2amrlpvr-python3-3.14.10-env/lib/python3.14/unittest/case.py:615: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 35027)>
   result = method()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-.....exit undefined
+................................
+----------------------------------------------------------------------
+Ran 55 tests in 20.985s
+
+OK
+exit 0
 ```
 
 ## Risks and Mitigations
