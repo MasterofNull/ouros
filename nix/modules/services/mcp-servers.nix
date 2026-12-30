@@ -2984,6 +2984,11 @@ in {
           profile command-center-dashboard-api flags=(attach_disconnected) {
             #include <abstractions/base>
 
+            /nix/store/**/bin/rg ix,
+            /nix/store/**/bin/ouros-grade ix,
+            /nix/store/**/bin/gitleaks ix,
+            /nix/store/*-coreutils-*/bin/coreutils ix,
+            /var/lib/ai-stack/flush/latest.json r,
             # Repo read (dashboard reads Python directly from repo)
             ${repoSource}/** r,
             # Python's importer lists the root itself to resolve the scripts namespace package.
