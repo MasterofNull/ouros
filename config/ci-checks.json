@@ -973,7 +973,9 @@
         "scripts/testing/test-copilot-sota-config.py",
         "config/ouros-grade-floor.json",
         "dashboard/backend/api/main.py",
+        "scripts/ai/ouros-checkpoint",
         "scripts/ai/aq-threat-attrib",
+        "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/ai/aq-agent-panel",
         "scripts/testing/test-aq-agent-panel.py",
@@ -1178,6 +1180,14 @@
         "scripts/testing/test-ouros-authority-prove.py",
         "nix/modules/core/base.nix",
         ".github/workflows/**",
+        "scripts/security/ouros-sanitize",
+        "scripts/testing/test-ouros-sanitize.py",
+        "scripts/ai/ouros-slice-preflight",
+        "scripts/testing/test-ouros-slice-preflight.py",
+        "scripts/testing/test-ouros-holdout-verify.py",
+        "scripts/governance/tier0.d/check-doc-drift.sh",
+        "scripts/testing/test-check-doc-drift.py",
+        "scripts/testing/test-ouros-boot-verify.py",
         "scripts/testing/test-ouros-privacy-optout.py",
         "scripts/security/ouros-privacy-optout"
       ],
@@ -1190,6 +1200,7 @@
       "tests": [
         "scripts/testing/test-supply-chain-hardening.py",
         "scripts/testing/test-aq-help-center-sota.py",
+        "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
         "scripts/testing/test-sterility-leak-guard.py",
@@ -1333,6 +1344,11 @@
         "scripts/testing/test-ouros-state-verify.py",
         "scripts/testing/test-ouros-conformal-gate.py",
         "scripts/testing/test-ouros-authority-prove.py",
+        "scripts/testing/test-ouros-sanitize.py",
+        "scripts/testing/test-ouros-slice-preflight.py",
+        "scripts/testing/test-ouros-holdout-verify.py",
+        "scripts/testing/test-check-doc-drift.py",
+        "scripts/testing/test-ouros-boot-verify.py",
         "scripts/testing/test-ouros-privacy-optout.py"
       ]
     },
@@ -3644,7 +3660,7 @@
     {
       "script": "scripts/testing/test-agent-status-integration.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): ❌ Some tests failed, tracked in backlog"
+      "reason": "fails on main (rc=1): \u274c Some tests failed, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-ai-coordinator.py",
@@ -3654,7 +3670,7 @@
     {
       "script": "scripts/testing/test-ai-insights-dashboard.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-insights-roadmap-surfaces.py",
@@ -3664,7 +3680,7 @@
     {
       "script": "scripts/testing/test-ai-service-health-monitoring.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-stack-health.sh",
@@ -3729,7 +3745,7 @@
     {
       "script": "scripts/testing/test-chat-intent.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): FAIL  single word 'hello' → agentic (conservative default), tracked in backlog"
+      "reason": "fails on main (rc=1): FAIL  single word 'hello' \u2192 agentic (conservative default), tracked in backlog"
     },
     {
       "script": "scripts/testing/test-check-mcp-health-defaults.sh",
@@ -3934,7 +3950,7 @@
     {
       "script": "scripts/testing/test-llm-router-integration.py",
       "class": "known-failing",
-      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '✗ FAIL'). Needs a routing-policy decision, then conversion to real asserts"
+      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '\u2717 FAIL'). Needs a routing-policy decision, then conversion to real asserts"
     },
     {
       "script": "scripts/testing/test-local-agent-offline-resilience.py",

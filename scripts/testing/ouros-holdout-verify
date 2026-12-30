@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Verify holdout scenarios against live HTTP services."""
+import argparse
+import http.client
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+from urllib.request import urlopen
+
+BINDINGS = {
+    "Dashboard": {"real JSON"},
+    "Help": {"health", "search", "docs", "index"},
+    "Netwatch": {"egress"},
+}
+
+
+def parse(path: Path):
+    lines = [line.strip() for line in path.read_text().splitlines()
+             if line.strip() and not line.strip().startswith("#")]
+    if len(lines) < 5 or len(lines) % 4 != 1:
+        raise ValueError("Expected feature and complete scenarios")
+
+    def value(index: int, prefix: str):
+        line = lines[index]
+        if not line.startswith(prefix + " ") or not line[len(prefix):].strip():
+            raise ValueError(f"Expected {prefix} at statement {index + 1}")
+        return line[len(prefix):].strip()
+
+    feature = value(0, "Feature:")
+    for i in range(1, len(lines), 4):
+        name = value(i, "Scenario:")
+        service = value(i + 1, "Given")
+        target = value(i + 2, "When")
+        check = value(i + 3, "Then")
+        valid = target.startswith("/") and not target.startswith("//")
+        if not valid or check not in BINDINGS.get(service, set()):
+            raise ValueError(f"Unbound steps in {name}")
+        yield feature, name, service, target, check
+
+
+def simulated(data: Any) -> bool:
+    if isinstance(data, dict):
+        return any((re.search(r"simulat|fallback|mock|synthetic", key, re.I)
+                    and item not in (False, "", None, "false", "0", [], {}))
+                   or simulated(item) for key, item in data.items())
+    if isinstance(data, list):
+        return any(simulated(item) for item in data)
+    return isinstance(data, str) and data.lower() in {"simulated", "fallback", "mock", "synthetic"}
+
+
+def reject_constant(token: str):
+    raise ValueError(f"Invalid JSON constant {token}")
+
+
+def verify(args: argparse.Namespace, service: str, target: str, check: str):
+    base = args.dashboard_url if service != "Help" else args.help_center_url
+    if not base.startswith(("http://", "https://")):
+        raise ValueError("Expected HTTP(S) URL")
+    with urlopen(base.rstrip("/") + target, timeout=10) as response:  # noqa: S310
+        if response.status != 200:
+            raise ValueError(f"HTTP {response.status}")
+        raw = response.read()
+    if check == "health":
+        if not raw.strip():
+            raise ValueError("Empty health response")
+        return
+    if check == "index":
+        if b"href" not in raw.lower() and b"<html" not in raw.lower():
+            raise ValueError("Missing HTML")
+        return
+    data = json.loads(raw, parse_constant=reject_constant)
+    if not isinstance(data, (dict, list)) or not data:
+        raise ValueError("Expected nonempty JSON object or array")
+    if isinstance(data, dict) and (data.get("available") is False
+                                  or data.get("activity_state") == "UNAVAILABLE"
+                                  or data.get("pending") is True):
+        raise ValueError("Unavailable response")
+    if check == "real JSON" and simulated(data):
+        raise ValueError("Simulated fallback")
+    if check == "search":
+        results = data.get("results") if isinstance(data, dict) else None
+        if not isinstance(results, list) or not results or not all(
+            isinstance(row, dict) and all(row.get(key) for key in ("id", "title", "category")) for row in results
+        ):
+            raise ValueError("Missing search results")
+    if check == "egress":
+        keys = {"schema_version", "available", "activity_state", "flow_count", "flows", "summary"}
+        if not isinstance(data, dict) or not keys.issubset(data) or data["available"] is not True:
+            raise ValueError("Invalid egress snapshot")
+    if check == "docs":
+        if not isinstance(data, dict) or not data.get("title") or not data.get("html"):
+            raise ValueError("Missing document")
+        if str(data["html"]).startswith("<p>Document not found"):
+            raise ValueError("Document unavailable")
+
+def main():
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group(required=True)
+    for mode in ("list", "dry-run", "live"):
+        modes.add_argument("--" + mode, action="store_true")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--directory", type=Path,
+                        default=Path(__file__).resolve().parents[2] / "tests/holdout")
+    parser.add_argument("--dashboard-url", default=os.getenv("DASHBOARD_URL", "http://localhost:8889"))
+    parser.add_argument("--help-center-url", default=os.getenv("HELP_CENTER_URL", "http://localhost:8890"))
+    args = parser.parse_args()
+    rows: list[dict[str, str]] = []
+    paths = sorted(args.directory.glob("*.feature"))
+    if not paths:
+        rows.append({"status": "FAIL", "error": "No features"})
+    for path in paths:
+        try:
+            for feature, name, service, target, check in parse(path):
+                row = {"file": path.name, "feature": feature, "scenario": name,
+                       "status": "LISTED" if args.list else "PASS"}
+                rows.append(row)
+                if args.live:
+                    try:
+                        verify(args, service, target, check)
+                    except (OSError, ValueError, subprocess.SubprocessError, http.client.HTTPException) as error:
+                        row.update(status="FAIL", error=str(error))
+        except (OSError, ValueError) as error:
+            rows.append({"file": path.name, "status": "FAIL", "error": str(error)})
+    if args.json:
+        print(json.dumps(rows))
+    else:
+        for row in rows:
+            print(*row.values())
+    return int(any(row["status"] == "FAIL" for row in rows))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
