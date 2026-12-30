@@ -1179,7 +1179,9 @@
         "nix/modules/core/base.nix",
         ".github/workflows/**",
         "scripts/security/ouros-sanitize",
-        "scripts/testing/test-ouros-sanitize.py"
+        "scripts/testing/test-ouros-sanitize.py",
+        "scripts/ai/ouros-slice-preflight",
+        "scripts/testing/test-ouros-slice-preflight.py"
       ],
       "needs": [
         "python3",
@@ -1333,7 +1335,8 @@
         "scripts/testing/test-ouros-state-verify.py",
         "scripts/testing/test-ouros-conformal-gate.py",
         "scripts/testing/test-ouros-authority-prove.py",
-        "scripts/testing/test-ouros-sanitize.py"
+        "scripts/testing/test-ouros-sanitize.py",
+        "scripts/testing/test-ouros-slice-preflight.py"
       ]
     },
     {
