@@ -16,9 +16,7 @@ from pathlib import Path
 import subprocess, tempfile
 with tempfile.TemporaryDirectory() as folder:
     proof = Path(folder) / "Authority.lean"
-    proof.write_text(Path("formal/ouros-authority/Authority.lean").read_text() + "
-sorryAx
-")
+    proof.write_text(Path("formal/ouros-authority/Authority.lean").read_text() + "\nsorryAx\n")
     result = subprocess.run(["python3", "scripts/governance/ouros-authority-prove", "--source", str(proof), "--run-lean", "--json"])
     assert result.returncode == 2
 PY
@@ -31,12 +29,12 @@ bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
 
 ## Validation Evidence
 ```text
-{"status": "fail", "lean_checked": false, "cases_checked": 64, "violations": 1, "lean_sorry_count": 0}
 All checks passed!
 0 errors, 0 warnings, 0 notes
-.....
+..{'status': 'fail', 'lean_checked': False, 'cases_checked': 64, 'violations': 1, 'lean_sorry_count': 0}
+...
 ----------------------------------------------------------------------
-Ran 5 tests in 2.110s
+Ran 5 tests in 2.153s
 
 OK
 'no_self_review' depends on axioms: [propext]

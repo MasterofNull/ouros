@@ -81,12 +81,26 @@ def main() -> int:
         parts: list[str] = []
         position = 0
         while position < len(proof):
-            if not depth and proof[position] == '"':
+            if not depth and (raw := re.compile(r'r(#+|)"').match(proof, position)):
+                end = proof.find('"' + raw[1], raw.end())
+                if end < 0:
+                    violations += 1
+                    break
+                parts.append('""')
+                position = end + 1 + len(raw[1])
+            elif not depth and proof[position] == "«":
+                end = proof.find("»", position)
+                if end < 0:
+                    violations += 1
+                    break
+                parts.append("«»")
+                position = end + 1
+            elif not depth and proof[position] == '"':
                 literal = re.compile(r'"(?:\\.|[^"\\])*"').match(proof, position)
                 if literal is None:
                     violations += 1
                     break
-                parts.append(literal.group())
+                parts.append('""')
                 position = literal.end()
             elif proof.startswith("/-", position):
                 depth += 1
@@ -110,7 +124,8 @@ def main() -> int:
         count = len(re.findall(r"\bsorry\b", clean))
         violations += count + len(
             re.findall(
-                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide)\b", clean
+                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide)\b",
+                clean,
             )
         )
         signatures = (
@@ -131,9 +146,18 @@ def main() -> int:
                 axioms = "".join(
                     f"#print axioms {sig.split()[0]}\n" for sig in signatures
                 )
+                bindings = ""
+                for signature in signatures:
+                    name, _, type_body = signature.partition(" ")
+                    qualified = re.sub(
+                        r"\b(String|Actor|Action|Capability|canPublishReceipt|canExecute|isIrreversible|canEnableCapability)\b",
+                        r"_root_.\1",
+                        type_body,
+                    )
+                    bindings += f"example : ∀ {qualified.replace('} : ', '}, ')} := @_root_.{name}\n"
                 assertions = ",\n".join(checks)
                 wrapper.write_text(
-                    f'{proof}\n{axioms}#eval if [{assertions}].all id then IO.println "authority-ok" else throw (IO.userError "policy mismatch")\n'
+                    f'{proof}\n{bindings}{axioms}#eval if [{assertions}].all _root_.id then _root_.IO.println "authority-ok" else throw (IO.userError "policy mismatch")\n'
                 )
                 result = subprocess.run(
                     [lean, str(wrapper)], capture_output=True, text=True, check=False
@@ -147,14 +171,19 @@ def main() -> int:
                 for signature in signatures:
                     name = signature.split()[0]
                     prefix = f"'{name}' "
-                    reports = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+                    reports = [
+                        line[len(prefix) :] for line in lines if line.startswith(prefix)
+                    ]
                     if len(reports) != 1:
                         violations += 1
                         continue
                     if reports[0] == "does not depend on any axioms":
                         continue
                     report = re.fullmatch(r"depends on axioms: \[([^]]+)\]", reports[0])
-                    if not report or set(map(str.strip, report[1].split(","))) - allowed:
+                    if (
+                        not report
+                        or set(map(str.strip, report[1].split(","))) - allowed
+                    ):
                         violations += 1
     except (OSError, UnicodeError) as error:
         print(error, file=sys.stderr)

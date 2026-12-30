@@ -70,12 +70,16 @@ authority-ok"""
             ):
                 if code is not None:
                     stub = root / "lean"
-                    stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "{output}"\nexit {code}\n')
+                    stub.write_text(
+                        f'#!{sys.executable}\nimport sys\ncheck = open(sys.argv[1]).read()\nassert all(x in check for x in ("#print axioms", "@_root_.no_self_review", "_root_.IO.println"))\nprint({output!r})\nsys.exit({code})'
+                    )
                     stub.chmod(0o700)
                 result = subprocess.run(
                     command, env={"PATH": folder}, capture_output=True, check=False
                 )
-                self.assertEqual(result.returncode, 0 if code == 0 and output == valid else 2)
+                self.assertEqual(
+                    result.returncode, 0 if code == 0 and output == valid else 2
+                )
                 self.assertEqual(
                     json.loads(result.stdout)["lean_checked"], code is not None
                 )
@@ -91,6 +95,22 @@ authority-ok"""
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "Authority.lean"
             original = source.read_text()
+            signature = next(
+                line
+                for line in original.splitlines()
+                if line.startswith("theorem no_self_review")
+            )
+            fake = (
+                original.replace("no_self_review", "missing")
+                + f'\ndef fake := "{signature}"'
+            )
+            path.write_text(fake)
+            self.assertEqual(
+                subprocess.run(
+                    [sys.executable, str(CLI), "--source", str(path)], check=False
+                ).returncode,
+                2,
+            )
             for extra in (
                 'have _ := "--"; sorry',
                 'def a := "/-"\naxiom',
