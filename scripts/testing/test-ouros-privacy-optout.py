@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+"""Integration tests for the ouros-privacy-optout CLI."""
+
 import json
 import subprocess
 import tempfile
