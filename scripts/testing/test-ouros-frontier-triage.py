@@ -34,6 +34,33 @@ class Triage(unittest.TestCase):
         self.assertEqual(result.returncode != 0, fail, result.stderr)
         return result.stderr if fail else result.stdout
 
+    def test_ttl(self):
+        features = [{"feature": label, "date": stamp} for label, stamp in (
+            ("AI", "2026-11-29"), ("Nix", "2026-09-30"),
+            ("security", "2026-11-30"), ("OS", "2026-10-01"),
+        )]
+        (self.root / "config/activation-manifest.json").write_text(json.dumps({"features": features}))
+        report = json.loads(self.cli("--ttl-audit", "--now", "2026-12-29", "--json"))
+        self.assertEqual(report["due_for_reeval"], 2)
+        self.assertEqual([row["tier"] for row in report["due"]], ["fast_30d", "core_90d"])
+
+    def test_budget(self):
+        path = self.root / "checkpoint.json"
+        for used, total, status, code in [(1, 5, "within_budget", 0), (2, 5, "over_budget", 1),
+                                          (1, None, "unknown_baseline", 0)]:
+            path.write_text(json.dumps({"rsi_slices": used, "total_slices": total}))
+            result = subprocess.run([sys.executable, CLI, "--rsi-budget-check", "--json",
+                                     "--checkpoint", path], capture_output=True, check=False)
+            self.assertEqual(result.returncode, code)
+            self.assertEqual(json.loads(result.stdout)["status"], status)
+
+    def test_hooks(self):
+        for name in ("ai/aq-radar-ingest", "system/ouros-live-flush"):
+            source = (ROOT / "scripts" / name).read_text()
+            compile(source, name, "exec")
+            self.assertIn('"--reeval-all", "--include-shipped", "--json"', source)
+            self.assertIn("skip: triage script not found", source)
+
     def test_real(self):
         self.cli("--check", real=True)
         self.assertIsInstance(json.loads(self.cli("--diff-prds", "--json", real=True)), list)

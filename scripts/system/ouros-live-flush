@@ -5,6 +5,7 @@ Contract: config/schemas/agent-dispatch-envelope.schema.json
 """
 import argparse
 import json
+import sys
 import re
 import os
 import subprocess
@@ -186,6 +187,25 @@ def main() -> int:
             indent=None if args.json else 2,
         )
     )
+    triage = Path(__file__).resolve().parents[2] / "scripts/ai/ouros-frontier-triage"
+    if not triage.is_file():
+        print("skip: triage script not found", file=sys.stderr)
+    else:
+        try:
+            output = subprocess.check_output(
+                [sys.executable, triage, "--reeval-all", "--include-shipped", "--json"],
+                timeout=5, stderr=subprocess.DEVNULL,
+            )
+            rows = json.loads(output)
+            active = sum(row["action"] == "ACTIVE_PIVOT" for row in rows)
+            shipped = sum(row["stratum"].startswith("shipped_") for row in rows)
+            print(f"Frontier pivots active={active} shipped={shipped}", file=sys.stderr)
+            ttl = subprocess.check_output(
+                [sys.executable, triage, "--ttl-audit", "--json"], timeout=5, stderr=subprocess.DEVNULL,
+            )
+            print(f"Frontier TTL due={json.loads(ttl)['due_for_reeval']}", file=sys.stderr)
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+            print("skip: frontier audit unavailable", file=sys.stderr)
     return int(not ok)
 
 

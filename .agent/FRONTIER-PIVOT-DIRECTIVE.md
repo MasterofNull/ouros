@@ -28,3 +28,13 @@ Paper evidence requires a shadow bake-off.
 shipped implementation only after beating its baseline on live ground truth
 through ouros-grade, formal proof or an ouros-vm bake-off. Record failed
 challenges in `rejections[]` with a reason and recheck trigger.
+
+## SOTA RSI Safeguards (Anti-Goodhart & Constitutional Bounds)
+
+1. Keep holdout oracles immutable. Separate training and candidate selection from ouros-holdout-verify. Restrict access to examples and release aggregate results only.
+2. Compare matched control and treatment traffic for 24–72 hours after merge. Attribute regressions to the change before triggering automatic rollback under preauthorized limits. Escalate ambiguous results.
+3. Require replicated effects and ouros-conformal-gate uncertainty bounds against a predefined improvement threshold. Never pivot on $N=1$ noise.
+4. Require Lean 4 Authority.lean proofs, check-anti-gaming and ouros-netwatch egress enforcement. Reject authority expansion or failed checks.
+5. Cap RSI at 20% of weekly tokens and slices independently. Require payback in under 30 days.
+6. Optimize human-intent yield first. Track owner corrections and reworked outcomes per completed request against a stable baseline.
+7. Compare Pareto fitness across yield, correctness, security, latency and simplicity. Reject dominated changes and preserve constitutional limits across tradeoffs.
