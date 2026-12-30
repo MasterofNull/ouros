@@ -45,7 +45,14 @@
       export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
       exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-release-attest} "\$@"
       EOF
-        chmod 0755 "$out/bin/ouros-release-attest"
+      chmod 0755 "$out/bin/ouros-release-attest"
+      cat > "$out/bin/ouros-frontier-triage" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-frontier-triage} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-frontier-triage"
       install -m 0755 ${../../../scripts/governance/ouros-upgrade-diff-check} "$out/bin/ouros-upgrade-diff-check"
       install -m 0755 ${../../../scripts/security/ouros-web-api-hardening-check} "$out/bin/ouros-web-api-hardening-check"
       install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"

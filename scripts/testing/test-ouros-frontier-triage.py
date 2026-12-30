@@ -54,6 +54,17 @@ class Triage(unittest.TestCase):
             self.assertEqual(result.returncode, code)
             self.assertEqual(json.loads(result.stdout)["status"], status)
 
+        for total in (0, False):
+            path.write_text(json.dumps({"rsi_slices": 3 if total == 0 and type(total) is int else 1,
+                                        "total_slices": total}))
+            self.cli("--rsi-budget-check", "--json", "--checkpoint", str(path), fail=True)
+
+    def test_dry_run(self):
+        result = subprocess.run([sys.executable, ROOT / "scripts/system/ouros-live-flush", "--dry-run", "--json"],
+                                capture_output=True, check=True)
+        self.assertEqual(result.stderr, b"")
+        self.assertTrue(json.loads(result.stdout)["dry_run"])
+
     def test_hooks(self):
         for name in ("ai/aq-radar-ingest", "system/ouros-live-flush"):
             source = (ROOT / "scripts" / name).read_text()
@@ -116,6 +127,13 @@ class Triage(unittest.TestCase):
         self.assertEqual({r["action"] for r in rows}, {
             "REOPEN_SUPERSEDE", "CHALLENGE_SHIPPED_CODE", "COLLAPSE_WORKAROUND"})
         self.data["cards"] = [self.card]
+        rows = json.loads(self.cli("--reeval-all", "--json"))
+        self.assertEqual({r["stratum"] for r in rows}, {"workaround"})
+        status = self.card["status"]
+        for excluded in ("adopted", "watchlist"):
+            self.card["status"] = excluded
+            self.assertEqual(json.loads(self.cli("--reeval-all", "--include-shipped", "--json")), [])
+        self.card["status"] = status
         out = self.root / "drafts"
         args = ("--trigger-pivots", "--include-shipped", "--out-dir", str(out), "--json")
         self.card["evidence_tier"] = "paper"

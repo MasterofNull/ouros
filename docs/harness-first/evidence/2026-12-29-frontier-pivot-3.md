@@ -14,6 +14,12 @@ Bounded implementation with independent integration review.
 
 ## Commands Executed
 
+`python3 scripts/testing/test-ouros-cli.py`
+
+`python3 scripts/testing/test-ouros-live-flush.py`
+
+`python3 scripts/ai/ouros-frontier-triage --rsi-budget-check --json --checkpoint <(printf '%s' '{"total_slices":5,"rsi_slices":2}')`
+
 `python3 -m py_compile scripts/ai/ouros-frontier-triage scripts/testing/test-ouros-frontier-triage.py scripts/ai/aq-radar-ingest scripts/system/ouros-live-flush`
 
 `ruff check scripts/ai/ouros-frontier-triage scripts/testing/test-ouros-frontier-triage.py`
@@ -33,6 +39,22 @@ Bounded implementation with independent integration review.
 `bash scripts/governance/check-script-header-standards.sh`
 
 ## Validation Evidence
+
+Exit 0 for `python3 scripts/testing/test-ouros-live-flush.py`
+
+```
+Frontier pivots active=0 shipped=0
+Frontier TTL due=0
+live flush probes passed
+```
+
+Exit 0 for `python3 scripts/testing/test-ouros-cli.py`
+
+```
+PASS syntax, help, list, version, unknown command
+PASS exact dispatch arguments
+PASS Nix install and compatibility links
+```
 
 Two RSI slices out of five returned exit 1.
 
@@ -54,9 +76,9 @@ All checks passed!
 Exit 0 for `python3 scripts/testing/test-ouros-frontier-triage.py`
 
 ```
-.........
+..........
 ----------------------------------------------------------------------
-Ran 9 tests in 2.735s
+Ran 10 tests in 4.869s
 
 OK
 ```

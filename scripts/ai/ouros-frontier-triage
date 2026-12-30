@@ -116,7 +116,7 @@ def audit(root, cards, args):
             targets.append((str(path.relative_to(root)), content,
                             "shipped_prd" if shipped else "active_prd", path.stem))
     manifest = root / "config/activation-manifest.json"
-    if manifest.exists():
+    if args.include_shipped and manifest.exists():
         for feature in json.loads(manifest.read_text())["features"]:
             label = " ".join(str(feature.get(k, "")) for k in
                              ("id", "feature", "feature_id", "path", "entrypoint", "subsystem"))
@@ -130,6 +130,8 @@ def audit(root, cards, args):
                    "shipped_code": "CHALLENGE_SHIPPED_CODE", "workaround": "COLLAPSE_WORKAROUND"}
     rows = {}
     for card in cards:
+        if card["status"] in ("watchlist", "adopted"):
+            continue
         cid = card["id"]
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", cid):
             raise ValueError("unsafe claim id")
@@ -221,10 +223,12 @@ def budget(path, limit):
         return result
     total = data.get("total_slices")
     used = data.get("rsi_slices")
-    if not total or used is None:
+    if total is None or used is None:
         return result
     if type(total) is not int or type(used) is not int or not 0 <= used <= total:
         raise ValueError("invalid slice counts")
+    if total == 0 and used == 0:
+        return result
     share = used / total
     return {**result, "share": share, "status": "over_budget" if share > limit else "within_budget"}
 
