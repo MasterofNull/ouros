@@ -553,6 +553,32 @@ def _format_shell_complete(result: Dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _disproved_matches(query: str) -> List[dict]:
+    terms = query.casefold().split()
+    if not terms:
+        return []
+    path = Path(os.getenv("AQ_DISPROVED_LEDGER") or
+                _REPO_ROOT / ".agent" / "collaboration" / "disproved.jsonl")
+    try:
+        if not path.is_file():
+            return []
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        from disproved_ledger import load_disproved
+        entries = load_disproved(path, limit=100)
+    except (OSError, ValueError, ImportError, OverflowError):
+        return []
+    matches = []
+    for entry in reversed(entries):
+        fields = ("gate", "hypothesis", "failure_signal")
+        summary = {key: " ".join(entry[key].split())[:240] for key in fields}
+        searchable = " ".join(summary.values()).casefold()
+        if all(term in searchable for term in terms):
+            matches.append(summary)
+            if len(matches) == 3:
+                break
+    return matches
+
+
 def main() -> None:
     args = _parse_args()
     result = get_hints(
@@ -561,7 +587,10 @@ def main() -> None:
     )
     result = _augment_for_agent(result, args.agent, args.debug_meta)
 
+    matches = _disproved_matches(args.query or "") if args.fmt != "shell-complete" else []
     if args.fmt == "json":
+        if matches:
+            result["disproved_hypotheses"] = matches
         print(_format_json(result))
     elif args.fmt == "shell-complete":
         output = _format_shell_complete(result)
@@ -569,6 +598,11 @@ def main() -> None:
             print(output)
     else:
         print(_format_text(result, args.agent, args.debug_meta))
+
+        if matches:
+            print("\nDisproved Hypotheses (do not repeat):")
+            for match in matches:
+                print(f"- {match['hypothesis']} ({match['failure_signal']})")
 
     # Exit code 2 for offline mode — scripts can detect but don't hard-fail
     if result.get("status") == "offline":

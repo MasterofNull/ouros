@@ -42,6 +42,9 @@ _BENIGN_SOURCES = frozenset(
 _BENIGN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("dbus-broker-launch", re.compile(r"Ignoring duplicate name\b", re.IGNORECASE)),
     ("gnome-keyring-daemon", re.compile(r"already registered\b", re.IGNORECASE)),
+    ("systemd", re.compile(r"^aq-confine-cgmem[0-9a-f]+\.scope:.*oom-kill")),
+    ("cosmic-session", re.compile(r"gilrs::gamepad.*No mapping found")),
+    ("cosmic-session", re.compile(r"^\s*Default mapping will be used\.?\s*$")),
 )
 
 _HEADER_RE = re.compile(
