@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^nix/(lib/)?overlays/[^\\n]+\\.nix$"
+  },
+  "additionalProperties": {
+    "enum": [
+      "local",
+      "proposed",
+      "submitted",
+      "merged",
+      "retired"
+    ]
+  }
+}

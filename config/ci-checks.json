@@ -21,6 +21,21 @@
   },
   "checks": [
     {
+      "id": "upstream-register-tests",
+      "cmd": "python3 -m unittest scripts/testing/test-upstream-register.py",
+      "paths": [
+        "scripts/testing/test-upstream-register.py",
+        "scripts/governance/ouros-upstream-register",
+        "config/upstream-register.json",
+        "config/harness-first-platform-owners.txt",
+        "contracts/upstream-register-v1.json",
+        "nix/overlays/**",
+        "nix/lib/overlays/**"
+      ],
+      "needs": ["python3"],
+      "ci_workflow": ".github/workflows/test.yml#syntax"
+    },
+    {
       "id": "cargo-deny-ignore-expiry",
       "cmd": "scripts/governance/check-cargo-deny-ignore-expiry.py deny.toml",
       "paths": [
