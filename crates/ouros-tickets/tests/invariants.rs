@@ -34,7 +34,7 @@ fn randomized_dags() {
         let dir = root.join(case.to_string());
         std::fs::create_dir_all(&dir).unwrap();
         let ids: Vec<_> = (0..8).map(|i| format!("T{i}")).collect();
-        let mut edges = vec![
+        let mut edges = [
             vec![1, 2],
             vec![],
             vec![],
@@ -49,7 +49,7 @@ fn randomized_dags() {
             // Forward edges give a topological order by construction.
             if i >= 2 {
                 for j in i + 1..ids.len() {
-                    if random(&mut seed) % 3 == 0 {
+                    if random(&mut seed).is_multiple_of(3) {
                         edges[i].push(j);
                     }
                 }
