@@ -17,6 +17,13 @@
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
       patchShebangs "$out/bin/ouros-authority-prove"
       patchShebangs "$out/bin/ouros-acquire"
+      cat > "$out/bin/ouros-conformal-gate" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-conformal-gate} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-conformal-gate"
       cat > "$out/bin/ouros-grade" <<EOF
       #!${pkgs.bash}/bin/bash
       export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
