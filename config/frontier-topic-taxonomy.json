@@ -2,6 +2,15 @@
   "version": 1,
   "updated": "2026-12-30",
   "forge_policy": "Respect source rate limits, cache results and back off on throttling. Codeberg: passive RSS or offline nixpkgs only.",
+  "adversarial_and_failure_signals": [
+    "postmortem",
+    "root-cause",
+    "cve",
+    "bypass",
+    "sandbox-escape",
+    "anti-pattern",
+    "regression"
+  ],
   "domains": {
     "agentic_protocols": {
       "topics": [
@@ -193,6 +202,210 @@
         "github",
         "gitlab",
         "codeberg"
+      ]
+    },
+    "software_meta_factory": {
+      "topics": [
+        "software-factory",
+        "meta-factory",
+        "autonomous-sdlc",
+        "agentic-coding",
+        "swe-agent",
+        "multi-agent-orchestration",
+        "task-dag",
+        "worktree-isolation",
+        "merge-queue",
+        "ci-cd",
+        "spec-driven-development",
+        "bdd",
+        "gherkin",
+        "holdout-testing",
+        "mutation-testing",
+        "differential-testing",
+        "contract-testing",
+        "policy-as-code",
+        "opa",
+        "automated-code-review",
+        "code-graph",
+        "knowledge-graph",
+        "architectural-fitness",
+        "technical-debt",
+        "incident-remediation",
+        "auto-remediation"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
+      ]
+    },
+    "human_intent_and_sovereignty": {
+      "topics": [
+        "intent-engineering",
+        "context-engineering",
+        "token-efficiency",
+        "human-in-the-loop",
+        "durable-execution",
+        "provenance",
+        "audit-trail",
+        "diataxis",
+        "docs-as-code",
+        "doc-drift",
+        "developer-hud",
+        "local-first",
+        "digital-sovereignty",
+        "air-gapped",
+        "zero-trust"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
+      ]
+    },
+    "ci_cd_and_systems_engineering": {
+      "topics": [
+        "github-actions",
+        "forgejo-actions",
+        "hermetic-builds",
+        "build-caching",
+        "trunk-based-development",
+        "canary-deployment",
+        "blue-green-deployment",
+        "rollback",
+        "git-bisect",
+        "regression-testing",
+        "release-engineering",
+        "architecture-decision-records",
+        "domain-driven-design",
+        "event-driven-architecture",
+        "hexagonal-architecture",
+        "twelve-factor",
+        "idempotency",
+        "backpressure",
+        "circuit-breaker",
+        "graceful-degradation",
+        "defense-in-depth",
+        "fail-closed",
+        "state-machines",
+        "workflow-engines",
+        "dag-execution",
+        "deterministic-execution",
+        "consensus",
+        "distributed-locks",
+        "lease-management",
+        "event-sourcing",
+        "sre",
+        "slo",
+        "error-budgets",
+        "postmortem",
+        "root-cause-analysis",
+        "runbooks"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
+      ]
+    },
+    "data_storage_and_memory": {
+      "topics": [
+        "postgresql",
+        "qdrant",
+        "redis",
+        "sqlite",
+        "vector-search",
+        "hybrid-search",
+        "bm25",
+        "reranking",
+        "rag",
+        "graph-rag",
+        "memory-systems",
+        "episodic-memory",
+        "wal",
+        "backup-recovery",
+        "restic",
+        "data-retention",
+        "compression"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
+      ]
+    },
+    "networking_and_packet_telemetry": {
+      "topics": [
+        "packet-capture",
+        "pcap",
+        "netfilter",
+        "nftables",
+        "xdp",
+        "tc-ebpf",
+        "wireguard",
+        "dnssec",
+        "doh",
+        "dot",
+        "tls-1-3",
+        "quic",
+        "mtls",
+        "zero-trust-networking",
+        "intrusion-detection",
+        "ebom"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
+      ]
+    },
+    "hardware_energy_and_edge": {
+      "topics": [
+        "linux-kernel",
+        "firmware",
+        "lvfs",
+        "fwupd",
+        "uefi",
+        "thermal-management",
+        "power-management",
+        "gpu-compute",
+        "memory-bandwidth",
+        "io-uring",
+        "cgroups-v2",
+        "edge-ai",
+        "embedded-linux"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
+      ]
+    },
+    "monitoring_observability_and_alerting": {
+      "topics": [
+        "prometheus",
+        "grafana",
+        "loki",
+        "tempo",
+        "opentelemetry",
+        "distributed-tracing",
+        "continuous-profiling",
+        "ebpf-profiling",
+        "metrics-pipeline",
+        "structured-logging",
+        "log-aggregation",
+        "journald",
+        "siem",
+        "fim",
+        "file-integrity-monitoring",
+        "auditd",
+        "health-checks",
+        "synthetic-monitoring",
+        "uptime-monitoring",
+        "anomaly-detection",
+        "alert-triage",
+        "alert-deduplication",
+        "alert-fatigue",
+        "incident-response",
+        "dashboard-ux"
+      ],
+      "forges": [
+        "github",
+        "gitlab"
       ]
     }
   }

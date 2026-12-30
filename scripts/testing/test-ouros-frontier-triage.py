@@ -36,7 +36,30 @@ class Triage(unittest.TestCase):
 
     def test_topics(self):
         domains = json.loads(self.cli("--topics", "--json", real=True))
-        self.assertEqual(len(domains), 10)
+        self.assertEqual(set(domains), {
+            "agentic_protocols",
+            "ml_rsi_evolution",
+            "parity_and_evals",
+            "local_inference",
+            "supply_chain_and_pqc",
+            "formal_assurance",
+            "os_and_hardening",
+            "privacy_and_opsec",
+            "devex_and_factory",
+            "sovereign_ecosystems",
+            "software_meta_factory",
+            "human_intent_and_sovereignty",
+            "ci_cd_and_systems_engineering",
+            "data_storage_and_memory",
+            "networking_and_packet_telemetry",
+            "hardware_energy_and_edge",
+            "monitoring_observability_and_alerting",
+        })
+        taxonomy = json.loads((ROOT / "config/frontier-topic-taxonomy.json").read_text())
+        self.assertEqual(taxonomy["adversarial_and_failure_signals"], [
+            "postmortem", "root-cause", "cve", "bypass", "sandbox-escape",
+            "anti-pattern", "regression",
+        ])
         for domain in domains.values():
             topics = domain["topics"]
             self.assertEqual(len(topics), len(set(topics)))
