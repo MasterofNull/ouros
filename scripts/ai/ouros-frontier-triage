@@ -70,7 +70,7 @@ def diff(root, cards):
         action = "Preempt now" if card["class"] == "A" else "Inject next wave"
         for name in sorted(set(card["target_prds"]) & prds.keys()):
             content = prds[name].read_text()
-            if re.search(r"(?im)^\s*\**status\**:\s*\**(?:retired|closed|archived|delivered|complete[d]?|superseded|historical)\b", content):
+            if re.search(r"(?im)^\s*(?:[-*]\s+)?\*{0,2}status\*{0,2}:\*{0,2}\s*\*{0,2}(?:retired|closed|archived|delivered|complete[d]?|superseded|historical)\b", content):
                 continue
             actions.append(dict(id=card["id"], prd=name, action=f"{action}: {card['claim']}"))
         old = card["supersedes"].strip()
