@@ -1170,7 +1170,9 @@
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/testing/test-copilot-sota-config.py",
         "scripts/governance/ouros-state-verify",
-        "scripts/testing/test-ouros-state-verify.py"
+        "scripts/testing/test-ouros-state-verify.py",
+        "scripts/ai/ouros-conformal-gate",
+        "scripts/testing/test-ouros-conformal-gate.py"
       ],
       "needs": [
         "python3",
@@ -1319,7 +1321,8 @@
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/testing/test-copilot-sota-config.py",
-        "scripts/testing/test-ouros-state-verify.py"
+        "scripts/testing/test-ouros-state-verify.py",
+        "scripts/testing/test-ouros-conformal-gate.py"
       ]
     },
     {
