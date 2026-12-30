@@ -1177,7 +1177,9 @@
         "scripts/governance/ouros-authority-prove",
         "scripts/testing/test-ouros-authority-prove.py",
         "nix/modules/core/base.nix",
-        ".github/workflows/**"
+        ".github/workflows/**",
+        "scripts/security/ouros-sanitize",
+        "scripts/testing/test-ouros-sanitize.py"
       ],
       "needs": [
         "python3",
@@ -1330,7 +1332,8 @@
         "scripts/testing/test-copilot-sota-config.py",
         "scripts/testing/test-ouros-state-verify.py",
         "scripts/testing/test-ouros-conformal-gate.py",
-        "scripts/testing/test-ouros-authority-prove.py"
+        "scripts/testing/test-ouros-authority-prove.py",
+        "scripts/testing/test-ouros-sanitize.py"
       ]
     },
     {
