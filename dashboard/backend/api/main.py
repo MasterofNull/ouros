@@ -324,6 +324,8 @@ from .routes import momentum as momentum_mod
 app.include_router(momentum_mod.router, prefix="/api", tags=["momentum"])
 
 from .routes import grade as grade_mod  # noqa: E402
+from .routes import utcp  # noqa: E402
+app.include_router(utcp.router)
 app.include_router(grade_mod.router, prefix="/api", tags=["grade"])
 
 

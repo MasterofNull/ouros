@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Export the local Ouros UTCP manual without dashboard dependencies."""
+
+import argparse
+import json
+import os
+import runpy
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def main():
+    parents = Path(__file__).resolve().parents
+    roots = list(parents[1:3])
+    if configured := os.getenv("OUROS_REPO_ROOT"):
+        roots.append(Path(configured))
+    route = "dashboard/backend/api/routes/utcp.py"
+    path = next((root / route for root in roots if (root / route).is_file()), None)
+    if path is None:
+        raise FileNotFoundError(route)
+    catalog = runpy.run_path(str(path), run_name="__main__")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--base-url", default=catalog["local_url"]())
+    args = parser.parse_args()
+    try:
+        origin = urlsplit(args.base_url)
+        port = origin.port
+    except ValueError:
+        parser.error("Invalid base URL")
+    if (
+        origin.scheme not in ("http", "https")
+        or origin.hostname not in ("localhost", "127.0.0.1", "::1")
+        or origin.username is not None
+        or origin.path.rstrip("/")
+        or origin.query
+        or origin.fragment
+        or port == 0
+    ):
+        parser.error("Expected a loopback HTTP(S) origin without credentials")
+    document = json.dumps(catalog["manual"](args.base_url), indent=2)
+    if args.output:
+        args.output.write_text(document + "\n", encoding="utf-8")
+    else:
+        print(document)
+
+
+if __name__ == "__main__":
+    main()
