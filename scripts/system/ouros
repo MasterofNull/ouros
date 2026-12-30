@@ -5,7 +5,7 @@ groups=(
   "Start & Learn: setup init host-init doctor vet credits"
   "Build & AI: conformal-gate acquire workspace bench hints research tracker brief frontier-triage"
   "System & Hardware: update maint firmware power dns menu spinner"
-  "Security & Ops: state-verify qa grade utcp-export release-attest redteam sandbox guard autonomy"
+  "Security & Ops: state-verify qa grade utcp-export release-attest redteam sandbox guard autonomy privacy-optout"
 )
 
 case "${1-}" in

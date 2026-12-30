@@ -1172,7 +1172,9 @@
         "scripts/governance/ouros-state-verify",
         "scripts/testing/test-ouros-state-verify.py",
         "scripts/ai/ouros-conformal-gate",
-        "scripts/testing/test-ouros-conformal-gate.py"
+        "scripts/testing/test-ouros-conformal-gate.py",
+        "scripts/testing/test-ouros-privacy-optout.py",
+        "scripts/security/ouros-privacy-optout"
       ],
       "needs": [
         "python3",
@@ -1322,7 +1324,8 @@
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/testing/test-copilot-sota-config.py",
         "scripts/testing/test-ouros-state-verify.py",
-        "scripts/testing/test-ouros-conformal-gate.py"
+        "scripts/testing/test-ouros-conformal-gate.py",
+        "scripts/testing/test-ouros-privacy-optout.py"
       ]
     },
     {

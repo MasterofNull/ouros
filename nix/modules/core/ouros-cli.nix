@@ -36,6 +36,7 @@
       install -m 0755 ${../../../scripts/system/ouros-welcome} "$out/bin/ouros-welcome"
       install -m 0755 ${../../../scripts/system/ouros-starter} "$out/bin/ouros-starter"
       install -m 0755 ${../../../scripts/security/ouros-exploit-closure-rehearsal} "$out/bin/ouros-exploit-closure-rehearsal"
+      install -m 0755 ${../../../scripts/security/ouros-privacy-optout} "$out/bin/ouros-privacy-optout"
       install -m 0755 ${../../../scripts/security/ouros-confinement-profile-check} "$out/bin/ouros-confinement-profile-check"
       install -Dm644 ${../../../dashboard/backend/api/routes/utcp.py} "$out/dashboard/backend/api/routes/utcp.py"
       install -Dm755 ${../../../scripts/system/ouros-utcp-export} "$out/libexec/ouros-utcp-export"
@@ -66,7 +67,7 @@
       install -m 0755 ${../../../scripts/security/ouros-defensive-commons-export} "$out/bin/ouros-defensive-commons-export"
       patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
         "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
-        "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" \
+        "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" "$out/bin/ouros-privacy-optout" \
         "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
         "$out/bin/ouros-arena-isolation-check" "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
