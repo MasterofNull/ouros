@@ -3,9 +3,9 @@ set -euo pipefail
 
 groups=(
   "Start & Learn: setup init host-init doctor vet credits"
-  "Build & AI: acquire workspace bench hints research tracker brief"
+  "Build & AI: acquire workspace bench hints research tracker brief frontier-triage"
   "System & Hardware: update maint firmware power dns menu spinner"
-  "Security & Ops: qa grade redteam sandbox guard autonomy"
+  "Security & Ops: qa grade utcp-export release-attest redteam sandbox guard autonomy"
 )
 
 case "${1-}" in
@@ -26,6 +26,11 @@ esac
 cmd=$1
 shift
 case "$cmd" in
+  frontier-triage)
+    if command -v ouros-frontier-triage >/dev/null; then
+      exec ouros-frontier-triage "$@"
+    fi
+    exec "$(dirname "$0")/../ai/ouros-frontier-triage" "$@" ;;
   maint) name=maint-brief ;;
   bench) name=model-bench ;;
   redteam) name=redteam-drill ;;

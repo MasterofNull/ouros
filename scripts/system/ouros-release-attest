@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import quote
+
+FILES = (
+    "flake.nix",
+    "flake.lock",
+    "config/ouros-grade-floor.json",
+    "config/ci-checks.json",
+)
+
+
+def run(root, *args):
+    result = subprocess.run(args, check=False, cwd=root, capture_output=True, text=True)
+    if result.returncode:
+        if "--json" in args:
+            try:
+                payload = json.loads(result.stdout)
+            except json.JSONDecodeError:
+                payload = None
+            if isinstance(payload, dict):
+                return {**payload, "returncode": result.returncode}
+        return {
+            "status": "FAIL",
+            "returncode": result.returncode,
+            "stderr": result.stderr.strip(),
+        }
+    return json.loads(result.stdout) if "--json" in args else result.stdout.strip()
+
+
+def git(root, *args):
+    try:
+        value = run(root, "git", *args)
+        return value if isinstance(value, str) and value else "unknown"
+    except FileNotFoundError:
+        return "unknown"
+
+
+def sbom(lock):
+    components = []
+    for name, node in sorted(lock["nodes"].items()):
+        locked = node.get("locked")
+        if not locked:
+            continue
+        version = str(locked.get("rev", "")[:12] or locked["lastModified"])
+        if locked["type"] == "github":
+            package = (
+                "github/"
+                + quote(locked["owner"], safe="")
+                + "/"
+                + quote(locked["repo"], safe="")
+            )
+        else:
+            package = "generic/" + quote(name, safe="")
+        components.append(
+            {
+                "type": "library",
+                "name": name,
+                "version": version,
+                "purl": f"pkg:{package}@{version}",
+            }
+        )
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "version": 1,
+        "components": components,
+    }
+
+
+def repo_root() -> Path:
+    parents = Path(__file__).resolve().parents
+    candidates = []
+    if configured := os.getenv("OUROS_REPO_ROOT"):
+        candidates.append(Path(configured))
+    candidates.extend([*parents[1:3], Path("/opt/ouros")])
+    for candidate in candidates:
+        if (candidate / "flake.nix").is_file():
+            return candidate
+    raise SystemExit(
+        "Cannot locate flake.nix. Set OUROS_REPO_ROOT to the repository root."
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo-root", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--skip-grade", action="store_true")
+    args = parser.parse_args()
+    root = (args.repo_root or repo_root()).resolve()
+    data = {name: (root / name).read_bytes() for name in FILES}
+    sterility = run(
+        root, "bash", "scripts/governance/check-release-sterility.sh", "--json"
+    )
+    grade = {"skipped": True}
+    if not args.skip_grade:
+        grade_script = root / "scripts/system/ouros-grade"
+        grade = run(root, sys.executable, str(grade_script), "--repo-root", str(root), "--json")
+    bundle = {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "git": {
+            "head": git(root, "rev-parse", "HEAD"),
+            "branch": git(root, "branch", "--show-current"),
+        },
+        "sterility": sterility,
+        "grade": grade,
+        "artifacts": {
+            name: hashlib.sha256(raw).hexdigest() for name, raw in data.items()
+        },
+        "sbom": sbom(json.loads(data["flake.lock"])),
+    }
+    output = json.dumps(bundle, indent=2, sort_keys=True)
+    if re.search(
+        r'/home/|/Users/|hyper[d]|(?:token|secret|password|api_key)"\s*:\s*"|://[^/"]+@',
+        output,
+        re.I,
+    ):
+        parser.error("sensitive data in provenance")
+    if args.out:
+        args.out.write_text(output + "\n")
+    else:
+        print(output)
+    if not isinstance(sterility, dict) or not isinstance(grade, dict):
+        return 1
+    return int(
+        sterility.get("status") != "PASS"
+        or bool(sterility.get("returncode"))
+        or bool(grade.get("returncode"))
+        or grade.get("status") == "FAIL"
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
