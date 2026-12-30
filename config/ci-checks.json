@@ -958,6 +958,8 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "config/ouros-grade-floor.json",
+        "dashboard/backend/api/main.py",
         "scripts/ai/aq-threat-attrib",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/ai/aq-agent-panel",
@@ -1139,7 +1141,18 @@
         "scripts/testing/test-mtp-autotune.py",
         "scripts/testing/test-device-firmware-workbench.py",
         "scripts/testing/test-system-maintenance-health.py",
-        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py"
+        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
+        "scripts/system/ouros-grade",
+        "dashboard/backend/api/routes/grade.py",
+        "scripts/governance/check-release-sterility.sh",
+        "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/testing/test-dashboard-grade-route.py",
+        "scripts/testing/test-release-sterility.py",
+        "dashboard/backend/api/routes/utcp.py",
+        "scripts/system/ouros-utcp-export",
+        "scripts/system/ouros-release-attest",
+        "scripts/testing/test-ouros-utcp.py",
+        "scripts/testing/test-ouros-release-attest.py"
       ],
       "needs": [
         "python3",
@@ -1280,7 +1293,12 @@
         "scripts/testing/test-mtp-autotune.py",
         "scripts/testing/test-device-firmware-workbench.py",
         "scripts/testing/test-system-maintenance-health.py",
-        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py"
+        "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
+        "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/testing/test-dashboard-grade-route.py",
+        "scripts/testing/test-release-sterility.py",
+        "scripts/testing/test-ouros-utcp.py",
+        "scripts/testing/test-ouros-release-attest.py"
       ]
     },
     {

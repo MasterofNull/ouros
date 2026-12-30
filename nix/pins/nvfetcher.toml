@@ -99,7 +99,7 @@ src.github = "BaaRai/ARTEX"
 fetch.github = "BaaRai/ARTEX"
 
 # pin: nix/overlays/security-fixes.nix
-# update: manual review-by: 2027-03-21 check upstream advisories and remove floor when both inputs catch up
+# update: pin-update.yml
 [unbound]
 src.regex = "unbound-([0-9.]+)\\.tar\\.gz"
 src.url = "https://nlnetlabs.nl/downloads/unbound/"
