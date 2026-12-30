@@ -20,13 +20,13 @@ assert "assertions = [" in module
 assert "assertion = !cfg.hideProcPid || procGroup.gid != null;" in module
 assert (
     "systemd.services.tetragon.serviceConfig.SupplementaryGroups = "
-    'lib.mkIf cfg.hideProcPid (lib.mkAfter [ "proc" ]);'
+    'lib.mkIf cfg.hideProcPid (lib.mkAfter ["proc"]);'
 ) in " ".join(module.split())
 assert "./netwatch.nix" in (security / "default.nix").read_text()
 for option in ("enable", "enableOpenSnitch", "hideProcPid"):
     assert f"{option} = lib.mkEnableOption" in module
 assert (
-    "config = lib.mkMerge [ { environment.systemPackages = [ ouros-netwatch ]; } "
+    "config = lib.mkMerge [ {environment.systemPackages = [ouros-netwatch];} "
     "(lib.mkIf cfg.enable { mySystem.security.tetragon.enable = lib.mkDefault true;"
 ) in " ".join(module.split())
 assert "tetragon.enable = lib.mkDefault true;" in module

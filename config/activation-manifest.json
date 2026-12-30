@@ -89,7 +89,7 @@
       "consumers": [],
       "unfinished_reason": "No non-local lane runner reads a steering queue; the dashboard answers HTTP 422 unsupported instead of delivering.",
       "owner_next_step": "wire",
-      "review_by": "2026-12-11"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "durable runtime (idempotent effect ledger, aq-durable)",
@@ -111,7 +111,7 @@
       ],
       "unfinished_reason": "Partial: only the registered POST /durable/reconcile route (aistack.py:9747, instantiates DurableEffectStore) and the dashboard health read consume the store. No production agent loop creates DurableEffectStore intents, so the ledger is written only by aq-durable, the reconcile route and tests.",
       "owner_next_step": "wire",
-      "review_by": "2026-12-11"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "activation signing provisioning (aq-activation-sign signer, aq-activation-keygen oneshot, aq-activation-deployment-id oneshot, /etc/aq-activation inputs)",
@@ -135,7 +135,7 @@
       ],
       "unfinished_reason": "Units run but signers.json is empty (fail closed): no grant verifies until the owner pins a key (P-F4).",
       "owner_next_step": "wire",
-      "review_by": "2026-12-17"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "aq-activation-sign owner signer (store-installed, sudo password required)",
@@ -148,7 +148,7 @@
       "consumers": [],
       "unfinished_reason": "Owner-run CLI (sudo aq-activation-sign): no production caller invokes it. aq-pm-tracker only verifies the chain it writes, which is not a consumer of the signer. Installed, but no grant verifies until the owner pins the key (P-F4).",
       "owner_next_step": "wire",
-      "review_by": "2026-12-17"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "aq-land landing tool",
@@ -197,7 +197,7 @@
       "consumers": [],
       "unfinished_reason": "Only read-only readers exist (phase0 check scripts/testing/harness_qa/phases/phase0.py, aq-report, dashboard); no scheduled or production producer takes snapshots, so they are taken by hand. Read-only health summaries are not consumers.",
       "owner_next_step": "wire",
-      "review_by": "2026-12-17"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "bash tool policy PreToolUse hook (deny shell-native cat/find/grep/ls in Bash tool calls, 2026-11-25)",
@@ -302,7 +302,7 @@
       "consumers": [],
       "unfinished_reason": "No production caller: tier0 check-archive-size.sh only names it in an error message; scheduled housekeeping timer is not wired.",
       "owner_next_step": "wire",
-      "review_by": "2026-12-11"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "workflow-deviation receipt broker (aq-workflow-deviation client, workflowDeviationBroker socket)",
@@ -324,7 +324,7 @@
       ],
       "unfinished_reason": "Nothing enables the broker and no production caller submits receipts.",
       "owner_next_step": "wire",
-      "review_by": "2026-12-17"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "llama router service (nix/modules/services/llama-router.nix)",
@@ -340,7 +340,7 @@
       "consumers": [],
       "unfinished_reason": "Module is not imported anywhere and nothing routes through it.",
       "owner_next_step": "archive",
-      "review_by": "2026-12-17"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "aq-decide offline retraining timer (aqDecide.train.timer)",
@@ -356,7 +356,7 @@
       "consumers": [],
       "unfinished_reason": "Option declared, no timer unit implements it.",
       "owner_next_step": "wire",
-      "review_by": "2026-12-17"
+      "review_by": "2027-01-31"
     },
     {
       "feature": "SMALL_RESIDENT tier: dedicated small llama.cpp instance for SMALL_RESIDENT task classes (llama-cpp-small-resident)",
