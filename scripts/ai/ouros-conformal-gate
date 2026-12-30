@@ -5,6 +5,7 @@ import argparse
 import json
 import math
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 
@@ -41,7 +42,8 @@ def main() -> int:
         return 1
 
     n = len(scores)
-    rank = min(n, math.ceil((n + 1) * (1 - alpha)))
+    uncapped_rank = math.ceil((n + 1) * (Fraction(1) - Fraction(str(alpha))))
+    rank = min(n, uncapped_rank)
     threshold = sorted(scores)[rank - 1]
     result: dict[str, int | float | str] = {
         "n": n,
@@ -51,7 +53,7 @@ def main() -> int:
         "coverage_lower_bound": rank / (n + 1),
     }
     if candidate is not None:
-        result["decision"] = "local_ok" if candidate <= threshold else "escalate"
+        result["decision"] = "local_ok" if uncapped_rank <= n and candidate <= threshold else "escalate"
     print(json.dumps(result))
     return 0
 

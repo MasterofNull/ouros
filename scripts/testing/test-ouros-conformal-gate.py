@@ -39,6 +39,14 @@ class ConformalGateTests(unittest.TestCase):
         self.assertEqual(small["coverage_lower_bound"], 2 / 3)
         self.assertNotIn("decision", small)
 
+    def test_under_calibrated(self) -> None:
+        result = self.calibrate([1, 2], "--alpha", "0.05", "--candidate-score", "0.1")
+        self.assertEqual(result["decision"], "escalate")
+
+    def test_decimal_rank(self) -> None:
+        result = self.calibrate(list(range(1, 10)), "--alpha", "0.7")
+        self.assertEqual(result["q_hat"], 3)
+
     def test_permutation(self) -> None:
         scores = list(range(19))
         args = ("--alpha", "0.25", "--candidate-score", "15")
