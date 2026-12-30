@@ -1,0 +1,23 @@
+name: review-disposition-merge-group
+
+on:
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  review-disposition:
+    name: review-disposition
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify merge_group targets main
+        env:
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+        run: |
+          if [[ "$BASE_REF" != "refs/heads/main" ]]; then
+            echo "merge_group base_ref must be refs/heads/main, got: $BASE_REF" >&2
+            exit 1
+          fi
+          echo "review-disposition OK (merge_group: PR already gated by pull_request_target on main)"

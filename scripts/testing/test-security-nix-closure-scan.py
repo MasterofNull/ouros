@@ -58,8 +58,11 @@ class NixClosureScanJob(unittest.TestCase):
         run = _step_run(WORKFLOW["jobs"]["closure-changes"]["steps"], "Decide")
         self.assertIn("--no-renames", run)
         # push, schedule and workflow_dispatch must scan unconditionally
-        self.assertIn('[ "$EVENT" != "pull_request" ]', run)
-        self.assertIn('echo "scan=true" >> "$GITHUB_OUTPUT"', run.split("exit 0")[0])
+        gate = run.split("exit 0", 1)[0]
+        self.assertIn('if [ "$EVENT" = "pull_request" ]; then', gate)
+        self.assertIn('elif [ "$EVENT" = "merge_group" ]', gate)
+        self.assertIn('base="$MERGE_GROUP_BASE"', gate)
+        self.assertIn('echo "scan=true" >> "$GITHUB_OUTPUT"', gate.split("else", 1)[1])
 
     def test_closure_changes_path_filter(self):
         run = _step_run(WORKFLOW["jobs"]["closure-changes"]["steps"], "Decide")
