@@ -69,7 +69,7 @@ class ContractTest(unittest.TestCase):
             "ouros.cli.release.attest": "ouros-release-attest",
             "ouros.cli.grade": "ouros-grade --json",
             "ouros.cli.alerts": "ouros-alerts",
-            "ouros.cli.vm.verify": "ouros-vm verify --dry-run --include-host-tests",
+            "ouros.cli.vm.verify": "scripts/system/ouros-vm verify --dry-run --include-host-tests",
             "ouros.cli.sterility": "scripts/governance/check-release-sterility.sh --json",
         }
         cli = {}

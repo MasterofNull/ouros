@@ -14,7 +14,7 @@ CLI_TOOLS = {
     "ouros.cli.grade": ("ouros-grade --json", "Read behavioral system grades"),
     "ouros.cli.alerts": ("ouros-alerts", "List pending health and attention alerts"),
     "ouros.cli.vm.verify": (
-        "ouros-vm verify --dry-run --include-host-tests",
+        "scripts/system/ouros-vm verify --dry-run --include-host-tests",
         "Plan ephemeral VM verification with host tests",
     ),
     "ouros.cli.release.attest": ("ouros-release-attest", "Generate release attestation"),

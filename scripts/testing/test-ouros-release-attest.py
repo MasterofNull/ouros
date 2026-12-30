@@ -4,10 +4,10 @@
 import hashlib
 import json
 import os
-import sys
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,7 +32,7 @@ class ContractTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             output = root / "bundle.json"
             script = Path(__file__).resolve().parents[1] / "system/ouros-release-attest"
-            result = subprocess.run([sys.executable, script, "--repo-root", root, "--out", output])
+            result = subprocess.run([sys.executable, script, "--repo-root", root, "--out", output], check=False)
             self.assertEqual(result.returncode, 1)
             self.assertEqual(json.loads(output.read_text())["grade"],
                              {"args": ["--repo-root", tmp, "--json"], "returncode": 7})

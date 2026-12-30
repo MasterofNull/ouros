@@ -31,16 +31,16 @@ python3 -m py_compile dashboard/backend/api/routes/utcp.py scripts/system/ouros-
 
 ## Validation Evidence
 
-R4 output with path-bearing startup and Git warnings omitted.
+R5 output with path-bearing startup and Git warnings omitted.
 
 `python3 scripts/testing/test-ouros-utcp.py`
 
 ```text
 UTCP exporter and dashboard passed
-2026-12-29 19:26:45,640 - httpx2 - INFO - HTTP Request: GET http://testserver/.well-known/utcp.json "HTTP/1.1 200 OK"
+2026-12-29 19:51:44,670 - httpx2 - INFO - HTTP Request: GET http://testserver/.well-known/utcp.json "HTTP/1.1 200 OK"
 ..
 ----------------------------------------------------------------------
-Ran 2 tests in 4.904s
+Ran 2 tests in 1.181s
 
 OK
 ```
@@ -50,7 +50,7 @@ OK
 ```text
 ..
 ----------------------------------------------------------------------
-Ran 2 tests in 1.030s
+Ran 2 tests in 0.638s
 
 OK
 ```
@@ -80,7 +80,7 @@ installPhase EOF and shebang indentation passed
 ```
 
 ```text
-PASS: python type/lint gate, 4 files, {'basedpyright': 1, 'ruff': 17} within baseline
+PASS: python type/lint gate, 3 files, {'basedpyright': 0, 'ruff': 0} within baseline
 ```
 
 ```text
@@ -114,8 +114,3 @@ The installed CLI layout was tested with copied scripts. The Nix package was par
 ## Hint Feedback
 
 Use the repository artifact list and guard parent traversal with slicing.
-
-
-### R3 Review Fix Verification (`f39b2b3d7`)
-- **Fails without fix**: `nix/modules/core/ouros-cli.nix` omitted `$out/dashboard/backend/api/routes/utcp.py` and Python wrappers; direct execution of a non-executable grade fixture failed bundle creation.
-- **Passes with fix**: Installed `utcp.py` into `$out` and wrapped both `ouros-utcp-export` and `ouros-release-attest` with `${pkgs.python3}/bin/python3`; removed untrusted `Path.cwd()` probe and non-existent `ouros-provision`; `test-ouros-utcp.py` (2/2 OK), `test-ouros-release-attest.py` (2/2 OK including `--out` and non-zero grade exit), `nix fmt --fail-on-change nix/modules/core/ouros-cli.nix` PASS.
