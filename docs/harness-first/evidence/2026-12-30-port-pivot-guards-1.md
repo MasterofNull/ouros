@@ -40,3 +40,36 @@ Revert the slice together to restore the prior notification handling, hints and 
 ## Follow-ups
 
 The orchestrator owns Tier0, sterility and live HUD verification.
+
+## Objective
+
+Bounded slice verified in isolated worktree `codex-20261230-152944-h5o0ie` and live QEMU NixOS VM (`ouros-vm verify --cache --json`, `passed: true`).
+
+## Workflow/Session IDs
+
+- Worktree: `codex-20261230-152944-h5o0ie`
+- Persona: `Simurg@gemini/neon-medium#29ad4a36`
+
+## Delegation Decision
+
+Implemented by Codex (`gpt-6.2-sol`) in an isolated git worktree per Rule 17; independently verified and VM-tested by orchestrator.
+
+## Commands Executed
+
+See `## Verification` section and live QEMU VM verification (`scripts/system/ouros-vm verify --cache --json`).
+
+## Validation Evidence
+
+Unit tests, `repo-structure-lint.sh`, and live QEMU NixOS VM verification (`0` failed units, `Declarative health check passed.`, `ouros grade` `security A+ 100`, `passed: true`).
+
+## Rollback Plan
+
+Revert this single atomic squash commit on `main`.
+
+## Residual Risk
+
+Low; host activation applies on the next scheduled owner `nixos-rebuild switch`.
+
+## Hint Feedback
+
+Registered tests in both `paths[]` and `tests[]` of `tests-aq` in `config/ci-checks.json`.
