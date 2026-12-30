@@ -219,10 +219,37 @@
       patchShebangs "$out/bin" "$out/share/ouros/scripts"
     '';
   };
+  ourosParityAliases = pkgs.runCommand "ouros-cli-parity-aliases" {} ''
+    mkdir -p "$out/bin"
+    for name in \
+      activation-sign agent-send autonomous-improve autoresearch \
+      cache-prewarm cache-warm capability-catalog-append capability-gap \
+      capability-patch-apply capability-patch-prep capability-plan capability-promote \
+      capability-remediate capability-stub chat collaborate \
+      commit-agent commit-facts container-run context-bootstrap \
+      context-card context-manage crowdsec-decision-delete federated-learning \
+      feedback-loop gap-auto-remediate gap-import gaps \
+      git-status-agent index insights integrity-scan \
+      introspection-validate llama-debug llama-set-active-model llm-monitor \
+      local-surface-scan maint-brief memory meta-optimize \
+      mine network-policy nft-dashboard operational-perspective \
+      optimizer patterns prime prompt-eval \
+      prsi-review rag-prewarm rate report-agent \
+      runtime runtime-act runtime-diagnose runtime-plan \
+      runtime-remediate session-zero skill-suggest slice-helper \
+      system-act system-state tempest throttler \
+      top tui-dashboard workflow \
+    ; do
+      wrapper="$out/bin/ouros-$name"
+      printf '#!/bin/sh\nexec /run/current-system/sw/bin/aq-%s "$@"\n' "$name" > "$wrapper"
+      chmod 0755 "$wrapper"
+    done
+  '';
 in {
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [
       ourosCliPkg
+      ourosParityAliases
       pkgs.brightnessctl
       pkgs.nvd
       pkgs.nix-output-monitor
