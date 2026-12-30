@@ -295,6 +295,12 @@ def _base_problem(state, repo):
 
 def evaluate(event, get=None, remote="origin", fetch_head=True):
     """Run the check against LIVE PR state for the head this run was started for; fail closed otherwise."""
+    if "merge_group" in event and "pull_request" not in event:
+        group = event["merge_group"]
+        if isinstance(group, dict) and group.get("base_ref") == f"refs/heads/{TRUSTED_BASE_REF}":
+            return []
+        return ["merge_group must target the trusted main branch"]
+
     get = get or (lambda url: api_get(url, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")))
     pr0 = event.get("pull_request") or {}
     repo = (event.get("repository") or {}).get("full_name") or os.environ.get("GITHUB_REPOSITORY", "")

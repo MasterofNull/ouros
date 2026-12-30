@@ -1,9 +1,9 @@
 name: review-disposition
 
-# Trust boundary: this workflow is `pull_request_target`, so GitHub runs the
-# definition and the checkout from the BASE branch (main), never from the PR.
-# A PR therefore cannot edit this file or the checker scripts to judge itself.
-#
+# pull_request_target runs from main and gates queue entry.
+# merge_group runs the workflow definition from the merge-group commit.
+# After queue entry it only verifies BASE_REF == refs/heads/main.
+# The following trust boundary applies to pull_request_target.
 # No PR code executes. The only things taken from the PR are (a) the event
 # payload and (b) git objects that the checker fetches as DATA via
 # `refs/pull/<N>/head` (rev-parse, cat-file, merge-tree, show; no checkout, no
@@ -13,7 +13,10 @@ name: review-disposition
 # and the checkout does not persist it. `pull_request_review` is not a trigger:
 # GitHub runs it from the PR merge ref, which would reopen the hole, and the
 # checker reads the PR body and the receipts branch, not GitHub reviews.
+# GitHub queues PRs after the required pull_request_target check from main passes.
+# The merge group only checks the target ref and runs no checker from the group.
 on:
+  merge_group:
   pull_request_target:
     types: [opened, edited, synchronize, reopened, ready_for_review]
 
@@ -26,18 +29,26 @@ jobs:
     name: review-disposition
     runs-on: ubuntu-latest
     steps:
-      # No `ref:`: the default is the base branch tip. persist-credentials:false
+      # Use trusted main for PR checks. persist-credentials:false
       # leaves no token in .git/config; the repo is public so the checker's
       # anonymous `git fetch` of main, review-receipts and refs/pull/N/head works.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
       - name: Verify independent, head-bound review disposition (live PR state + review-receipts branch)
+        if: github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/governance/check-review-disposition.py "$GITHUB_EVENT_PATH"
       - name: Verify PR body layout (Details, What, How, Why; live PR body)
+        if: github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/governance/check-pr-body-format.py "$GITHUB_EVENT_PATH"
+      - name: Verify merge_group targets main
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+        run: python3 -c 'import os, sys; sys.exit(0 if os.environ.get("BASE_REF") == "refs/heads/main" else 1)'

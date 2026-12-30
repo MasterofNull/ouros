@@ -92,6 +92,14 @@ def main(argv):
     except ValueError as e:
         print(f"check-pr-body-format: unreadable payload: {e}", file=sys.stderr)
         return 2
+    if "merge_group" in event and "pull_request" not in event:
+        group = event["merge_group"]
+        if isinstance(group, dict) and group.get("base_ref") == "refs/heads/main":
+            print("PR body format OK (merge_group: already gated on pull_request_target)")
+            return 0
+        print("merge_group must target refs/heads/main", file=sys.stderr)
+        return 1
+
     pr = event.get("pull_request")
     if not pr:
         print("check-pr-body-format: payload has no pull_request", file=sys.stderr)

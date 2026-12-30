@@ -37,6 +37,16 @@ def ev(body, head=HEAD):
     return {"repository": {"full_name": "o/r"}, "pull_request": {"number": 1, "body": body, "head": {"sha": head}}}
 
 
+class MergeGroup(unittest.TestCase):
+    def test_main(self):
+        self.assertEqual(crd.evaluate({"merge_group": {"base_ref": "refs/heads/main"}}), [])
+
+    def test_invalid_target(self):
+        for group in ({}, {"base_ref": "refs/heads/develop"}, None, []):
+            with self.subTest(group=group):
+                self.assertTrue(crd.evaluate({"merge_group": group}))
+
+
 class T(unittest.TestCase):
     """check() with a stubbed receipt loader: field rules and receipt binding."""
 
@@ -664,7 +674,7 @@ def _code(text):
     return "\n".join(re.sub(r"(^|\s)#.*$", "", ln).rstrip() for ln in text.splitlines())
 
 
-# Only `pull_request_target` is accepted as a trigger; `pull_request` and any other trigger is rejected.
+# Accept pull_request_target and merge_group. Reject pull_request and all other triggers.
 TARGET_ONLY = True
 
 
@@ -675,7 +685,10 @@ def workflow_problems(text, target_only=None):
     triggers = set(re.findall(r"^  (\w+):", on.group(1), re.M)) if on else set()
     if "pull_request_target" not in triggers:
         errs.append("workflow is not triggered by pull_request_target (the PR's own workflow would judge it)")
-    allowed = {"pull_request_target"} | (set() if (TARGET_ONLY if target_only is None else target_only) else {"pull_request"})
+    # Queue entries only check the target ref.
+    allowed = {"pull_request_target", "merge_group"}
+    if not (TARGET_ONLY if target_only is None else target_only):
+        allowed.add("pull_request")
     extra = triggers - allowed
     if extra:
         errs.append(f"extra triggers run from the PR merge ref: {sorted(extra)}")
@@ -683,10 +696,11 @@ def workflow_problems(text, target_only=None):
         if re.search(r"github\.event\.pull_request\.head|github\.head_ref|refs/pull/|refs/merge", ln):
             errs.append(f"references the PR head/merge ref: {ln.strip()}")
         m = re.match(r"\s*(?:-\s+)?(ref|repository):\s*(.*)$", ln)
-        if m:
+        if m and not (m.groups() == ("ref", "main") and "merge_group" in triggers):
             errs.append(f"checkout overrides {m.group(1)} (must default to the base branch): {ln.strip()}")
         run = re.match(r"\s*(?:-\s+)?run:\s*(.*)$", ln)
-        if run and not re.fullmatch(r'python3 scripts/governance/[\w-]+\.py "\$GITHUB_EVENT_PATH"', run.group(1).strip()):
+        group_check = 'python3 -c \'import os, sys; sys.exit(0 if os.environ.get("BASE_REF") == "refs/heads/main" else 1)\''
+        if run and run.group(1).strip() != group_check and not re.fullmatch(r'python3 scripts/governance/[\w-]+\.py "\$GITHUB_EVENT_PATH"', run.group(1).strip()):
             errs.append(f"run step is not a base-checkout governance script: {ln.strip()}")
         if re.search(r"git (checkout|switch|worktree|merge|pull)|gh pr checkout|\./|\bbash\b|\bsource\b", ln) and "uses:" not in ln:
             errs.append(f"step may execute or check out PR content: {ln.strip()}")
@@ -711,6 +725,15 @@ def workflow_problems(text, target_only=None):
 
 class WorkflowTrustBoundary(unittest.TestCase):
     """The required check must judge a PR with code from main, not from the PR."""
+
+    def test_body_format_merge_group(self):
+        with tempfile.TemporaryDirectory() as directory:
+            event = pathlib.Path(directory) / "event.json"
+            for ref, expected in [("refs/heads/main", 0), ("refs/heads/develop", 1)]:
+                event.write_text(json.dumps({"merge_group": {"base_ref": ref}}))
+                result = subprocess.run([sys.executable, SCRIPT.with_name("check-pr-body-format.py"), event],
+                                        capture_output=True)
+                self.assertEqual(result.returncode, expected, ref)
 
     def test_current_workflow_is_trusted_base(self):
         self.assertEqual(workflow_problems(WORKFLOW.read_text()), [])
