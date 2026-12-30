@@ -25,6 +25,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +128,13 @@ class _MockNatsServer:
 
 
 class BootVerifyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        systemctl = Path(directory) / "systemctl"
+        systemctl.write_text("#!/bin/sh\nexit 0\n")
+        systemctl.chmod(0o700)
+        self.enterContext(unittest.mock.patch.dict(os.environ, PATH=directory + os.pathsep + os.environ["PATH"]))
+
     def test_noop_when_no_pending_marker(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ouros-bv-noop-") as tmp:
             proc = subprocess.run(
@@ -186,7 +194,7 @@ class BootVerifyTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             out = json.loads(proc.stdout)
             self.assertEqual(out["status"], "healthy")
-            self.assertEqual(len(out["checks"]), 4)
+            self.assertEqual(len(out["checks"]), 5)
             self.assertTrue(all(c["ok"] for c in out["checks"]))
             self.assertFalse((state_dir / "pending.json").exists())
             self.assertTrue((state_dir / "verified.json").is_file())
