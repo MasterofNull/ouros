@@ -81,9 +81,6 @@ def main() -> int:
         parts: list[str] = []
         position = 0
         while position < len(proof):
-            if not depth and proof.startswith(('s!"', 'm!"', 'f!"'), position):
-                violations += 1
-                break
             if not depth and (raw := re.compile(r'r(#+|)"').match(proof, position)):
                 end = proof.find('"' + raw[1], raw.end())
                 if end < 0:
@@ -98,6 +95,9 @@ def main() -> int:
                     break
                 parts.append(" " + proof[position + 1 : end] + " ")
                 position = end + 1
+            elif not depth and (identifier := re.compile(r"[^\W\d][\w']*").match(proof, position)):
+                parts.append(identifier[0])
+                position = identifier.end()
             elif not depth and (char := re.compile(r"'(?:\\.|[^'\\])'").match(proof, position)):
                 parts.append(" ")
                 position = char.end()
@@ -126,6 +126,7 @@ def main() -> int:
                 parts.append(proof[position])
                 position += 1
         clean = "".join(parts)
+        violations += bool(re.search(r"\b(?:s|m|f)!", clean))
         violations += depth != 0
         count = len(re.findall(r"\bsorry\b", clean))
         violations += count + len(
@@ -169,7 +170,7 @@ def main() -> int:
                     f'{proof}\n{bindings}{axioms}#eval if [{assertions}].all _root_.id then _root_.IO.println "authority-ok" else _root_.MonadExceptOf.throw (_root_.IO.userError "policy mismatch")\n'
                 )
                 result = subprocess.run(
-                    [lean, str(wrapper)], capture_output=True, text=True, check=False
+                    [lean, "-DwarningAsError=true", str(wrapper)], capture_output=True, text=True, check=False
                 )
                 run_lean = True
                 print(result.stdout + result.stderr, file=sys.stderr)

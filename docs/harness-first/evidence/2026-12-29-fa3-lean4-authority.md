@@ -23,7 +23,7 @@ PY
 ruff check scripts/governance/ouros-authority-prove scripts/testing/test-ouros-authority-prove.py
 basedpyright scripts/governance/ouros-authority-prove scripts/testing/test-ouros-authority-prove.py
 python3 scripts/testing/test-ouros-authority-prove.py
-python3 scripts/governance/ouros-authority-prove --run-lean --json
+python3 scripts/governance/ouros-authority-prove --source formal/ouros-authority/Authority.lean --run-lean --json
 bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
 ```
 
@@ -33,9 +33,9 @@ All checks passed!
 exit 0
 0 errors, 0 warnings, 0 notes
 exit 0
-.....
+.......
 ----------------------------------------------------------------------
-Ran 5 tests in 3.245s
+Ran 7 tests in 4.662s
 
 OK
 exit 0
@@ -47,7 +47,7 @@ authority-ok
 
 {"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
 exit 0
-/tmp/tmp1h2jbp8o/Check.lean:41:26: error: Type mismatch
+Check.lean:41:26: error: Type mismatch
   True.intro
 has type
   True

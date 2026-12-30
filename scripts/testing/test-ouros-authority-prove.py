@@ -71,7 +71,7 @@ authority-ok"""
                 if code is not None:
                     stub = root / "lean"
                     stub.write_text(
-                        f'#!{sys.executable}\nimport sys\ncheck = open(sys.argv[1]).read()\nassert all(x in check for x in ("#print axioms", "@_root_.no_self_review", "_root_.IO.println"))\nprint({output!r})\nsys.exit({code})'
+                        f'#!{sys.executable}\nimport sys\nassert sys.argv[1] == "-DwarningAsError=true"\ncheck = open(sys.argv[-1]).read()\nassert all(x in check for x in ("#print axioms", "@_root_.no_self_review", "_root_.IO.println"))\nprint({output!r})\nsys.exit({code})'
                     )
                     stub.chmod(0o700)
                 result = subprocess.run(
@@ -89,6 +89,34 @@ authority-ok"""
         self.assertFalse(execute("", "routine"))
         self.assertFalse(execute("owner", ""))
         self.assertFalse(execute("agent", "irreversible"))
+
+    def rejected_source(self, extra: str) -> int:
+        source = CLI.parents[2] / "formal/ouros-authority/Authority.lean"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Authority.lean"
+            path.write_text(source.read_text() + "\n" + extra)
+            result = subprocess.run(
+                [sys.executable, str(CLI), "--json", "--source", str(path)],
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            return json.loads(result.stdout)["lean_sorry_count"]
+
+    def test_prime_identifier_before_char(self) -> None:
+        extra = """def f (_ : Nat) (_ : Char) := 0
+def a' := 0
+def x := f a' '"'
+example : True := by sorry
+def y := f a' '"'
+"""
+        self.assertEqual(self.rejected_source(extra), 1)
+
+    def test_interpolation_whitespace(self) -> None:
+        for prefix in ("s!", "m!", "f!"):
+            for gap in (" ", "\n", "/- comment -/"):
+                with self.subTest(prefix=prefix, gap=gap):
+                    self.rejected_source('def message := ' + prefix + gap + '"{(by sorry : String)}"')
 
     def test_injection(self) -> None:
         source = CLI.parents[2] / "formal/ouros-authority/Authority.lean"
