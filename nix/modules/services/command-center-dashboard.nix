@@ -205,6 +205,7 @@
       cryptography
     ]);
   dashboardPathPackages = [
+    pkgs.ripgrep
     pkgs.bash
     pkgs.coreutils
     pkgs.crowdsec
