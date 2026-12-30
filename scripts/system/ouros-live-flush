@@ -5,9 +5,11 @@ Contract: config/schemas/agent-dispatch-envelope.schema.json
 """
 import argparse
 import json
-import re
 import os
+import re
+import shutil
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from time import sleep
@@ -186,6 +188,34 @@ def main() -> int:
             indent=None if args.json else 2,
         )
     )
+    if not args.dry_run:
+        name = "ouros-frontier-triage"
+        relative = Path("scripts/ai") / name
+        binary = args.bin_dir / name if args.bin_dir else None
+        installed = str(binary) if binary and os.access(binary, os.X_OK) else shutil.which(name)
+        root = os.environ.get("OUROS_REPO_ROOT")
+        source = Path(root) / relative if root else None
+        if not installed and not (source and source.is_file()):
+            source = Path(__file__).resolve().parents[2] / relative
+        command = [installed] if installed else [sys.executable, str(source)]
+        if not installed and not (source and source.is_file()):
+            print("skip: triage script not found", file=sys.stderr)
+        else:
+            try:
+                output = subprocess.check_output(
+                    [*command, "--reeval-all", "--include-shipped", "--json"],
+                    timeout=5, stderr=subprocess.DEVNULL,
+                )
+                rows = json.loads(output)
+                active = sum(row["action"] == "ACTIVE_PIVOT" for row in rows)
+                shipped = sum(row["stratum"].startswith("shipped_") for row in rows)
+                print(f"Frontier pivots active={active} shipped={shipped}", file=sys.stderr)
+                ttl = subprocess.check_output(
+                    [*command, "--ttl-audit", "--json"], timeout=5, stderr=subprocess.DEVNULL,
+                )
+                print(f"Frontier TTL due={json.loads(ttl)['due_for_reeval']}", file=sys.stderr)
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+                print("skip: frontier audit unavailable", file=sys.stderr)
     return int(not ok)
 
 

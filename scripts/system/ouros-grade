@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Measure repository quality and enforce subsystem grade floors."""
+
+import argparse
+import json
+import os
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+GRADES = ("F", "D", "C", "B", "A", "A+")
+SYSTEMS = ("security", "verification", "zero_debt", "performance", "ux")
+
+
+def subprocess_env(root: Path) -> dict[str, str]:
+    env = dict(os.environ, REPO_ROOT=str(root))
+    paths = [entry for entry in env.get("PATH", "").split(os.pathsep) if entry]
+    for directory in ("/run/current-system/sw/bin", "/run/wrappers/bin"):
+        if directory not in paths and Path(directory).is_dir():
+            paths.append(directory)
+    env["PATH"] = os.pathsep.join(paths)
+    return env
+
+
+def run(root: Path, *args: str, timeout: float = 20.0) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=root, env=subprocess_env(root),
+                          check=False, capture_output=True, text=True, timeout=timeout)
+
+
+def utcp_exporter(system: Path) -> Path | None:
+    exporter = system / "ouros-utcp-export"
+    return exporter if exporter.is_file() else None
+
+
+def measure(root: Path) -> dict[str, dict[str, int | float | str | dict[str, str]]]:
+    env = subprocess_env(root)
+    bash_bin = (os.environ.get("BASH_BIN") or shutil.which("bash", path=env["PATH"])
+                or "/run/current-system/sw/bin/bash")
+    gates = root / "scripts/governance/tier0.d"
+
+    def probe(*args: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return run(root, *args)
+        except (OSError, subprocess.TimeoutExpired):
+            return subprocess.CompletedProcess(args, 1, "")
+
+    guest = root.resolve() == Path("/mnt/worktree")
+    outcomes: dict[str, str] = {}
+    for name in (
+        "check-no-hardcoded-identity.sh", "check-sterility-leak-guard.sh",
+        "../check-release-sterility.sh", "check-grype-ignore-expiry.sh",
+        "check-gitleaks-ci-parity.sh",
+    ):
+        try:
+            completed = run(root, bash_bin, str(gates / name), timeout=60.0 if guest else 20.0)
+            outcomes[name] = "pass" if completed.returncode == 0 else "fail"
+        except subprocess.TimeoutExpired:
+            outcomes[name] = "timeout"
+        except OSError:
+            outcomes[name] = "fail"
+    security = sum(status == "pass" for status in outcomes.values())
+    config = json.loads((root / "config/ci-checks.json").read_text())
+    checks = config["checks"]
+    exemptions = config.get("test_exempt", [])
+    broken = sum(entry.get("class") in ("known-failing", "unstable") or bool(re.search(r"fails on main|unstable|known-failing",
+                                entry.get("reason", ""), re.I)) for entry in exemptions)
+    today = date.today()
+    expired = sum(date.fromisoformat(entry["review_by"]) < today
+                  for entry in exemptions if entry.get("review_by"))
+    suites = {str(p.relative_to(root)) for p in root.glob("scripts/testing/test-*.py")}
+    declared = set()
+    for check in checks:
+        declared.update(check.get("paths", []))
+        declared.update(check.get("tests", []))
+        command = check.get("cmd", "").split()
+        if command:
+            declared.add(command[0])
+    covered = suites.intersection(declared)
+    names = {path.name for path in gates.glob("check-*") if not path.is_dir()}
+    mutation = (root / "scripts/testing/test-tier0d-gate-mutation.py").read_text()
+    mutated = len(names.intersection(re.findall(r"check-[\w.-]+\.(?:sh|py)\b", mutation)))
+    declared_points = round(60 * len(covered) / max(1, len(suites)))
+    mutation_points = round(40 * mutated / max(1, len(names)))
+
+    system = root / "scripts/system"
+    cli = str(system / "ouros")
+    if not os.access(cli, os.X_OK):
+        cli = shutil.which("ouros", path=env["PATH"]) or cli
+
+    def timed(flag: str, limits: tuple[int, int, int]) -> tuple[str | None, float, int]:
+        start = time.perf_counter()
+        result = probe(bash_bin, cli, flag)
+        elapsed = (time.perf_counter() - start) * 1000
+        if result.returncode:
+            return None, elapsed, 0
+        points = next((score for limit, score in zip(limits, (50, 40, 30), strict=True)
+                       if elapsed < limit), 0)
+        return result.stdout, elapsed, points
+
+    # Clean-user guests mount the checkout here and run the CLI under QEMU.
+    # Keep the existing failure ceilings and host thresholds.
+    version_limits = (150, 225, 300) if guest else (50, 150, 300)
+    list_limits = (250, 375, 500) if guest else (100, 250, 500)
+    version, ms, version_points = timed("--version", version_limits)
+    listing, list_ms, list_points = timed("--list", list_limits)
+    commands = len(set(filter(None, map(str.strip, (listing or "").splitlines()))))
+    exporter = utcp_exporter(system)
+    try:
+        export = probe(sys.executable, str(exporter)) if exporter else None
+        valid = export is None or export.returncode == 0 and json.loads(export.stdout)["utcp_version"] == "1.1.0"
+    except (ValueError, TypeError, KeyError):
+        valid = False
+    ux = sum((version is not None, commands >= 20, valid,
+              probe(sys.executable, str(system / "ouros-acquire"), "--help").returncode == 0,
+              probe(sys.executable, str(system / "ouros-vm"), "--help").returncode == 0))
+    scores = (
+        security * 20,
+        max(0, declared_points + mutation_points - broken),
+        max(0, 100 - 2 * (broken + expired)),
+        version_points + list_points,
+        ux * 20,
+    )
+    result: dict[str, dict[str, int | float | str | dict[str, str]]] = {}
+    for name, score in zip(SYSTEMS, scores, strict=True):
+        grade = GRADES[sum(score >= limit for limit in (60, 70, 80, 90, 95))]
+        result[name] = {"score": score, "grade": grade}
+    result["security"]["gates"] = outcomes
+    result["verification"].update(checks=len(checks), suites=len(suites), covered=len(covered),
+                                  mutated_gates=mutated, total_gates=len(names), broken_exempt=broken,
+                                  declared_coverage=declared_points, mutation_coverage=mutation_points)
+    result["zero_debt"].update(gates=len(names), broken_exempt=broken, expired_exempt=expired)
+    result["ux"]["commands"] = commands
+    result["performance"].update(ms=ms, list_ms=list_ms)
+    return result
+
+
+def frontier_probes(root: Path) -> dict[str, str]:
+    system = root / "scripts/system"
+    outcomes = {}
+    for name, command in (
+        ("utcp_v11_manual", [sys.executable, str(system / "ouros-utcp-export")]),
+        ("vm_host_tests_declared", [sys.executable, str(system / "ouros-vm"), "verify", "--list-host-tests"]),
+    ):
+        if name == "utcp_v11_manual" and not utcp_exporter(system):
+            outcomes[name] = "unavailable"
+            continue
+        try:
+            result = run(root, *command)
+            data = json.loads(result.stdout)
+            if name == "utcp_v11_manual":
+                valid = data.get("utcp_version") == "1.1.0" and sum(
+                    tool.get("tool_call_template", {}).get("call_template_type") == "cli"
+                    for tool in data["tools"]
+                ) >= 5
+            else:
+                valid = isinstance(data, list) and len(data) >= 20
+            outcomes[name] = "pass" if valid and not result.returncode else "fail"
+        except subprocess.TimeoutExpired:
+            outcomes[name] = "timeout"
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            outcomes[name] = "fail"
+    return outcomes
+
+
+def emit_alerts(root, rubric, results, failed, propose):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ai/lib"))
+    sys.path.insert(0, str(root / "scripts/ai/lib"))
+    from attention_queue import push
+
+    emitted = []
+
+    def alert(boundary, severity, title, detail, action):
+        identifier = push(
+            source="ouros-grade", severity=severity, autonomy_boundary="human_gate",
+            title=f"[{boundary}] {title}", detail=detail, proposed_action=action,
+            payload={"boundary": boundary}, dedup_key=boundary,
+        )
+        if identifier:
+            emitted.append(identifier)
+
+    if rubric["calibration_stale"]:
+        alert("REVIEW", "medium", "Stale rubric calibration",
+              f"Rubric {rubric['version']} is stale (>90 days).",
+              "Calibrate the rubric against frontier probes.")
+    if failed:
+        detail = ", ".join(f"{name} {results[name]['grade']} ({results[name]['score']})"
+                           for name in failed)
+        alert("GATE", "high", "Subsystems below grade floor", detail,
+              "Review regressions and restore grade floors.")
+    probes = rubric["frontier_probes"]
+    if propose and probes and all(value == "pass" for value in probes.values()):
+        alert("ACCEPTANCE", "medium", "Frontier probes passed", ", ".join(probes),
+              "Review graduation into the enforced rubric.")
+    return emitted
+
+
+def live_flush_receipt() -> dict[str, bool | str | None]:
+    path = Path(os.getenv("OUROS_FLUSH_RECEIPT", "/var/lib/ai-stack/flush/latest.json"))
+    status: dict[str, bool | str | None] = {
+        "present": path.is_file(), "ok": None, "generation_matches": None,
+        "timestamp": None, "active_generation": None,
+    }
+    try:
+        receipt = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return status
+    if isinstance(receipt, dict):
+        for key, expected in (("ok", bool), ("timestamp", str), ("active_generation", str)):
+            value = receipt.get(key)
+            if isinstance(value, expected):
+                status[key] = value
+        generation = status["active_generation"]
+        if generation and os.path.exists("/run/current-system"):
+            status["generation_matches"] = generation == os.path.realpath("/run/current-system")
+    return status
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--repo-root", type=Path)
+    parser.add_argument("--check-floor", type=Path, default=Path("config/ouros-grade-floor.json"))
+    parser.add_argument("--emit-alerts", action="store_true")
+    parser.add_argument("--propose-graduation", action="store_true")
+    args = parser.parse_args()
+    root = args.repo_root
+    if root is None:
+        configured = os.environ.get("OUROS_REPO_ROOT")
+        root = Path(configured) if configured else None
+        if root is None or not (root / "config/ouros-grade-floor.json").is_file():
+            parents = Path(__file__).resolve().parents
+            default_root = parents[2] if len(parents) > 2 else Path.cwd()
+            root = default_root if (default_root / "config/ouros-grade-floor.json").is_file() else Path.cwd()
+    root = root.resolve()
+    lock = json.loads((root / args.check_floor).read_text())
+    floors = lock["floors"]
+    if lock["schema_version"] != "1.0" or set(floors) != set(SYSTEMS):
+        raise ValueError("invalid grade floor schema")
+    results = measure(root)
+    failed = [name for name in SYSTEMS
+              if GRADES.index(str(results[name]["grade"])) < GRADES.index(floors[name])]
+    output: dict[str, object] = {}
+    if args.json or args.emit_alerts:
+        calibrated = lock["last_calibrated"]
+        rubric = {
+            "version": lock["rubric_version"],
+            "last_calibrated": calibrated,
+            "ratchet_policy": lock["ratchet_policy"],
+            "calibration_stale": (date.today() - date.fromisoformat(calibrated)).days > 90,
+            "frontier_probes": frontier_probes(root),
+        }
+        output = {**results, "rubric": rubric, "live_flush_receipt": live_flush_receipt()}
+        recorder = Path(shutil.which("ouros-review-escape", path=subprocess_env(root)["PATH"])
+                        or root / "scripts/system/ouros-review-escape")
+        if not recorder.is_file():
+            recorder = Path(__file__).resolve().with_name("ouros-review-escape")
+        output["review_escape_metrics"] = None if not recorder.is_file() else runpy.run_path(str(recorder))["summary"](root / ".agent/memory/review-escapes.jsonl")
+        if args.emit_alerts:
+            output["alerts_emitted"] = emit_alerts(root, rubric, results, failed, args.propose_graduation)
+    if args.json:
+        print(json.dumps(output))
+    else:
+        for name, row in results.items():
+            print(f"{name:16} {row['grade']:3} {row['score']:3}")
+    if failed:
+        print("Below floor:", ", ".join(failed), file=sys.stderr)
+    return int(bool(failed))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

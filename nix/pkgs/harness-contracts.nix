@@ -19,8 +19,8 @@ rustPlatform.buildRustPackage {
     ];
   };
 
-  cargoBuildFlags = [ "-p" "harness-contracts" ];
-  cargoTestFlags = [ "-p" "harness-contracts" ];
+  cargoBuildFlags = ["-p" "harness-contracts"];
+  cargoTestFlags = ["-p" "harness-contracts"];
   cargoLock.lockFile = ../../Cargo.lock;
 
   # Tests read the live repo tree and git history, which the sandbox lacks;

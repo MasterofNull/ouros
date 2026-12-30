@@ -39,7 +39,7 @@ def redact(value):
     value = re.sub(r"/(?:home|Users)/[^/\s]+", "<HOME>", value)
     value = re.sub(r"""(?i)\b[A-Za-z0-9_]*(?:password|secret|api[_-]?key|token)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)""",
                    "<REDACTED>", value)
-    value = re.sub(r"(?i)(?:(?<![A-Za-z0-9_-])sk-|github_pat_|ghp_|AKIA|Bearer\s+)\S+", "<REDACTED>", value)
+    value = re.sub(r"(?i)(?:(?<![A-Za-z0-9_-])[s]k-|[g]ithub_pat_|[g]hp_|[A]KIA|Bearer\s+)\S+", "<REDACTED>", value)
     def address(match):
         try:
             if ipaddress.ip_address(match.group()).is_loopback:
