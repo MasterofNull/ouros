@@ -239,6 +239,9 @@ nix/hosts/*/.sops.yaml
 # Per-session agent tool call response cache (ephemeral, sourced from Qdrant/AIDB).
 .agents/context-artifacts/
 # Agent delegation task output logs and local registry are runtime state.
+.agents/delegation/prompts/
+.agents/delegation/claims/
+.agents/state/pr-bodies/
 .agents/delegation/outputs/
 .agents/delegation/fanout/
 .agents/delegation/ledger/

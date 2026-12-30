@@ -55,7 +55,9 @@ def main() -> None:
         request.return_value.__enter__.return_value.status = 200
         assert probes["auth_probe"]("https://example.invalid") == "unexpected HTTP 200"
 
-    result = json.loads(subprocess.check_output([sys.executable, str(script), "--dry-run", "--json"]))
+    dry = subprocess.run([sys.executable, str(script), "--dry-run", "--json"], capture_output=True, check=True)
+    assert not dry.stderr
+    result = json.loads(dry.stdout)
     assert result["ok"]
     for key in ("journalctl_denials", "GET /api/hardware/state"):
         assert result["checks"][key] == "planned"
@@ -66,11 +68,14 @@ def main() -> None:
             run.return_value.stderr = ""
             run.return_value.stdout = ""
             run.side_effect = [run.return_value, run.return_value, subprocess.CompletedProcess([], 0, "a" * 40)]
-            with patch.dict(probes["main"].__globals__, urlopen=MagicMock()) as namespace:
+            with patch("subprocess.check_output", side_effect=[b"[]", b'{"due_for_reeval": 0}']) as triage, \
+                    patch.dict(probes["main"].__globals__, urlopen=MagicMock()) as namespace:
                 response = namespace["urlopen"].return_value.__enter__.return_value
                 response.read.side_effect = [b"{}", b"{}", b"[]", b"{}", b"{}"]
                 response.status = 200
                 assert probes["main"]() == 1
+                assert triage.call_count == 2
+                assert "--reeval-all" in triage.call_args_list[0].args[0]
         saved = json.loads(receipt.read_text())
         assert saved["git_sha"] == "a" * 40
         assert saved["checks"]["GET /api/health/layered"] == "invalid layered health response"
