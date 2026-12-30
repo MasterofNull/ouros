@@ -1181,7 +1181,9 @@
         "scripts/security/ouros-sanitize",
         "scripts/testing/test-ouros-sanitize.py",
         "scripts/ai/ouros-slice-preflight",
-        "scripts/testing/test-ouros-slice-preflight.py"
+        "scripts/testing/test-ouros-slice-preflight.py",
+        "scripts/governance/tier0.d/check-doc-drift.sh",
+        "scripts/testing/test-check-doc-drift.py"
       ],
       "needs": [
         "python3",
@@ -1336,7 +1338,8 @@
         "scripts/testing/test-ouros-conformal-gate.py",
         "scripts/testing/test-ouros-authority-prove.py",
         "scripts/testing/test-ouros-sanitize.py",
-        "scripts/testing/test-ouros-slice-preflight.py"
+        "scripts/testing/test-ouros-slice-preflight.py",
+        "scripts/testing/test-check-doc-drift.py"
       ]
     },
     {
