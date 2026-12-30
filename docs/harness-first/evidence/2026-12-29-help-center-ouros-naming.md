@@ -34,11 +34,28 @@ PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within base
 
 The staged diff check returned no output.
 
+R2 source inventory assertion before the fix and checks after the fix
+
+```text
+{'ouros-help-center', 'ouros-tickets', 'ouros-wiring-audit', 'ouros-authority-prove', 'ouros-cbom-audit', 'ouros-workspace-dispatch', 'ouros-checkpoint', 'ouros-netwatch'} is not false : ['ouros-authority-prove', 'ouros-cbom-audit', 'ouros-checkpoint', 'ouros-help-center', 'ouros-netwatch', 'ouros-tickets', 'ouros-wiring-audit', 'ouros-workspace-dispatch']
+All checks passed!
+
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.205s
+
+OK
+
+[tier0.d/check-sterility-leak-guard] PASS
+
+0 errors, 0 warnings, 0 notes
+```
+
 ## Rollback Plan
 Revert the catalog, test and evidence together.
 
 ## Residual Risk
-The reference lists supported names even when the local installation lacks a launcher.
+Changes to the Nix wrapper declaration syntax may require updating the parser.
 
 ## Hint Feedback
 The catalog endpoint returns metadata. Check the rendered reference through the document endpoint.
