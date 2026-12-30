@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Validate and prioritize frontier claims."""
+import argparse
+import json
+import os
+import re
+from fractions import Fraction
+from pathlib import Path
+
+
+def required(item, fields):
+    for field in fields.split():
+        value = item.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"missing or invalid {field}")
+
+
+def priority(card):
+    scores = card["scores"]
+    names = ("threat_elimination", "yield_gain", "complexity_deleted",
+             "blast_radius", "effort", "migration_risk")
+    for name in names:
+        value = scores[name]
+        if type(value) is not int or not 1 <= value <= 5:
+            raise ValueError(f"{name} must be an integer from 1 to 5")
+    return Fraction(sum(scores[k] for k in names[:3]),
+                    scores["blast_radius"] * scores["effort"] * scores["migration_risk"])
+
+
+def validate(data):
+    if data["schema_version"] != "1.0":
+        raise ValueError("unsupported schema_version")
+    for key in ("cards", "rejections"):
+        if not isinstance(data[key], list):
+            raise ValueError(f"{key} must be an array")
+    for entry in data["rejections"]:
+        required(entry, "id rejection_reason recheck_trigger")
+    for card in data["cards"]:
+        required(card, "id domain claim target_subsystem class status evidence_tier recheck_trigger")
+        for key, allowed in (("class", "A B C D"), ("status", "proposed bakeoff adopted watchlist"),
+                             ("evidence_tier", "paper poc production")):
+            if card[key] not in allowed.split():
+                raise ValueError(f"invalid {key}")
+        if not isinstance(card["supersedes"], str):
+            raise ValueError("invalid supersedes")
+        if card["status"] == "adopted":
+            required(card, "supersedes")
+        targets = card["target_prds"]
+        if not isinstance(targets, list) or not all(
+            isinstance(name, str) and re.fullmatch(r"PROJECT-[^/]+-PRD\.md", name)
+            for name in targets
+        ):
+            raise ValueError("invalid target_prds")
+        priority(card)
+
+
+def rank(cards):
+    return sorted(cards, key=lambda c: (c["class"], -priority(c), c["id"]))
+
+
+def diff(root, cards):
+    agent = root / ".agent"
+    prds = {p.name: p for p in agent.glob("PROJECT-*-PRD.md")}
+    register = agent / "WORKAROUND-REGISTER.md"
+    lines = register.read_text().splitlines() if register.exists() else []
+    actions = []
+    for card in cards:
+        if card["class"] not in ("A", "B") or card["status"] in ("watchlist", "adopted"):
+            continue
+        action = "Preempt now" if card["class"] == "A" else "Inject next wave"
+        for name in sorted(set(card["target_prds"]) & prds.keys()):
+            content = prds[name].read_text()
+            if re.search(r"(?im)^\s*\**status\**:\s*\**(?:retired|closed|archived|delivered|complete[d]?|superseded|historical)\b", content):
+                continue
+            actions.append(dict(id=card["id"], prd=name, action=f"{action}: {card['claim']}"))
+        old = card["supersedes"].strip()
+        for number, line in enumerate(lines, 1):
+            if old and old.casefold() in line.casefold():
+                actions.append(dict(id=card["id"], workaround=f"{register.name}:{number}",
+                                    action=f"Compress after proof: replace {old} with {card['claim']}"))
+    return actions
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", type=Path, default=os.getenv("OUROS_REPO_ROOT") or Path(__file__).resolve().parents[2])
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--check", action="store_true", help="validate registry")
+    modes.add_argument("--rank", action="store_true", help="rank by class and score")
+    modes.add_argument("--diff-prds", action="store_true", help="identify PRD and workaround actions")
+    parser.add_argument("--json", action="store_true", help="emit JSON")
+    args = parser.parse_args()
+    try:
+        data = json.loads((args.repo_root / "config/frontier-claim-cards.json").read_text())
+        validate(data)
+        cards = rank(data["cards"])
+        if args.check:
+            print("OK")
+            return
+        rows = ([{"id": c["id"], "class": c["class"], "score": float(priority(c))}
+                 for c in cards] if args.rank else diff(args.repo_root, cards))
+        if args.json:
+            print(json.dumps(rows))
+        else:
+            for row in rows:
+                print(" ".join(map(str, row.values())))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

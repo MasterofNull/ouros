@@ -1146,6 +1146,7 @@
         "dashboard/backend/api/routes/grade.py",
         "scripts/governance/check-release-sterility.sh",
         "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/testing/test-ouros-frontier-triage.py",
         "scripts/testing/test-dashboard-grade-route.py",
         "scripts/testing/test-release-sterility.py"
       ],
@@ -1290,6 +1291,7 @@
         "scripts/testing/test-system-maintenance-health.py",
         "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
         "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/testing/test-ouros-frontier-triage.py",
         "scripts/testing/test-dashboard-grade-route.py",
         "scripts/testing/test-release-sterility.py"
       ]

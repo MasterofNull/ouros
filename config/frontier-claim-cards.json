@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "cards": [
+    {
+      "id": "lean4-authority-proofs",
+      "domain": "formal verification",
+      "target_subsystem": "grant authority",
+      "claim": "Prove epoch revocation excludes stale grants in Lean4",
+      "supersedes": "manual epoch case analysis",
+      "target_prds": [
+        "PROJECT-APPROVAL-CONTROL-PLANE-PRD.md"
+      ],
+      "recheck_trigger": "Grant invariant changes",
+      "evidence_tier": "paper",
+      "status": "proposed",
+      "scores": {
+        "threat_elimination": 4,
+        "yield_gain": 3,
+        "complexity_deleted": 2,
+        "blast_radius": 2,
+        "effort": 3,
+        "migration_risk": 2
+      },
+      "class": "C"
+    },
+    {
+      "id": "pqc-cbom-agility",
+      "domain": "PQC",
+      "target_subsystem": "defensive security inventory",
+      "claim": "Use CBOM to identify dependencies needing PQC migration",
+      "supersedes": "manual algorithm inventory",
+      "target_prds": [
+        "PROJECT-AQOS-DEFENSIVE-SECURITY-FACTORY-PRD.md"
+      ],
+      "recheck_trigger": "Inventory format changes",
+      "evidence_tier": "paper",
+      "status": "proposed",
+      "scores": {
+        "threat_elimination": 4,
+        "yield_gain": 3,
+        "complexity_deleted": 2,
+        "blast_radius": 2,
+        "effort": 3,
+        "migration_risk": 2
+      },
+      "class": "C"
+    },
+    {
+      "id": "split-conformal-eval-gate",
+      "domain": "math",
+      "target_subsystem": "AQ evaluation",
+      "claim": "Measure held-out coverage of split conformal intervals",
+      "supersedes": "fixed confidence thresholds",
+      "target_prds": [
+        "PROJECT-AQ-EVAL-PRD.md"
+      ],
+      "recheck_trigger": "Calibration distribution shifts",
+      "evidence_tier": "paper",
+      "status": "proposed",
+      "scores": {
+        "threat_elimination": 4,
+        "yield_gain": 3,
+        "complexity_deleted": 2,
+        "blast_radius": 2,
+        "effort": 3,
+        "migration_risk": 2
+      },
+      "class": "C"
+    },
+    {
+      "id": "nested-bwrap-workspace",
+      "domain": "sandbox",
+      "target_subsystem": "workspace containment",
+      "claim": "Test nested bwrap with workspace-only writes",
+      "supersedes": "manual nested sandbox setup",
+      "target_prds": [
+        "PROJECT-SANDBOX-TOOL-ACCESS-PRD.md"
+      ],
+      "recheck_trigger": "Namespace policy changes",
+      "evidence_tier": "paper",
+      "status": "proposed",
+      "scores": {
+        "threat_elimination": 4,
+        "yield_gain": 3,
+        "complexity_deleted": 2,
+        "blast_radius": 2,
+        "effort": 3,
+        "migration_risk": 2
+      },
+      "class": "C"
+    }
+  ],
+  "rejections": [
+    {
+      "id": "ffmpeg-9.1-openapv-patch-conflict",
+      "rejection_reason": "FFmpeg 9.1 conflicts with the OpenAPV patch",
+      "recheck_trigger": "Compatible patch or upstream integration passes build"
+    }
+  ]
+}
