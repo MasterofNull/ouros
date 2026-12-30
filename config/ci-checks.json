@@ -1176,7 +1176,10 @@
         "scripts/governance/ouros-authority-prove",
         "scripts/testing/test-ouros-authority-prove.py",
         "nix/modules/core/base.nix",
-        ".github/workflows/**"
+        ".github/workflows/**",
+        "nix/modules/security/hardening-baseline.nix",
+        "nix/modules/security/default.nix",
+        "scripts/testing/test-hardening-baseline-nix.py"
       ],
       "needs": [
         "python3",
@@ -1329,7 +1332,8 @@
         "scripts/testing/test-copilot-sota-config.py",
         "scripts/testing/test-ouros-state-verify.py",
         "scripts/testing/test-ouros-conformal-gate.py",
-        "scripts/testing/test-ouros-authority-prove.py"
+        "scripts/testing/test-ouros-authority-prove.py",
+        "scripts/testing/test-hardening-baseline-nix.py"
       ]
     },
     {
