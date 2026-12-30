@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "pr": 1139,
+  "reviewed_head_sha": "50e6e58890135340094ded29f4832b30ccad07ae",
+  "run_id": "gemini-20261230-045641-tfpkyr",
+  "reviewer_lane": "gemini",
+  "author_lane": "codex",
+  "verdict": "PASS_WITH_FOLLOWUPS",
+  "reviewer_instance": "Simurg@gemini/gemini-4-neon-high#gemini-2",
+  "author_instance": "Simurg@codex/unknown",
+  "output_file": ".agents/delegation/outputs/gemini-20261230-045641-tfpkyr.log",
+  "output_sha256": "6676a85d9489972a2bf25c6414ea50716a0325fb190bcae3f2af2b1443a10ebb",
+  "output_bytes": 1661,
+  "registry_output_sha256": "6676a85d9489972a2bf25c6414ea50716a0325fb190bcae3f2af2b1443a10ebb",
+  "created_at": "2026-12-30T13:04:35Z",
+  "repo": "MasterofNull/ouros",
+  "policy_version": "review-receipts/1",
+  "tree": "1db7197c5d4920fd731a9169a994c7c3764f7e9d",
+  "base_commit": "f3552a80ccf5649b6c1c5126334c9a2b3fdee687",
+  "subject_diff_sha256": "2da8a89dc4cdcc85eee4304bc7ddff37f36e7ab1c3cefd255be69692a05a1872"
+}
