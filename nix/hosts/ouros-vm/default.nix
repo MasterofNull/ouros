@@ -113,10 +113,10 @@ in
     services.openssh.settings.KbdInteractiveAuthentication = false;
     environment.etc."ssh/ouros-vm-auth-keys" = {
       mode = "0755";
-      text = ''#!${pkgs.bash}/bin/bash
-        if [ "$1" = "${config.mySystem.primaryUser}" ] && [ -f /mnt/worktree/.ouros-vm-authorized-key ]; then
-          ${pkgs.coreutils}/bin/cat /mnt/worktree/.ouros-vm-authorized-key
-        fi
+      text = ''        #!${pkgs.bash}/bin/bash
+                if [ "$1" = "${config.mySystem.primaryUser}" ] && [ -f /mnt/worktree/.ouros-vm-authorized-key ]; then
+                  ${pkgs.coreutils}/bin/cat /mnt/worktree/.ouros-vm-authorized-key
+                fi
       '';
     };
     services.openssh.authorizedKeysCommand = "/etc/ssh/ouros-vm-auth-keys %u";

@@ -958,6 +958,20 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        ".github/instructions/nix.instructions.md",
+        ".github/instructions/rust.instructions.md",
+        ".github/instructions/python.instructions.md",
+        ".github/instructions/formal.instructions.md",
+        ".github/instructions/governance.instructions.md",
+        ".github/agents/ouros-cve-remediator.agent.md",
+        ".github/agents/ouros-reviewer.agent.md",
+        ".github/agents/ouros-hygiene-sweeper.agent.md",
+        ".github/workflows/copilot-setup-steps.yml",
+        "nix/modules/services/copilot-cli.nix",
+        "nix/modules/services/default.nix",
+        "scripts/testing/test-copilot-sota-config.py",
+        "config/ouros-grade-floor.json",
+        "dashboard/backend/api/main.py",
         "scripts/ai/aq-threat-attrib",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/ai/aq-agent-panel",
@@ -1140,6 +1154,21 @@
         "scripts/testing/test-device-firmware-workbench.py",
         "scripts/testing/test-system-maintenance-health.py",
         "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
+        "scripts/system/ouros-grade",
+        "dashboard/backend/api/routes/grade.py",
+        "scripts/governance/check-release-sterility.sh",
+        "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/ai/ouros-frontier-triage",
+        "config/frontier-claim-cards.json",
+        "scripts/testing/test-ouros-frontier-triage.py",
+        "scripts/testing/test-dashboard-grade-route.py",
+        "scripts/testing/test-release-sterility.py",
+        "dashboard/backend/api/routes/utcp.py",
+        "scripts/system/ouros-utcp-export",
+        "scripts/system/ouros-release-attest",
+        "scripts/testing/test-ouros-utcp.py",
+        "scripts/testing/test-ouros-release-attest.py",
+        "scripts/testing/test-copilot-sota-config.py",
         "formal/ouros-authority/Authority.lean",
         "scripts/governance/ouros-authority-prove",
         "scripts/testing/test-ouros-authority-prove.py"
@@ -1284,6 +1313,13 @@
         "scripts/testing/test-device-firmware-workbench.py",
         "scripts/testing/test-system-maintenance-health.py",
         "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
+        "scripts/testing/test-ouros-grade-m4.py",
+        "scripts/testing/test-ouros-frontier-triage.py",
+        "scripts/testing/test-dashboard-grade-route.py",
+        "scripts/testing/test-release-sterility.py",
+        "scripts/testing/test-ouros-utcp.py",
+        "scripts/testing/test-ouros-release-attest.py",
+        "scripts/testing/test-copilot-sota-config.py",
         "scripts/testing/test-ouros-authority-prove.py"
       ]
     },
@@ -3593,7 +3629,7 @@
     {
       "script": "scripts/testing/test-agent-status-integration.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): ❌ Some tests failed, tracked in backlog"
+      "reason": "fails on main (rc=1): \u274c Some tests failed, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-ai-coordinator.py",
@@ -3603,7 +3639,7 @@
     {
       "script": "scripts/testing/test-ai-insights-dashboard.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-insights-roadmap-surfaces.py",
@@ -3613,7 +3649,7 @@
     {
       "script": "scripts/testing/test-ai-service-health-monitoring.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-stack-health.sh",
@@ -3678,7 +3714,7 @@
     {
       "script": "scripts/testing/test-chat-intent.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): FAIL  single word 'hello' → agentic (conservative default), tracked in backlog"
+      "reason": "fails on main (rc=1): FAIL  single word 'hello' \u2192 agentic (conservative default), tracked in backlog"
     },
     {
       "script": "scripts/testing/test-check-mcp-health-defaults.sh",
@@ -3883,7 +3919,7 @@
     {
       "script": "scripts/testing/test-llm-router-integration.py",
       "class": "known-failing",
-      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '✗ FAIL'). Needs a routing-policy decision, then conversion to real asserts"
+      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '\u2717 FAIL'). Needs a routing-policy decision, then conversion to real asserts"
     },
     {
       "script": "scripts/testing/test-local-agent-offline-resilience.py",

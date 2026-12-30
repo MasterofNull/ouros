@@ -17,6 +17,13 @@
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
       patchShebangs "$out/bin/ouros-authority-prove"
       patchShebangs "$out/bin/ouros-acquire"
+      cat > "$out/bin/ouros-grade" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-grade} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-grade"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
@@ -26,6 +33,29 @@
       install -m 0755 ${../../../scripts/system/ouros-starter} "$out/bin/ouros-starter"
       install -m 0755 ${../../../scripts/security/ouros-exploit-closure-rehearsal} "$out/bin/ouros-exploit-closure-rehearsal"
       install -m 0755 ${../../../scripts/security/ouros-confinement-profile-check} "$out/bin/ouros-confinement-profile-check"
+      install -Dm644 ${../../../dashboard/backend/api/routes/utcp.py} "$out/dashboard/backend/api/routes/utcp.py"
+      install -Dm755 ${../../../scripts/system/ouros-utcp-export} "$out/libexec/ouros-utcp-export"
+      cat > "$out/bin/ouros-utcp-export" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-$out}"
+      exec ${pkgs.python3}/bin/python3 "$out/libexec/ouros-utcp-export" "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-utcp-export"
+      cat > "$out/bin/ouros-release-attest" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-release-attest} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-release-attest"
+      cat > "$out/bin/ouros-frontier-triage" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="$out/bin:${lib.makeBinPath [pkgs.python3 pkgs.bash pkgs.git pkgs.coreutils pkgs.ripgrep pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.jq]}:\$PATH"
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-frontier-triage} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-frontier-triage"
       install -m 0755 ${../../../scripts/governance/ouros-upgrade-diff-check} "$out/bin/ouros-upgrade-diff-check"
       install -m 0755 ${../../../scripts/security/ouros-web-api-hardening-check} "$out/bin/ouros-web-api-hardening-check"
       install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"
