@@ -14,39 +14,48 @@ Bounded implementation with integration review assigned to the orchestrator.
 
 ```sh
 python3 scripts/testing/test-supply-chain-hardening.py
-ruff check scripts/testing/test-supply-chain-hardening.py
 python3 -m py_compile scripts/testing/test-supply-chain-hardening.py
-nix-instantiate --parse nix/modules/core/base.nix >/dev/null
-nix fmt -- --fail-on-change nix/modules/core/base.nix
+python3 scripts/governance/check-python-types.py --staged
+bash scripts/governance/check-script-header-standards.sh --changed --base origin/main --head "$(git write-tree)"
+python3 - <<'PY'
+import runpy, subprocess
+from pathlib import Path
+from unittest.mock import patch
+suite = runpy.run_path("scripts/testing/test-supply-chain-hardening.py")["SupplyChain"]
+baseline = subprocess.check_output(["git","show","origin/main:nix/modules/core/base.nix"], text=True)
+for method, source in [("test_nix_supply_chain_settings", baseline),
+                       ("test_github_actions_sha_pinned", "uses: actions/checkout@v4")]:
+    with patch.object(Path,"read_text",return_value=source), patch.object(Path,"glob",return_value=[Path("probe.yaml")]):
+        try:
+            getattr(suite(),method)()
+        except AssertionError as error:
+            print(method, str(error)[:90])
+        else:
+            raise SystemExit("Unexpected pass")
+PY
 ```
 
 ## Validation Evidence
 
-Against origin/main, the settings test read the baseline module through a patched Path.read_text.
+The origin/main module failed the sandbox assertion for `sandbox = lib.mkForce true;`.
+The synthetic workflow failed the 40-character SHA assertion for `v4` at probe.yaml:1.
 
 ```text
-FAIL: test_nix_supply_chain_settings (<run_path>.SupplyChain.test_nix_supply_chain_settings) (setting='sandbox = lib.mkForce true;')
-FAIL: test_nix_supply_chain_settings (<run_path>.SupplyChain.test_nix_supply_chain_settings) (setting='sandbox-fallback = lib.mkForce false;')
-FAILED (failures=2)
-```
-
-After
-
-```text
-..
-----------------------------------------------------------------------
-Ran 2 tests in 0.018s
+Ran 2 tests in 0.006s
 
 OK
+PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within baseline
+[script-header] PASS: header standards validated (1 files checked).
 ```
-
-All checks passed!
-Python compilation and Nix parsing exited 0.
-formatted 1 files (0 changed) in 42ms
 
 ## Rollback Plan
 
-Revert the three-file update and reevaluate the host configuration.
+Revert all four files together and reevaluate the host configuration.
+
+- nix/modules/core/base.nix
+- scripts/testing/test-supply-chain-hardening.py
+- config/ci-checks.json
+- docs/harness-first/evidence/2026-12-30-supply-chain-1.md
 
 ## Residual Risk
 

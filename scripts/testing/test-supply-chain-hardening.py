@@ -13,6 +13,7 @@ class SupplyChain(unittest.TestCase):
         source = (ROOT / "nix/modules/core/base.nix").read_text()
         settings = re.search(r"(?ms)^([ \t]*)nix\.settings = \{(.*?)^\1\};", source)
         self.assertIsNotNone(settings)
+        assert settings is not None
         for setting in (
             "sandbox = lib.mkForce true;",
             "sandbox-fallback = lib.mkForce false;",
@@ -22,7 +23,9 @@ class SupplyChain(unittest.TestCase):
                 self.assertIn(setting, map(str.strip, settings[2].splitlines()))
 
     def test_github_actions_sha_pinned(self):
-        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+        workflows = list((ROOT / ".github/workflows").glob("*.y*ml"))
+        self.assertGreater(len(workflows), 0)
+        for workflow in workflows:
             for number, line in enumerate(workflow.read_text().splitlines(), 1):
                 match = re.match(r"""^\s*(?:-\s*)?uses:\s*['"]?([^\s'"#]+)""", line)
                 if match and not match[1].startswith("./") and "/" in match[1]:
