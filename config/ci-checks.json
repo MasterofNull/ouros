@@ -1169,6 +1169,8 @@
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/testing/test-copilot-sota-config.py",
+        "scripts/governance/ouros-state-verify",
+        "scripts/testing/test-ouros-state-verify.py",
         "formal/ouros-authority/Authority.lean",
         "scripts/governance/ouros-authority-prove",
         "scripts/testing/test-ouros-authority-prove.py"
@@ -1320,6 +1322,7 @@
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/testing/test-copilot-sota-config.py",
+        "scripts/testing/test-ouros-state-verify.py",
         "scripts/testing/test-ouros-authority-prove.py"
       ]
     },

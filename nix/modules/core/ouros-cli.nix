@@ -67,6 +67,7 @@
         "$out/bin/ouros-arena-isolation-check" "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
       install -m 0755 ${../../../scripts/system/ouros-boot-verify} "$out/bin/ouros-boot-verify"
+      install -m 0755 ${../../../scripts/governance/ouros-state-verify} "$out/bin/ouros-state-verify"
       install -m 0755 ${../../../scripts/system/ouros-update-available} "$out/bin/ouros-update-available"
       install -m 0755 ${../../../scripts/system/ouros-menu} "$out/bin/ouros-menu"
       install -m 0755 ${../../../scripts/system/ouros-credits} "$out/bin/ouros-credits"
