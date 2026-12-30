@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+"""Verify supply chain hardening settings."""
+
 import re
 import unittest
 from pathlib import Path
