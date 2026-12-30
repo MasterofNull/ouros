@@ -1347,7 +1347,8 @@
         "scripts/testing/test-ouros-slice-preflight.py",
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-ouros-grade-vm-worktree.py"
       ]
     },
     {
