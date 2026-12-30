@@ -1147,7 +1147,12 @@
         "scripts/governance/check-release-sterility.sh",
         "scripts/testing/test-ouros-grade-m4.py",
         "scripts/testing/test-dashboard-grade-route.py",
-        "scripts/testing/test-release-sterility.py"
+        "scripts/testing/test-release-sterility.py",
+        "dashboard/backend/api/routes/utcp.py",
+        "scripts/system/ouros-utcp-export",
+        "scripts/system/ouros-release-attest",
+        "scripts/testing/test-ouros-utcp.py",
+        "scripts/testing/test-ouros-release-attest.py"
       ],
       "needs": [
         "python3",
@@ -1291,7 +1296,9 @@
         "scripts/testing/test-dashboard-pg-dsn-and-ragas.py",
         "scripts/testing/test-ouros-grade-m4.py",
         "scripts/testing/test-dashboard-grade-route.py",
-        "scripts/testing/test-release-sterility.py"
+        "scripts/testing/test-release-sterility.py",
+        "scripts/testing/test-ouros-utcp.py",
+        "scripts/testing/test-ouros-release-attest.py"
       ]
     },
     {
