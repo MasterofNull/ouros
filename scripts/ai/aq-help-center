@@ -48,278 +48,213 @@ OPERATIONS_DIR = DOCS_DIR / "operations"
 CANON_DIR = REPO_ROOT / ".agent"
 
 HELP_HTML_TEMPLATE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ouros Help Center & Training Manual</title>
-  <style>
-    :root {
-      --bg: #0a0c0a;
-      --card-bg: rgba(16, 20, 17, 0.90);
-      --card-border: #1e2a22;
-      --primary: #f5c542;
-      --primary-hover: #fbbf24;
-      --secondary: #10b981;
-      --accent: #34d399;
-      --text: #f3f7f4;
-      --text-muted: #94a39b;
-      --code-bg: #111612;
-      --success: #10b981;
-      --warning: #f5c542;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
-    }
-    #sidebar {
-      width: 320px;
-      background: rgba(10, 12, 10, 0.98);
-      border-right: 1px solid var(--card-border);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-    .header {
-      padding: 1.25rem;
-      border-bottom: 1px solid var(--card-border);
-    }
-    .header h1 {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .badge {
-      font-size: 0.7rem;
-      padding: 0.2rem 0.5rem;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid var(--secondary);
-      border-radius: 9999px;
-      color: var(--secondary);
-      text-transform: uppercase;
-      font-weight: 600;
-    }
-    .search-box {
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--card-border);
-    }
-    .search-box input {
-      width: 100%;
-      padding: 0.6rem 0.8rem;
-      border-radius: 0.5rem;
-      background: var(--code-bg);
-      border: 1px solid var(--card-border);
-      color: var(--text);
-      font-size: 0.875rem;
-    }
-    .search-box input:focus {
-      outline: none;
-      border-color: var(--primary);
-    }
-    .nav-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 0.75rem 0.5rem;
-      list-style: none;
-    }
-    .nav-category {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      letter-spacing: 0.05em;
-      padding: 0.75rem 0.75rem 0.25rem 0.75rem;
-      font-weight: 700;
-    }
-    .nav-item {
-      padding: 0.6rem 0.75rem;
-      border-radius: 0.375rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: var(--text-muted);
-      font-size: 0.875rem;
-      transition: all 0.15s ease;
-      text-decoration: none;
-    }
-    .nav-item:hover, .nav-item.active {
-      background: rgba(245, 197, 66, 0.10);
-      color: var(--primary);
-      font-weight: 500;
-    }
-    #content-pane {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .top-bar {
-      height: 56px;
-      border-bottom: 1px solid var(--card-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 1.5rem;
-      background: rgba(16, 20, 17, 0.75);
-    }
-    .top-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-    .btn {
-      padding: 0.4rem 0.8rem;
-      border-radius: 0.375rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid var(--card-border);
-      background: var(--card-bg);
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      transition: all 0.15s ease;
-      text-decoration: none;
-    }
-    .btn:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-    .btn-primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #0b0f19;
-    }
-    .btn-primary:hover {
-      background: var(--primary-hover);
-      color: #0b0f19;
-    }
-    .article-container {
-      flex: 1;
-      overflow-y: auto;
-      padding: 2.5rem;
-      max-width: 960px;
-      margin: 0 auto;
-      width: 100%;
-    }
-    .article-content h1 { font-size: 2rem; margin-bottom: 1rem; color: #fff; border-bottom: 1px solid var(--card-border); padding-bottom: 0.5rem; }
-    .article-content h2 { font-size: 1.4rem; margin-top: 1.5rem; margin-bottom: 0.75rem; color: var(--primary); }
-    .article-content h3 { font-size: 1.15rem; margin-top: 1.25rem; margin-bottom: 0.5rem; color: var(--secondary); }
-    .article-content p { margin-bottom: 1rem; color: #cbd5e1; font-size: 1rem; }
-    .article-content ul, .article-content ol { margin-bottom: 1.25rem; padding-left: 1.5rem; color: #cbd5e1; }
-    .article-content li { margin-bottom: 0.35rem; }
-    .article-content code { background: var(--code-bg); padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem; color: var(--secondary); border: 1px solid rgba(16,185,129,0.18); }
-    .article-content pre { background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 1rem; margin-bottom: 1.25rem; overflow-x: auto; }
-    .article-content pre code { background: none; padding: 0; border: none; color: #e2f0e8; }
-    .article-content blockquote { border-left: 3px solid var(--primary); padding-left: 1rem; margin-bottom: 1.25rem; color: var(--text-muted); font-style: italic; background: rgba(245, 197, 66, 0.04); padding-top: 0.5rem; padding-bottom: 0.5rem; }
-    .article-content table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
-    .article-content th, .article-content td { border: 1px solid var(--card-border); padding: 0.6rem 0.8rem; text-align: left; font-size: 0.875rem; }
-    .article-content th { background: rgba(255,255,255,0.03); color: var(--primary); font-weight: 600; }
-    .article-content tr:nth-child(even) { background: rgba(255,255,255,0.015); }
-  </style>
-</head>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ouros Help Center</title>
+<style>
+  :root { --ink: oklch(93% .01 150); --accent: #10b981; --wash: #18251f; --canvas: #0a0c0a; color-scheme:dark; background:var(--canvas); }
+  body { margin:0; color:var(--ink); font:17px/1.7 system-ui,sans-serif;
+    display:grid; grid-template-columns:18rem minmax(0,46rem) 16rem; justify-content:center; }
+  nav, aside { position:sticky; top:0; height:100vh; overflow:auto; box-sizing:border-box;
+    padding:2rem 1.4rem; font-size:.9rem; }
+  nav { background:var(--wash); }
+  main { padding:3rem clamp(1rem,4vw,3rem); overflow-wrap:anywhere; }
+  h1,h2,h3 { line-height:1.25; letter-spacing:-.025em; scroll-margin:2rem; }
+  nav h2 { font-size:1rem; margin-top:2rem; }
+  a { color:var(--accent); }
+  nav a, aside a, button { display:block; padding:.4rem .7rem; color:inherit; text-decoration:none;
+    border-radius:.45rem; font:inherit; text-align:left; }
+  button { cursor:pointer; border:1px solid oklch(84% .02 220); background:var(--canvas); }
+  a:hover, [aria-current], button:hover, button[aria-selected=true] { background:var(--wash); color:var(--accent); }
+  aside .sub { padding-left:1.6rem; }
+  pre { position:relative; background:var(--wash); color:white; padding:1rem; border-radius:.7rem; }
+  pre code { display:block; overflow:auto; }
+  pre button { margin-left:auto; color:#f5c542; font-size:.8rem; }
+  dialog { width:min(34rem,85vw); border:0; border-radius:1rem; color:inherit; }
+  dialog::backdrop { background:oklch(20% .04 240 / .55); }
+  input, #results button { width:100%; box-sizing:border-box; padding:.8rem; font:inherit; }
+  #results { max-height:55vh; overflow:auto; }
+  small { display:block; }
+  @media(max-width:1050px) { body { grid-template-columns:16rem minmax(0,1fr); } aside { display:none; } }
+  @media(max-width:700px) { body { display:block; } nav { position:static; height:32vh; } }
+</style>
 <body>
-  <div id="sidebar">
-    <div class="header">
-      <h1>
-        <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <circle cx="16" cy="16" r="12" stroke="#f5c542" stroke-width="3" stroke-dasharray="60 12"/>
-          <circle cx="16" cy="16" r="7" stroke="#10b981" stroke-width="1.5" opacity="0.85"/>
-          <polygon points="24,9 28,13 22,14" fill="#f5c542"/>
-        </svg>
-        Ouros Help Center <span class="badge">v1.0</span>
-      </h1>
-      <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Sovereign NixOS AI Workstation &amp; Training Manual</p>
-    </div>
-    <div class="search-box">
-      <input type="text" id="searchInput" placeholder="Search guides, workflows, ouros CLI..." onkeyup="filterDocs()">
-    </div>
-    <ul class="nav-list" id="navList">
-      <li class="nav-category">Start &amp; Onboarding</li>
-      <li><a class="nav-item active" onclick="loadDoc('sota-manual')">Ouros User Manual</a></li>
-      <li><a class="nav-item" onclick="loadDoc('quick-start')">10-Minute Quick Start</a></li>
-      <li><a class="nav-item" onclick="loadDoc('install-guide')">Install &amp; Hardware Guide</a></li>
-      <li><a class="nav-item" onclick="loadDoc('clean-setup')">Clean Setup (New Host)</a></li>
-      <li><a class="nav-item" onclick="loadDoc('config-reference')">Configuration Reference</a></li>
-      <li><a class="nav-item" onclick="loadDoc('shortcuts')">Keyboard Shortcuts</a></li>
-      <li><a class="nav-item" onclick="loadDoc('history-browser')">Execution History Browser</a></li>
+<nav id="sidebar"><strong>Ouros Help Center</strong>
+<button id="openSearch">Search manuals · ⌘K / Ctrl+K</button></nav>
+<main><h1 id="docTitle"></h1><article id="articleBody"></article></main>
+<aside><strong>On this page</strong><div id="toc"></div></aside>
+<dialog id="searchModal">
+<input id="query" type="search" autofocus aria-label="Search manuals" placeholder="Search manuals">
+<div id="results" role="listbox"></div>
+</dialog>
+<script>
+const byId = id => document.getElementById(id);
+const article = byId('articleBody'), toc = byId('toc'), modal = byId('searchModal');
+const query = byId('query'), results = byId('results'), links = new Map();
+const groups = {'tutorials':'Tutorials','how-to':'How-To Guides','reference':'Reference',
+                'explanation':'Explanation','cli':'CLI Catalog'};
+const url = id => '?doc=' + encodeURIComponent(id);
+let headings = [], request = 0, currentDocId = null;
 
-      <li class="nav-category">Agentic Factory &amp; Governance</li>
-      <li><a class="nav-item" onclick="loadDoc('workspace-operator')">Workspace Swarm Operator</a></li>
-      <li><a class="nav-item" onclick="loadDoc('workflow-canon')">8-Step Canonical Workflow</a></li>
-      <li><a class="nav-item" onclick="loadDoc('definition-of-done')">Definition of Done (DoD)</a></li>
-      <li><a class="nav-item" onclick="loadDoc('role-contracts')">Agent-Agnostic Role Matrix</a></li>
-      <li><a class="nav-item" onclick="loadDoc('contributing')">Community &amp; Contributing</a></li>
+function scrollspy() {
+  let active = 0;
+  headings.forEach((heading, index) => {
+    if (heading.getBoundingClientRect().top <= 80) active = index;
+  });
+  Array.from(toc.children).forEach((link, index) => {
+    if (index === active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll', scrollspy);
 
-      <li class="nav-category">Interactive Tool Launchers</li>
-      <li><a class="nav-item" onclick="launchApp('dashboard')">Open Command Center ↗</a></li>
-      <li><a class="nav-item" onclick="launchApp('terminal')">Open Agent Terminal ↗</a></li>
-    </ul>
-  </div>
-
-  <div id="content-pane">
-    <div class="top-bar">
-      <div id="docTitle" style="font-weight: 600; font-size: 0.95rem; color: #f3f7f4;">Ouros User Manual</div>
-      <div class="top-actions">
-        <a class="btn" href="http://127.0.0.1:8889" target="_blank">Command Center :8889</a>
-        <button class="btn btn-primary" onclick="copyCurrentLink()">Share Link</button>
-      </div>
-    </div>
-    <div class="article-container">
-      <div class="article-content" id="articleBody">
-        <!-- Loaded via JS -->
-      </div>
-    </div>
-  </div>
-
-  <script>
-    async function loadDoc(id) {
-      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-      const activeEl = Array.from(document.querySelectorAll('.nav-item')).find(el => el.getAttribute('onclick')?.includes(id));
-      if (activeEl) activeEl.classList.add('active');
-
-      const res = await fetch('/api/doc?id=' + id);
-      const data = await res.json();
-      document.getElementById('docTitle').innerText = data.title;
-      document.getElementById('articleBody').innerHTML = data.html;
+const ALLOWED_TAGS = /^(H1|H2|H3|P|BLOCKQUOTE|PRE|CODE|STRONG|A|TABLE|THEAD|TBODY|TR|TH|TD|UL|OL|LI|BR|HR)$/;
+function render(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  for (const element of template.content.querySelectorAll('*')) {
+    if (!ALLOWED_TAGS.test(element.tagName)) {
+      element.remove();
+      continue;
     }
-
-    function filterDocs() {
-      const q = document.getElementById('searchInput').value.toLowerCase();
-      document.querySelectorAll('#navList li:not(.nav-category)').forEach(li => {
-        const text = li.innerText.toLowerCase();
-        li.style.display = text.includes(q) ? '' : 'none';
-      });
+    const href = element.getAttribute('href');
+    for (const attr of Array.from(element.attributes)) element.removeAttribute(attr.name);
+    if (element.tagName === 'A' && href && /^(https?:[/][/]|[/](?![/])|#)/i.test(href)) {
+      element.href = href;
+      element.rel = 'noopener noreferrer';
     }
-
-    function copyCurrentLink() {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard!');
-    }
-
-    function launchApp(app) {
-      if (app === 'dashboard') {
-        window.open('http://127.0.0.1:8889', '_blank');
-      } else {
-        alert('Run `ouros workspace`, `ouros doctor`, or `ouros qa 0` directly in your terminal to interact with Ouros.');
+  }
+  article.replaceChildren(template.content);
+  toc.replaceChildren();
+  headings = Array.from(article.querySelectorAll('h2,h3'));
+  headings.forEach((heading,index) => {
+    heading.id = 'section-' + index;
+    const link = document.createElement('a');
+    link.href = '#' + heading.id;
+    link.textContent = heading.textContent;
+    if (heading.tagName === 'H3') link.className = 'sub';
+    toc.append(link);
+  });
+  for (const code of article.querySelectorAll('pre code')) {
+    const button = document.createElement('button');
+    button.textContent = 'Copy';
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Copy failed';
       }
-    }
+      setTimeout(() => button.textContent = 'Copy', 1500);
+    };
+    code.before(button);
+  }
+}
 
-    // Initial load
-    window.onload = () => loadDoc('sota-manual');
-  </script>
-</body>
-</html>
-"""
+async function loadDoc(id, push = false) {
+  if (!links.has(id)) id = 'sota-manual';
+  const current = ++request;
+  if (push) history.pushState(null, '', url(id));
+  for (const [key, link] of links) {
+    if (key === id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  try {
+    const response = await fetch('/api/doc?id=' + encodeURIComponent(id));
+    const doc = await response.json();
+    if (current !== request) return;
+    byId('docTitle').textContent = doc.title;
+    render(doc.html);
+    currentDocId = id;
+    window.scrollTo(0,0);
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    scrollspy();
+  } catch {
+    if (current === request) byId('docTitle').textContent = 'Unable to load document';
+  }
+}
+function restore() {
+  const doc = new URLSearchParams(location.search).get('doc');
+  const id = links.has(doc) ? doc : 'sota-manual';
+  if (id !== currentDocId) loadDoc(id);
+}
+async function init() {
+  const catalog = await (await fetch('/api/catalog')).json();
+  for (const [category,title] of Object.entries(groups)) {
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    byId('sidebar').append(heading);
+    for (const doc of catalog) {
+      if ((doc.id === 'ouros-cli-reference' ? 'cli' : doc.category) !== category) continue;
+      const link = document.createElement('a');
+      link.href = url(doc.id);
+      link.textContent = doc.title;
+      link.onclick = event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        loadDoc(doc.id,true);
+      };
+      links.set(doc.id,link);
+      byId('sidebar').append(link);
+    }
+  }
+  window.onpopstate = restore;
+  restore();
+}
+init().catch(() => byId('docTitle').textContent = 'Unable to load catalog');
+
+byId('openSearch').onclick = () => modal.showModal();
+document.addEventListener('keydown', event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    if (!modal.open) modal.showModal();
+    query.focus();
+  }
+});
+let searchVersion = 0;
+query.oninput = async () => {
+  const version = ++searchVersion;
+  results.replaceChildren();
+  if (!query.value.trim()) return;
+  try {
+    const response = await fetch('/api/search?q=' + encodeURIComponent(query.value));
+    const data = await response.json();
+    if (version !== searchVersion) return;
+    if (!data.results.length) results.textContent = 'No results';
+    for (const doc of data.results) {
+      const button = document.createElement('button');
+      button.setAttribute('role','option');
+      button.setAttribute('aria-selected',String(!results.children.length));
+      button.textContent = doc.title;
+      const snippet = document.createElement('small');
+      snippet.textContent = doc.snippet;
+      button.append(snippet);
+      button.onclick = () => {
+        modal.close();
+        loadDoc(doc.id,true);
+      };
+      results.append(button);
+    }
+  } catch {
+    if (version === searchVersion) results.textContent = 'Search unavailable';
+  }
+};
+modal.onkeydown = event => {
+  if (event.key === 'Escape') modal.close();
+  const options = Array.from(results.children);
+  const index = options.findIndex(option => option.getAttribute('aria-selected') === 'true');
+  if (index < 0) return;
+  if (event.key === 'Enter' && event.target === query) options[index].click();
+  if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+  options[index].setAttribute('aria-selected','false');
+  options[next].setAttribute('aria-selected','true');
+  options[next].scrollIntoView({block:'nearest'});
+};
+</script>
+</body></html>"""
+
 
 def markdown_to_html(md_text: str) -> str:
     """Minimal, robust markdown-to-HTML parser for local rendering."""
