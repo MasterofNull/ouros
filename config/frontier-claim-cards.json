@@ -93,7 +93,7 @@
   "rejections": [
     {
       "id": "ffmpeg-9.1-openapv-patch-conflict",
-      "rejection_reason": "CVE-OVERLAY-FIX-1 R1 nix build failed in patchPhase because openapv-1.1-compat.patch was already upstream in FFmpeg 9.1",
+    "rejection_reason": "Unverified build-conflict placeholder pending an isolated Nix derivation build log.",
       "recheck_trigger": "Compatible patch or upstream integration passes build"
     }
   ]

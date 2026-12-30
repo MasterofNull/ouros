@@ -59,11 +59,22 @@ def rank(cards):
     return sorted(cards, key=lambda c: (c["class"], -priority(c), c["id"]))
 
 
+def open_sections(register):
+    if not register.exists():
+        return
+    start = 1
+    for section in re.split(r"(?m)(?=^#{1,6} )", register.read_text()):
+        lines = section.splitlines()
+        if section.strip() and not re.match(r"^#+ .*?\b(?:FIXED|RESOLVED|CLOSED)\b", lines[0]):
+            yield start, section
+        start += len(lines)
+
+
 def diff(root, cards):
     agent = root / ".agent"
     prds = {p.name: p for p in agent.glob("PROJECT-*-PRD.md")}
     register = agent / "WORKAROUND-REGISTER.md"
-    lines = register.read_text().splitlines() if register.exists() else []
+    lines = [item for start, section in open_sections(register) for item in enumerate(section.splitlines(), start)]
     actions = []
     for card in cards:
         if card["class"] not in ("A", "B") or card["status"] in ("watchlist", "adopted"):
@@ -71,11 +82,11 @@ def diff(root, cards):
         action = "Preempt now" if card["class"] == "A" else "Inject next wave"
         for name in sorted(set(card["target_prds"]) & prds.keys()):
             content = prds[name].read_text()
-            if SHIPPED.search(content):
+            if SHIPPED.search("\n".join(content.splitlines()[:25])):
                 continue
             actions.append({"id": card["id"], "prd": name, "action": f"{action}: {card['claim']}"})
         old = card["supersedes"].strip()
-        for number, line in enumerate(lines, 1):
+        for number, line in lines:
             if old and old.casefold() in line.casefold():
                 actions.append({"id": card["id"], "workaround": f"{register.name}:{number}",
                                     "action": f"Compress after proof: replace {old} with {card['claim']}"})
@@ -99,7 +110,7 @@ def audit(root, cards, args):
     targets = []
     for path in sorted(agent.glob("PROJECT-*-PRD.md")):
         content = path.read_bytes()
-        shipped = SHIPPED.search(content.decode()[:4096])
+        shipped = SHIPPED.search("\n".join(content.decode().splitlines()[:25]))
         if not shipped or args.include_shipped:
             targets.append((str(path.relative_to(root)), content,
                             "shipped_prd" if shipped else "active_prd", path.stem))
@@ -111,11 +122,9 @@ def audit(root, cards, args):
             target = f"config/activation-manifest.json#{label.strip()}"
             targets.append((target, json.dumps(feature, sort_keys=True).encode(), "shipped_code", label))
     register = agent / "WORKAROUND-REGISTER.md"
-    if register.exists():
-        for section in re.split(r"(?m)(?=^## )", register.read_text()):
-            if section.strip():
-                title = section.strip().splitlines()[0]
-                targets.append((f".agent/{register.name}#{title}", section.encode(), "workaround", section))
+    for _, section in open_sections(register):
+        title = section.strip().splitlines()[0]
+        targets.append((f".agent/{register.name}#{title}", section.encode(), "workaround", section))
     actions = {"active_prd": "ACTIVE_PIVOT", "shipped_prd": "REOPEN_SUPERSEDE",
                    "shipped_code": "CHALLENGE_SHIPPED_CODE", "workaround": "COLLAPSE_WORKAROUND"}
     rows = {}

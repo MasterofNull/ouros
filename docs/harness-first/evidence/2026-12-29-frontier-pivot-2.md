@@ -54,6 +54,43 @@ Command 6 exited 0.
 [tier0.d/check-sterility-leak-guard] PASS
 ```
 
+R3 validation
+
+```text
+$ python3 -c 'import json,tempfile,subprocess,pathlib; p=pathlib.Path("config/frontier-claim-cards.json"); d=json.loads(p.read_text()); d["cards"][0]["status"]="adopted"; d["cards"][0]["supersedes"]=""; t=tempfile.TemporaryDirectory(); q=pathlib.Path(t.name)/p; q.parent.mkdir(); q.write_text(json.dumps(d)); exit(subprocess.call(["python3","scripts/ai/ouros-frontier-triage","--check","--repo-root",t.name]))'
+usage: ouros-frontier-triage [-h] [--repo-root REPO_ROOT] (--check | --rank |
+                             --diff-prds | --reeval-all | --trigger-pivots)
+                             [--include-shipped] [--out-dir OUT_DIR]
+                             [--dry-run] [--json]
+ouros-frontier-triage: error: missing or invalid supersedes
+exit 2
+$ ruff check scripts/ai/ouros-frontier-triage scripts/testing/test-ouros-frontier-triage.py
+All checks passed!
+exit 0
+$ python3 scripts/testing/test-ouros-frontier-triage.py
+......
+----------------------------------------------------------------------
+Ran 6 tests in 3.265s
+
+OK
+exit 0
+$ bash scripts/governance/check-script-header-standards.sh scripts/testing/test-ouros-frontier-triage.py
+Unknown arg: scripts/testing/test-ouros-frontier-triage.py
+Usage: scripts/governance/check-script-header-standards.sh [--all|--added|--changed] [--base <sha>] [--head <sha>]
+exit 1
+$ bash -n scripts/system/ouros
+exit 0
+$ bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
+[tier0.d/check-sterility-leak-guard] PASS
+exit 0
+$ python3 scripts/governance/check-python-types.py --staged
+PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within baseline
+exit 0
+$ bash scripts/governance/check-script-header-standards.sh --changed --base origin/main --head HEAD
+[script-header] PASS: header standards validated (1 files checked).
+exit 0
+```
+
 ## Rollback Plan
 Revert the slice and archive generated drafts separately.
 

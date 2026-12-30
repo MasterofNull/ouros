@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+"""Tests for ouros-frontier-triage claim-card scoring and retroactive re-evaluation."""
+
 import json
 import os
 import subprocess
@@ -49,7 +51,7 @@ class Triage(unittest.TestCase):
 
     def test_rank(self):
         cards = self.data["cards"]
-        for card, tier, effort in zip(cards, "ABBA", (5, 2, 1, 4), strict=False):
+        for card, tier, effort in zip(cards, "ABBA", (5, 2, 1, 4), strict=True):
             card["class"] = tier
             card["scores"]["effort"] = effort
         rows = json.loads(self.cli("--rank", "--json"))
@@ -60,10 +62,13 @@ class Triage(unittest.TestCase):
         agent.mkdir()
         self.card["class"] = "B"
         name = self.card["target_prds"][0]
-        (agent / name).write_text("status: active")
-        (agent / "WORKAROUND-REGISTER.md").write_text(self.card["supersedes"])
+        (agent / name).write_text("status: active\n" + "\n" * 24 + "Status: Completed")
+        (agent / "WORKAROUND-REGISTER.md").write_text(
+            f"## [FIXED] {self.card['supersedes']}\n## [OPEN] {self.card['supersedes']}")
         rows = json.loads(self.cli("--diff-prds", "--json"))
         self.assertEqual(rows[0]["prd"], name)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[1]["workaround"].endswith(":2"))
         self.assertIn("Compress", rows[1]["action"])
         for status in ("**Status:** Retired", "- **Status:** Completed", "- **Status**: Archived"):
             with self.subTest(status=status):
