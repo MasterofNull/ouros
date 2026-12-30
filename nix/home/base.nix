@@ -5044,7 +5044,7 @@ in {
           if [ -L "$target" ]; then
             cur="$(readlink "$target")"
             case "$cur" in
-              "$src"/*) ln -sfn "$d" "$target" ;;
+              "$src"/*|*/NixOS-Dev-Quick-Deploy/.agent/skills/*) ln -sfn "$d" "$target" ;;
               *) echo "warning: $target points at $cur (not under $src); leaving it in place" >&2 ;;
             esac
             continue
