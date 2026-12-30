@@ -9,7 +9,8 @@ structure Capability where
   admitted : Bool
 
 def canPublishReceipt (author reviewer commitSha receiptSha : String) : Bool :=
-  decide (author ≠ reviewer) && decide (commitSha = receiptSha)
+  author != "" && reviewer != "" && commitSha != "" && receiptSha != "" &&
+    decide (author ≠ reviewer) && decide (commitSha = receiptSha)
 
 def isIrreversible : Action → Bool
   | .routine => false
@@ -23,7 +24,7 @@ def canEnableCapability (cap : Capability) : Bool := cap.admitted
 theorem no_self_review {author reviewer commitSha receiptSha : String} :
     canPublishReceipt author reviewer commitSha receiptSha = true → author ≠ reviewer := by
   simp [canPublishReceipt]
-  exact fun h _ => h
+  exact fun _ _ _ _ h _ => h
 
 theorem exact_sha_binding {author reviewer commitSha receiptSha : String} :
     canPublishReceipt author reviewer commitSha receiptSha = true → commitSha = receiptSha := by

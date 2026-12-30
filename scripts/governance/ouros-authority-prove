@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from itertools import product
 from pathlib import Path
 
@@ -14,7 +15,11 @@ from pathlib import Path
 def can_publish_receipt(
     author: str, reviewer: str, commit_sha: str, receipt_sha: str
 ) -> bool:
-    return author != reviewer and commit_sha == receipt_sha
+    return (
+        all((author, reviewer, commit_sha, receipt_sha))
+        and author != reviewer
+        and commit_sha == receipt_sha
+    )
 
 
 def can_execute(actor: str, action: str) -> bool:
@@ -39,6 +44,8 @@ def main() -> int:
     args = parser.parse_args()
     path = Path(str(args.source))
     cases = violations = 0
+    checks: list[str] = []
+    run_lean = False
     lanes = ("codex", "local")
     flags = (False, True)
     for author, reviewer, match, actor, action, admitted in product(
@@ -54,33 +61,90 @@ def main() -> int:
         )
         violations += can_enable_capability(admitted) != admitted
 
+        checks.extend(
+            [
+                f'canPublishReceipt "{author}" "{reviewer}" "a" "{receipt}" == {str(author != reviewer and match).lower()}',
+                f"canExecute .{actor} .{action} == {str(actor == 'owner' or action == 'routine').lower()}",
+                f"canEnableCapability ⟨{str(admitted).lower()}⟩ == {str(admitted).lower()}",
+            ]
+        )
+    for values in [("", "b", "x", "x"), ("a", "", "x", "x"), ("a", "b", "", "")]:
+        violations += can_publish_receipt(*values)
+        checks.append("!canPublishReceipt " + " ".join(map(json.dumps, values)))
+
     count = 0
     try:
         proof = path.read_text()
-        count = len(re.findall(r"\bsorry\b", proof))
-        violations += count + len(re.findall(r"\b(?:axiom|admit)\b", proof))
-        for name in (
-            "no_self_review",
-            "exact_sha_binding",
-            "owner_only_irreversible",
-            "deny_by_default_intake",
-        ):
-            violations += not re.search(rf"^theorem {name}\b", proof, re.MULTILINE)
-        if args.run_lean:
+        depth = 0
+        parts: list[str] = []
+        position = 0
+        while position < len(proof):
+            if proof.startswith("/-", position):
+                depth += 1
+                parts.append(" ")
+                position += 2
+            elif depth:
+                if proof.startswith("-/", position):
+                    depth -= 1
+                    position += 2
+                else:
+                    position += 1
+            elif proof.startswith("--", position):
+                position = proof.find("\n", position)
+                if position < 0:
+                    break
+            else:
+                parts.append(proof[position])
+                position += 1
+        clean = "".join(parts)
+        violations += depth != 0
+        count = len(re.findall(r"\bsorry\b", clean))
+        violations += count + len(
+            re.findall(
+                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern)\b", clean
+            )
+        )
+        signatures = (
+            "no_self_review {author reviewer commitSha receiptSha : String} : canPublishReceipt author reviewer commitSha receiptSha = true → author ≠ reviewer",
+            "exact_sha_binding {author reviewer commitSha receiptSha : String} : canPublishReceipt author reviewer commitSha receiptSha = true → commitSha = receiptSha",
+            "owner_only_irreversible {actor : Actor} {action : Action} : canExecute actor action = true → isIrreversible action = true → actor = Actor.owner",
+            "deny_by_default_intake {cap : Capability} : canEnableCapability cap = true → cap.admitted = true",
+        )
+        normalized = " ".join(clean.split())
+        for signature in signatures:
+            violations += f"theorem {signature} :=" not in normalized
+        if args.run_lean and not violations:
             lean = shutil.which("lean")
             if lean is None:
                 raise FileNotFoundError("lean unavailable")
-            violations += (
-                subprocess.run(
-                    [lean, str(path.resolve())], stdout=sys.stderr, check=False
-                ).returncode
-                != 0
-            )
+            with tempfile.TemporaryDirectory() as folder:
+                wrapper = Path(folder) / "Check.lean"
+                axioms = "".join(
+                    f"#print axioms {sig.split()[0]}\n" for sig in signatures
+                )
+                assertions = ",\n".join(checks)
+                wrapper.write_text(
+                    f'{proof}\n{axioms}#eval if [{assertions}].all id then IO.println "authority-ok" else throw (IO.userError "policy mismatch")\n'
+                )
+                result = subprocess.run(
+                    [lean, str(wrapper)], capture_output=True, text=True, check=False
+                )
+                run_lean = True
+                print(result.stdout + result.stderr, file=sys.stderr)
+                violations += result.returncode != 0
+                for dependencies in re.findall(
+                    r"depends on axioms: \[(.*?)\]", result.stdout, re.S
+                ):
+                    violations += bool(
+                        set(dependencies.replace(",", " ").split())
+                        - {"propext", "Classical.choice", "Quot.sound"}
+                    )
     except (OSError, UnicodeError) as error:
         print(error, file=sys.stderr)
         violations += 1
     verdict = {
         "status": "fail" if violations else "pass",
+        "lean_checked": run_lean,
         "cases_checked": cases,
         "violations": violations,
         "lean_sorry_count": count,

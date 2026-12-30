@@ -11,38 +11,43 @@ One delegated implementation slice with independent review reserved for the orch
 
 ## Commands Executed
 ```sh
-lean formal/ouros-authority/Authority.lean
-python3 -m unittest scripts/testing/test-ouros-authority-prove.py
-python3 scripts/governance/ouros-authority-prove --json --run-lean
-nix-instantiate --parse nix/modules/core/ouros-cli.nix >/dev/null
-bash -n scripts/system/ouros
 ruff check scripts/governance/ouros-authority-prove scripts/testing/test-ouros-authority-prove.py
 basedpyright scripts/governance/ouros-authority-prove scripts/testing/test-ouros-authority-prove.py
-python3 scripts/governance/ouros-authority-prove --json
-python3 scripts/governance/check-python-types.py --staged
-bash scripts/governance/check-script-header-standards.sh --changed --base HEAD --head "$(git write-tree)"
-bash scripts/governance/tier0.d/check-active-wiring.sh
+python3 scripts/testing/test-ouros-authority-prove.py
+python3 scripts/testing/test-ouros-cli.py
+git diff --stat origin/main -- config/ci-checks.json
 bash scripts/governance/tier0.d/check-sterility-leak-guard.sh --pre-commit
-git diff --cached --check
+python3 scripts/governance/ouros-authority-prove --json --run-lean
 ```
 
 ## Validation Evidence
-Each command exited zero. Silent commands produced no output, including Lean compilation.
+The injected sorryAx failed before compilation.
+```
+{"status": "fail", "lean_checked": false, "cases_checked": 64, "violations": 1, "lean_sorry_count": 0}
+```
 
-```text
-....
-----------------------------------------------------------------------
-Ran 4 tests in 0.176s
-
-OK
-{"status": "pass", "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
+Post-fix output in command order.
+```
 All checks passed!
 0 errors, 0 warnings, 0 notes
-{"status": "pass", "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
-PASS: python type/lint gate, 1 files, {'basedpyright': 0, 'ruff': 0} within baseline
-[script-header] PASS: header standards validated (1 files checked).
-PASS [active-wiring]: 0 target(s) checked, all wired into active callers.
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 1.957s
+
+OK
+PASS syntax, help, list, version, unknown command
+PASS exact dispatch arguments
+PASS Nix install and compatibility links
+ config/ci-checks.json | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
 [tier0.d/check-sterility-leak-guard] PASS
+'no_self_review' depends on axioms: [propext]
+'exact_sha_binding' depends on axioms: [propext]
+'owner_only_irreversible' depends on axioms: [propext]
+'deny_by_default_intake' does not depend on any axioms
+authority-ok
+
+{"status": "pass", "lean_checked": true, "cases_checked": 64, "violations": 0, "lean_sorry_count": 0}
 ```
 
 ## Rollback Plan

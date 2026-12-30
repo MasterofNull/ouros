@@ -3,6 +3,7 @@
 
 import json
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ class AuthorityTest(unittest.TestCase):
         self.assertEqual(
             json.loads(result),
             {
+                "lean_checked": False,
                 "status": "pass",
                 "cases_checked": 64,
                 "violations": 0,
@@ -35,6 +37,35 @@ class AuthorityTest(unittest.TestCase):
         self.assertFalse(publish("a", "a", "x", "x"))
         self.assertFalse(publish("a", "b", "x", "y"))
 
+        for values in [("", "b", "x", "x"), ("a", "", "x", "x"), ("a", "b", "", "")]:
+            self.assertFalse(publish(*values))
+        enable = cast(Callable[[bool], bool], POLICY["can_enable_capability"])
+        self.assertFalse(enable(False))
+        self.assertTrue(enable(True))
+
+    def test_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cli = root / "bin" / CLI.name
+            proof = root / "share/ouros/Authority.lean"
+            cli.parent.mkdir()
+            proof.parent.mkdir(parents=True)
+            shutil.copy(CLI, cli)
+            shutil.copy(CLI.parents[2] / "formal/ouros-authority/Authority.lean", proof)
+            command = [sys.executable, str(cli), "--json", "--run-lean"]
+            for code in (None, 0, 1):
+                if code is not None:
+                    stub = root / "lean"
+                    stub.write_text(f"#!/bin/sh\nexit {code}\n")
+                    stub.chmod(0o700)
+                result = subprocess.run(
+                    command, env={"PATH": folder}, capture_output=True, check=False
+                )
+                self.assertEqual(result.returncode, 0 if code == 0 else 2)
+                self.assertEqual(
+                    json.loads(result.stdout)["lean_checked"], code is not None
+                )
+
     def test_execution(self) -> None:
         execute = cast(Callable[[str, str], bool], POLICY["can_execute"])
         self.assertFalse(execute("agent", "irreversible"))
@@ -43,7 +74,30 @@ class AuthorityTest(unittest.TestCase):
         source = CLI.parents[2] / "formal/ouros-authority/Authority.lean"
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "Authority.lean"
-            path.write_text(source.read_text() + "example : True := by sorry\n")
+            original = source.read_text()
+            for extra in (
+                "sorryAx",
+                "unsafe",
+                "axiom",
+                "admit",
+                "extern",
+                "implemented_by",
+                "",
+            ):
+                path.write_text(
+                    original + "\n" + extra
+                    if extra
+                    else original.replace("no_self_review", "missing")
+                )
+                result = subprocess.run(
+                    [sys.executable, str(CLI), "--source", str(path)],
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 2)
+            path.write_text(original + "-- sorry\n/- sorry /- admit -/ -/\n")
+            subprocess.check_output([sys.executable, str(CLI), "--source", str(path)])
+            path.write_text(source.read_text() + "\nexample : True := by sorry\n")
             result = subprocess.run(
                 [sys.executable, str(CLI), "--json", "--source", str(path)],
                 capture_output=True,
