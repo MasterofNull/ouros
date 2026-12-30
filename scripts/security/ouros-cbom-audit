@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Inventory cryptographic algorithm names and flag deprecated configuration."""
+import argparse
+import json
+import os
+import re
+from pathlib import Path
+
+# wiring_contract: ouros cbom-audit, exercised by tests-aq on temporary configs.
+RULES = {
+    "hybrid": r"(?:mlkem768|sntrup761)x25519(?:-sha256)?",
+    "deprecated_broken": r"ssh-rsa|md5(?:sum)?|sha-?1(?:sum)?|rc4|3des(?:-cbc)?|des",
+    "pqc_ready": (
+        r"(?:ml-?kem|ml-?dsa|slh-?dsa)(?:-?\d+)?|"
+        r"(?:hmac-?)?sha(?:2-|-?)(?:256|384|512)|aes-?256"
+    ),
+    "quantum_vulnerable": r"curve25519(?:-sha256)?|secp256[kr]1|prime256v1|ssh-dss|dsa|rsa(?:-?\d+)?|ecdsa|ed25519|dh|ecdh|x25519|diffie-hellman",
+}
+TOKEN = re.compile(
+    r"(?<![a-z0-9])(?:"
+    + "|".join(f"(?P<{key}>{pattern})" for key, pattern in RULES.items())
+    + r")(?![a-z0-9])",
+    re.I | re.ASCII,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scan-dir", type=Path, default=Path("."))
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--fail-on-deprecated", action="store_true")
+    args = parser.parse_args()
+    root = args.scan_dir.resolve()
+    if not root.is_dir():
+        parser.error("expected a directory")
+    counts = dict.fromkeys(RULES, 0)
+    algorithms: dict[str, str] = {}
+    findings: list[dict[str, object]] = []
+    scanned = 0
+    failed = False
+    try:
+        for directory, dirs, files in os.walk(root, onerror=lambda error: parser.error(str(error))):
+            base = Path(directory)
+            excluded = {".git", ".agents", "target", "node_modules"}
+            if base.name == ".agent":
+                excluded.add("archive")
+            dirs[:] = sorted(set(dirs) - excluded)
+            for name in sorted(files):
+                path = base / name
+                if path.is_symlink():
+                    continue
+                if path.suffix == "" and path.is_file():
+                    with path.open("rb") as probe:
+                        if probe.read(2) != b"#!":
+                            continue
+                elif path.suffix not in {
+                    ".nix", ".py", ".rs", ".sh", ".toml", ".yaml", ".json", ".yml", ".conf", ".service"
+                }:
+                    continue
+                scanned += 1
+                relative = path.relative_to(root)
+                active = not any(
+                    re.search(r"(^|[-_.])(?:tests?|testing|archive|fixtures?)(?:[-_.]|$)", part, re.I)
+                    for part in relative.parts
+                )
+                with path.open(errors="replace") as stream:
+                    for line, content in enumerate(stream, 1):
+                        for match in TOKEN.finditer(content):
+                            category = match.lastgroup
+                            if category is None:
+                                continue
+                            algorithm = match.group().lower()
+                            counts[category] += 1
+                            algorithms[algorithm] = category
+                            findings.append({
+                                "path": str(relative), "line": line, "algorithm": algorithm,
+                                "category": category, "active": active,
+                            })
+                            failed |= active and category == "deprecated_broken"
+    except OSError as error:
+        parser.error(str(error))
+    status = "fail" if failed or scanned == 0 else "pass"
+    if args.json:
+        print(json.dumps({
+            "schema_version": "cbom.v1", "files_scanned": scanned, "counts": counts,
+            "algorithms": algorithms, "findings": findings, "status": status,
+        }, sort_keys=True))
+    else:
+        print(status, scanned, counts)
+    return 2 if scanned == 0 or (failed and args.fail_on_deprecated) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
