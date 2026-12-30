@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "updated": "2026-12-30",
+  "forge_policy": "Respect source rate limits, cache results and back off on throttling. Codeberg: passive RSS or offline nixpkgs only.",
+  "domains": {
+    "agentic_protocols": {
+      "topics": [
+        "utcp",
+        "mcp",
+        "a2a",
+        "agent-skills",
+        "agent-plugins",
+        "tool-calling",
+        "function-calling",
+        "llm-agents"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "ml_rsi_evolution": {
+      "topics": [
+        "recursive-self-improvement",
+        "self-improving-agents",
+        "dspy",
+        "prompt-optimization",
+        "grpo",
+        "dpo",
+        "rlhf",
+        "continual-learning",
+        "online-learning",
+        "meta-learning",
+        "distillation",
+        "synthetic-data",
+        "bayesian-optimization",
+        "multi-armed-bandits",
+        "drift-detection",
+        "active-learning",
+        "control-theory",
+        "chaos-engineering",
+        "autoresearch",
+        "mlops"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "parity_and_evals": {
+      "topics": [
+        "agent-evals",
+        "benchmarks",
+        "prompt-injection",
+        "red-teaming",
+        "guardrails",
+        "conformal-prediction",
+        "handoff",
+        "checkpointing"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "local_inference": {
+      "topics": [
+        "llama-cpp",
+        "gguf",
+        "quantization",
+        "speculative-decoding",
+        "kv-cache",
+        "rocm",
+        "vulkan",
+        "inference-routing"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "supply_chain_and_pqc": {
+      "topics": [
+        "sbom",
+        "cbom",
+        "slsa",
+        "sigstore",
+        "post-quantum",
+        "pqc",
+        "reproducible-builds",
+        "nix-flakes",
+        "cve"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "formal_assurance": {
+      "topics": [
+        "lean4",
+        "kani",
+        "tla-plus",
+        "z3",
+        "fuzzing",
+        "property-testing",
+        "static-analysis",
+        "type-checking"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "os_and_hardening": {
+      "topics": [
+        "nixos",
+        "security",
+        "hardening",
+        "ebpf",
+        "sandbox",
+        "tpm2",
+        "secure-boot",
+        "lanzaboote",
+        "systemd-hardening",
+        "apparmor",
+        "landlock",
+        "usbguard",
+        "nts",
+        "gitops",
+        "immutable-os"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "privacy_and_opsec": {
+      "topics": [
+        "privacy",
+        "opsec",
+        "osint",
+        "metadata-sanitization",
+        "dns-sinkhole",
+        "tor",
+        "anonymity"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "devex_and_factory": {
+      "topics": [
+        "rust",
+        "python",
+        "wayland",
+        "jujutsu",
+        "ast-merge",
+        "mergiraf",
+        "tree-sitter",
+        "lsp",
+        "context-compression",
+        "observability",
+        "opentelemetry",
+        "nats",
+        "temporal"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    },
+    "sovereign_ecosystems": {
+      "topics": [
+        "dawo",
+        "code-overheid-nl",
+        "codeberg",
+        "forgejo",
+        "lix",
+        "eu-ai-act"
+      ],
+      "forges": [
+        "github",
+        "gitlab",
+        "codeberg"
+      ]
+    }
+  }
+}
