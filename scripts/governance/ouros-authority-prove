@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Check authority decisions exhaustively and optionally compile their Lean proofs."""
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from itertools import product
+from pathlib import Path
+
+
+def can_publish_receipt(
+    author: str, reviewer: str, commit_sha: str, receipt_sha: str
+) -> bool:
+    return author != reviewer and commit_sha == receipt_sha
+
+
+def can_execute(actor: str, action: str) -> bool:
+    return action == "routine" or actor == "owner"
+
+
+def can_enable_capability(admitted: bool) -> bool:
+    return admitted
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--run-lean", action="store_true")
+    root = Path(__file__).resolve().parents[1]
+    source = (
+        root / "share/ouros/Authority.lean"
+        if (root / "share/ouros/Authority.lean").is_file()
+        else root.parent / "formal/ouros-authority/Authority.lean"
+    )
+    parser.add_argument("--source", type=Path, default=source)
+    args = parser.parse_args()
+    path = Path(str(args.source))
+    cases = violations = 0
+    lanes = ("codex", "local")
+    flags = (False, True)
+    for author, reviewer, match, actor, action, admitted in product(
+        lanes, lanes, flags, ("owner", "agent"), ("routine", "irreversible"), flags
+    ):
+        cases += 1
+        receipt = "a" if match else "b"
+        violations += can_publish_receipt(author, reviewer, "a", receipt) != (
+            author != reviewer and match
+        )
+        violations += can_execute(actor, action) != (
+            actor == "owner" or action != "irreversible"
+        )
+        violations += can_enable_capability(admitted) != admitted
+
+    count = 0
+    try:
+        proof = path.read_text()
+        count = len(re.findall(r"\bsorry\b", proof))
+        violations += count + len(re.findall(r"\b(?:axiom|admit)\b", proof))
+        for name in (
+            "no_self_review",
+            "exact_sha_binding",
+            "owner_only_irreversible",
+            "deny_by_default_intake",
+        ):
+            violations += not re.search(rf"^theorem {name}\b", proof, re.MULTILINE)
+        if args.run_lean:
+            lean = shutil.which("lean")
+            if lean is None:
+                raise FileNotFoundError("lean unavailable")
+            violations += (
+                subprocess.run(
+                    [lean, str(path.resolve())], stdout=sys.stderr, check=False
+                ).returncode
+                != 0
+            )
+    except (OSError, UnicodeError) as error:
+        print(error, file=sys.stderr)
+        violations += 1
+    verdict = {
+        "status": "fail" if violations else "pass",
+        "cases_checked": cases,
+        "violations": violations,
+        "lean_sorry_count": count,
+    }
+    print(json.dumps(verdict) if args.json else verdict)
+    return 2 if violations else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
