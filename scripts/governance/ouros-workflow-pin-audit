@@ -49,7 +49,6 @@ def scan(value, seen):
         if ("github.head_ref" in normalized or
                 ".pull_request.head" in normalized or
                 "github_head_ref" in normalized or
-                "github_event_path" in normalized or
                 "ghprcheckout" in normalized or
                 re.search(r"pull/[^/]+/(?:head|merge)", normalized) or
                 "merge_commit_sha" in normalized or
@@ -78,6 +77,10 @@ def audit(path):
             pin(job["uses"])
         else:
             for step in job["steps"]:
+                command = step.get("run", "")
+                if (re.search(r"\bgit\s+(?:checkout|fetch)\b", command, re.I)
+                        and "github_event_path" in str(step).lower()):
+                    raise ValueError("N8 untrusted PR head reference")
                 if "uses" in step:
                     pin(step["uses"])
     return True

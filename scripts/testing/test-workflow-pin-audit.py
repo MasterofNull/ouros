@@ -39,7 +39,7 @@ class WorkflowPinAudit(unittest.TestCase):
                 "git fetch origin pull/42/head",
                 "git fetch origin pull/42/merge",
                 "gh pr checkout 42",
-                'cat "$GITHUB_EVENT_PATH"',
+                'git fetch origin "$(cat "$GITHUB_EVENT_PATH")"',
                 "jq .pull_request.head.sha event.json",
             )
         ] + [
