@@ -16,7 +16,7 @@ required = (
     "permissions:",
     "  contents: read",
     "    name: Analyze (${{ matrix.language }})",
-    "        language: [python]",
+    "        language: [actions, javascript-typescript, python, rust]",
     "    permissions:",
     "      contents: read",
     "      security-events: write",
