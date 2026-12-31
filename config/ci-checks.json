@@ -958,6 +958,7 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/testing/test-desktop-raw-net-wrappers.py",
         "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
@@ -1196,6 +1197,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-desktop-raw-net-wrappers.py",
         "scripts/testing/test-supply-chain-hardening.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-ouros-checkpoint.py",
