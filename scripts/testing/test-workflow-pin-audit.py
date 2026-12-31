@@ -33,6 +33,16 @@ class WorkflowPinAudit(unittest.TestCase):
             ("permissions: {}", "run: echo ${{ github.event.pull_request.head.sha }}", "N8"),
             ("permissions: {}", "run: echo " + "${{" * 50000 + " github.head_ref }}", "N8"),
         ] + [
+            ("permissions: {}", "run: " + command, "N8")
+            for command in (
+                'git checkout "$GITHUB_HEAD_REF"',
+                "git fetch origin pull/42/head",
+                "git fetch origin pull/42/merge",
+                "gh pr checkout 42",
+                'cat "$GITHUB_EVENT_PATH"',
+                "jq .pull_request.head.sha event.json",
+            )
+        ] + [
             ("permissions: {}", "uses: actions/checkout@" + "a" * 40 +
              f'\n        with:\n          ref: "{ref}"', "N8")
             for ref in (

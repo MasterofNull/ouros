@@ -2,6 +2,7 @@
 """Audit pull_request_target workflows without evaluating expressions."""
 
 import argparse
+import re
 import json
 from pathlib import Path
 import sys
@@ -46,7 +47,11 @@ def scan(value, seen):
             str.maketrans({"[": ".", "]": "", "'": "", '"': ""})
         )
         if ("github.head_ref" in normalized or
-                "github.event.pull_request.head" in normalized or
+                ".pull_request.head" in normalized or
+                "github_head_ref" in normalized or
+                "github_event_path" in normalized or
+                "ghprcheckout" in normalized or
+                re.search(r"pull/[^/]+/(?:head|merge)", normalized) or
                 "merge_commit_sha" in normalized or
                 "refs/pull/" in normalized):
             raise ValueError("N8 untrusted PR head reference")
