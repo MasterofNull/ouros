@@ -158,6 +158,18 @@
       "note": "slow (90-180s): path-triggered in --changed"
     },
     {
+      "id": "codeql-workflow",
+      "cmd": "python3 scripts/testing/test-codeql-workflow.py",
+      "paths": [
+        ".github/workflows/codeql.yml",
+        "scripts/testing/test-codeql-workflow.py"
+      ],
+      "needs": [
+        "python3"
+      ],
+      "note": "CodeQL merge queue contract"
+    },
+    {
       "id": "ai-stack-health-monitor-tests",
       "cmd": "scripts/testing/test-ai-stack-health-monitor.py",
       "paths": [
