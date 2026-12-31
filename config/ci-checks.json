@@ -958,7 +958,10 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/security/ouros-model-verify",
+        "config/model-trust-policy.json",
         "scripts/testing/test-supply-chain-hardening.py",
+        "scripts/testing/test-security-fixes-overlay-cache-safe.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
         ".github/instructions/python.instructions.md",
@@ -974,6 +977,7 @@
         "config/ouros-grade-floor.json",
         "dashboard/backend/api/main.py",
         "scripts/ai/ouros-checkpoint",
+        "scripts/ai/ouros-recovery-owner",
         "scripts/ai/aq-threat-attrib",
         "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
@@ -1107,6 +1111,7 @@
         "scripts/testing/test-aq-worktree-reap.py",
         "scripts/testing/test-rsi-convene-rounds.py",
         "scripts/testing/test-approval-recovery.py",
+        "scripts/testing/test-recovery-owner.py",
         "scripts/testing/test-approval-runbook-engine.py",
         "scripts/testing/test-approval-signer.py",
         "scripts/testing/test-aq-approve-headless.py",
@@ -1173,6 +1178,7 @@
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/governance/ouros-state-verify",
         "scripts/testing/test-ouros-state-verify.py",
+        "scripts/testing/test-ouros-model-verify.py",
         "scripts/ai/ouros-conformal-gate",
         "scripts/testing/test-ouros-conformal-gate.py",
         "formal/ouros-authority/Authority.lean",
@@ -1199,12 +1205,14 @@
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
         "scripts/testing/test-supply-chain-hardening.py",
+        "scripts/testing/test-security-fixes-overlay-cache-safe.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
         "scripts/testing/test-sterility-leak-guard.py",
         "scripts/testing/test-approval-recovery.py",
+        "scripts/testing/test-recovery-owner.py",
         "scripts/testing/test-approval-runbook-engine.py",
         "scripts/testing/test-approval-signer.py",
         "scripts/testing/test-aq-a2a-audit.py",
@@ -1349,6 +1357,7 @@
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/testing/test-check-doc-drift.py",
         "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-ouros-model-verify.py",
         "scripts/testing/test-codeql-workflow.py"
       ]
     },
@@ -1416,6 +1425,7 @@
         "scripts/testing/test-capability-lease-gate.py",
         "scripts/testing/test-capability-lease-issuance.py",
         "scripts/testing/test-capability-lease.py",
+        "scripts/testing/test-lease-enforce-probe.py",
         "scripts/testing/test-capability-outcome-resolver.py"
       ],
       "needs": [
@@ -1436,6 +1446,7 @@
         "scripts/testing/test-capability-lease-gate.py",
         "scripts/testing/test-capability-lease-issuance.py",
         "scripts/testing/test-capability-lease.py",
+        "scripts/testing/test-lease-enforce-probe.py",
         "scripts/testing/test-capability-outcome-resolver.py"
       ]
     },
@@ -3660,7 +3671,7 @@
     {
       "script": "scripts/testing/test-agent-status-integration.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): \u274c Some tests failed, tracked in backlog"
+      "reason": "fails on main (rc=1): ❌ Some tests failed, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-ai-coordinator.py",
@@ -3670,7 +3681,7 @@
     {
       "script": "scripts/testing/test-ai-insights-dashboard.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-insights-roadmap-surfaces.py",
@@ -3680,7 +3691,7 @@
     {
       "script": "scripts/testing/test-ai-service-health-monitoring.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-stack-health.sh",
@@ -3745,7 +3756,7 @@
     {
       "script": "scripts/testing/test-chat-intent.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): FAIL  single word 'hello' \u2192 agentic (conservative default), tracked in backlog"
+      "reason": "fails on main (rc=1): FAIL  single word 'hello' → agentic (conservative default), tracked in backlog"
     },
     {
       "script": "scripts/testing/test-check-mcp-health-defaults.sh",
@@ -3950,7 +3961,7 @@
     {
       "script": "scripts/testing/test-llm-router-integration.py",
       "class": "known-failing",
-      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '\u2717 FAIL'). Needs a routing-policy decision, then conversion to real asserts"
+      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '✗ FAIL'). Needs a routing-policy decision, then conversion to real asserts"
     },
     {
       "script": "scripts/testing/test-local-agent-offline-resilience.py",
