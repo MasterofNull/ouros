@@ -409,7 +409,7 @@ def _reconcile_disk_state(models: Dict[str, Dict[str, Any]]) -> None:
             entry["updated_at"] = now
             entry.setdefault("audit_log", []).append({
                 "ts": now, "event": "auto_discovered_" + entry["state"],
-                "note": "reconciled file and active.gguf symlink on startup"
+                "note": "reconciled file and active.gguf symlink "
             })
 
 
@@ -486,9 +486,17 @@ class ModelRegistry:
                 if not self._loaded:
                     await asyncio.to_thread(self._load_sync)
 
+    async def _reconcile_imports(self) -> None:
+        for entry in self._models.values():
+            if entry.get("id", "").startswith("import-") and entry["state"] == ModelState.AVAILABLE.value:
+                if (MODEL_DIR / entry["file"]).is_file():
+                    _reconcile_disk_state({entry["id"]: entry})
+                    await asyncio.to_thread(self._save_sync)
+
     async def list_models(self) -> List[Dict[str, Any]]:
         await self.ensure_loaded()
         async with self._lock:
+            await self._reconcile_imports()
             return list(self._models.values())
 
     async def get_model(self, model_id: str) -> Optional[Dict[str, Any]]:
@@ -575,7 +583,7 @@ class ModelRegistry:
             return dict(self._models[model_id])
 
 
-    async def add_model(self, model_def: Dict[str, Any]) -> Dict[str, Any]:
+    async def add_model(self, model_def: Dict[str, Any], *, verified_import: bool = False, replace_import: bool = False) -> Dict[str, Any]:
         """Add a user-defined model to the registry and persist.
 
         model_def must include: id, repo, file, name.
@@ -591,7 +599,12 @@ class ModelRegistry:
             for req in ("repo", "file", "name"):
                 if not str(model_def.get(req, "")).strip():
                     raise ValueError(f"model_def missing required field: {req!r}")
-            if model_id in self._models:
+            previous = self._models.get(model_id)
+            if previous and not (
+                replace_import and previous.get("user_defined")
+                and previous.get("file") == model_def["file"]
+                and previous["state"] in ("available", "verified", "failed")
+            ):
                 raise ValueError(f"Model {model_id!r} already exists; delete it first or use a different id")
 
             # Normalize repo: strip HuggingFace base URL if user pasted full URL
@@ -628,9 +641,9 @@ class ModelRegistry:
                 "llama_args": model_def.get("llama_args", {}),
                 "user_defined": True,
                 # Runtime fields
-                "state": ModelState.AVAILABLE.value,
+                "state": ModelState.VERIFIED.value if verified_import else ModelState.AVAILABLE.value,
                 "version": 1,
-                "local_path": None,
+                "local_path": str(MODEL_DIR / model_def["file"]) if model_def.get("installed") else None,
                 "staged_path": None,
                 "download_bytes": 0,
                 "download_total": 0,
