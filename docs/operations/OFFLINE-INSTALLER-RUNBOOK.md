@@ -31,7 +31,7 @@ Boot disconnected. Verify the manifest and configure the trusted public key in N
 ```sh
 system=$(cat "$MEDIA/system")
 nix copy --offline --from "file://$MEDIA/cache" "$system"
-nixos-install --root /mnt --system "$system" --no-channel
+nixos-install --root /mnt --system "$system" --no-channel-copy
 ```
 
 Boot the target, restore the checkout and trusted key, mount the media and reset HOST and MEDIA. From the checkout run

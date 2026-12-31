@@ -22,7 +22,7 @@ class LiteProfile(unittest.TestCase):
         ):
             self.assertIn(f"{option} = lib.mkDefault false;", source)
         for option in (
-            "secrets.enable", "localhostIsolation.enable", "roles.aiStack.enable",
+            "secrets.enable", "localhostIsolation.enable",
             "llamaCpp.enable", "leaseSigningAuthority.enable",
             "revocationEpochAuthority.enable", "networking.firewall.enable",
             "security.apparmor.enable",
@@ -30,6 +30,46 @@ class LiteProfile(unittest.TestCase):
             self.assertIn(f"{option} = lib.mkDefault true;", source)
         self.assertIn("switchboard.remoteUrl = lib.mkDefault null;", source)
         self.assertIn("cfg.hardware.systemRamGb <= 16", source)
+
+    def test_minimal_overlay(self):
+        expression = """
+          let
+            pkgs = import <nixpkgs> {};
+            inherit (pkgs) lib;
+            result = lib.evalModules {
+              specialArgs = { inherit pkgs; };
+              modules = [
+                ./nix/modules/profiles/minimal.nix
+                ./nix/modules/profiles/lite.nix
+                {
+                  options.environment.systemPackages = lib.mkOption { type = lib.types.listOf lib.types.anything; };
+                  options.services = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+                  options.security = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+                  options.networking = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+                  options.assertions = lib.mkOption { type = lib.types.listOf lib.types.anything; };
+                  options.mySystem = {
+                    profile = lib.mkOption { type = lib.types.str; };
+                    hardware.systemRamGb = lib.mkOption { type = lib.types.int; default = 16; };
+                    roles.aiStack.enable = lib.mkEnableOption "AI stack";
+                    roles.desktop.enable = lib.mkEnableOption "desktop";
+                    roles.gaming.enable = lib.mkEnableOption "gaming";
+                    roles.server.enable = lib.mkEnableOption "server";
+                    roles.virtualization.enable = lib.mkEnableOption "virtualization";
+                  } // lib.genAttrs [
+                    "aiStack" "secrets" "localhostIsolation" "autoUpdate"
+                    "deployment" "mcpServers" "profileData"
+                  ] (name: lib.mkOption { type = lib.types.attrsOf lib.types.anything; });
+                  config.mySystem.profile = "minimal";
+                }
+              ];
+            };
+          in result.config.mySystem.roles.aiStack.enable
+        """
+        enabled = subprocess.check_output(
+            ["nix", "eval", "--offline", "--impure", "--expr", expression],
+            cwd=ROOT, text=True,
+        )
+        self.assertEqual(enabled.strip(), "true")
 
     def test_runbook(self):
         guide = (ROOT / "docs/operations/OFFLINE-INSTALLER-RUNBOOK.md").read_text()

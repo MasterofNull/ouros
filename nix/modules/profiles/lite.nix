@@ -4,14 +4,14 @@ let
   cfg = config.mySystem;
 in {
   assertions = [{
-    assertion = cfg.hardware.systemRamGb > 0 && cfg.hardware.systemRamGb <= 16;
-    message = "lite requires a declared RAM tier of 1–16 GB.";
+    assertion = cfg.hardware.systemRamGb >= 12 && cfg.hardware.systemRamGb <= 16;
+    message = "lite requires a declared RAM tier of 12–16 GB.";
   }];
 
   mySystem = {
     secrets.enable = lib.mkDefault true;
     localhostIsolation.enable = lib.mkDefault true;
-    roles.aiStack.enable = lib.mkDefault true;
+    roles.aiStack.enable = lib.mkOverride 900 true;
     aiStack.llamaCpp.enable = lib.mkDefault true;
     aiStack.leaseSigningAuthority.enable = lib.mkDefault true;
     aiStack.revocationEpochAuthority.enable = lib.mkDefault true;

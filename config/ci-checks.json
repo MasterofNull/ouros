@@ -1188,6 +1188,8 @@
         "scripts/governance/tier0.d/check-doc-drift.sh",
         "scripts/testing/test-check-doc-drift.py",
         "scripts/testing/test-ouros-boot-verify.py",
+        "nix/modules/profiles/lite.nix",
+        "docs/operations/OFFLINE-INSTALLER-RUNBOOK.md",
         "scripts/testing/test-lite-profile-nix.py"
       ],
       "needs": [
