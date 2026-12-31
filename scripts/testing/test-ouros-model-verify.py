@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify ouros-model-verify GGUF provenance and Lazarus egress checks."""
 import hashlib
 import json
 import struct
