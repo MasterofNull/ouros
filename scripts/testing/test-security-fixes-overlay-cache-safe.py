@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify security-fixes overlay avoids global Unbound cache bust and tracks Grype expiry."""
 import re
 import subprocess
 import unittest
