@@ -731,6 +731,24 @@ class RunTests(unittest.TestCase):
         self.assertEqual(self.ledger(), {"open": incidents["open"]})
         self.assertIsNone(run_archive("--all-resolved")["archive_path"])
 
+    def test_archive_stale_open(self):
+        from datetime import datetime, timezone
+        ledger = rsi._RUNTIME / "rsi-incidents.json"
+        incidents = {
+            "old": {"status": "open", "last_seen": "2000-01-01T00:00:00Z"},
+            "recent": {"status": "open", "last_seen": datetime.now(timezone.utc).isoformat()},
+        }
+        ledger.write_text(json.dumps({"incidents": incidents}))
+        preview = rsi.archive(stale_open_days=7, dry_run=True)
+        self.assertEqual(preview["remaining_open_count"], 1)
+        self.assertEqual(json.loads(ledger.read_text())["incidents"], incidents)
+        result = rsi.archive(stale_open_days=7)
+        self.assertEqual(result["remaining_open_count"], 1)
+        self.assertEqual(json.loads(ledger.read_text())["incidents"], {"recent": incidents["recent"]})
+        self.assertEqual(Path(result["archive_path"]).name, "rsi-incidents-archive.jsonl")
+        archived = json.loads(Path(result["archive_path"]).read_text())
+        self.assertEqual(archived["incidents"], {"old": incidents["old"]})
+
     def test_sweep_archives_stale_resolved_rows_at_capacity_threshold(self):
         finding = dict(subject="s", producer="p", path="p", authority="a", os_error="e",
                        severity="low", root_fix="")

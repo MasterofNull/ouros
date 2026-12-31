@@ -3,7 +3,7 @@
 - **PRD**: `.agent/PROJECT-PUBLIC-FACTORY-DOMAIN-PACKS-PRD.md`
 - **Tracker**: `.agents/plans/public-factory-domain-packs/tracker.json`
 - **Core Prerequisite**: `.agents/plans/sota-20-layer-factory/DESIGN.md` (`S0–S5b`)
-- **Status**: ACTIVE (DP1 Portable Core Kit contract & manifest active; DP2–DP7 queued behind prerequisites)
+- **Status**: ACTIVE (DP1 Portable Core Kit contract & manifest active; DP2–DP7 active in the catalog and manifests)
 
 ## 1. Architecture: Core Engine + Composable Open Factory Spec Packs
 
