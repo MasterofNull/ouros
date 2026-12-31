@@ -739,7 +739,11 @@ class RunTests(unittest.TestCase):
             "recent": {"status": "open", "last_seen": datetime.now(timezone.utc).isoformat()},
         }
         ledger.write_text(json.dumps({"incidents": incidents}))
+        preview = rsi.archive(stale_open_days=7, dry_run=True)
+        self.assertEqual(preview["remaining_open_count"], 1)
+        self.assertEqual(json.loads(ledger.read_text())["incidents"], incidents)
         result = rsi.archive(stale_open_days=7)
+        self.assertEqual(result["remaining_open_count"], 1)
         self.assertEqual(json.loads(ledger.read_text())["incidents"], {"recent": incidents["recent"]})
         self.assertEqual(Path(result["archive_path"]).name, "rsi-incidents-archive.jsonl")
         archived = json.loads(Path(result["archive_path"]).read_text())

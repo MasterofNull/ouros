@@ -102,6 +102,16 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
         fake = Path(directory) / "fake"
         log = Path(directory) / "calls"
         _write_fake_aq_rsi(fake, log)
+        title = "Dirty main checkout: 501 uncleared paths for 501h"
+        history.write_text(json.dumps({"items": [{
+            "source": "ouros", "severity": "error", "title": title,
+        }]}))
+        events, counts = mod.collect_candidates(history_path=history, alerts_file=alerts,
+                                                journal_file=None, window="1h", skip_journal=True)
+        assert counts["notifications"] == 1
+        assert [(event.origin, event.title) for event in events] == [("alerts", title)]
+
+        fingerprints = set()
         for number in (9, 123456):
             history.write_text(json.dumps({"items": [{
                 "id": str(number), "source": "monitor", "severity": "error", "title": "Failure",
@@ -118,7 +128,10 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
                 history_path=history, alerts_file=Path(directory) / "empty", journal_file=journal, window="1h", skip_journal=False
             )[0][:2]
             assert notification.path_hint == "notification:monitor"
+            assert oom.title == line.strip()
+            fingerprints.add(oom.fingerprint)
             assert mod.emit_to_aq_rsi(oom, aq_rsi_bin=fake)[0]
+        assert len(fingerprints) == 2
         errors = [json.loads(call)[1] for call in log.read_text().splitlines()]
         assert errors[0] == errors[1]
         assert "UID:<UID> pgtables:<SIZE> oom_score_adj:<SCORE>" in errors[0], errors

@@ -132,6 +132,7 @@ def _archive(ledger: Path, state: dict, older_than_days: int, *,
                 and _resolved_before(incident, now, stale_open_days, "last_seen"))
         )
     }
+    kept = {key: incident for key, incident in incidents.items() if key not in selected}
     archive_path = None
     if selected:
         archive_dir = ledger.parent / "archive"
@@ -161,11 +162,10 @@ def _archive(ledger: Path, state: dict, older_than_days: int, *,
                     os.fsync(fd)
                 finally:
                     os.close(fd)
-            remaining = {key: incident for key, incident in incidents.items() if key not in selected}
-            _save(ledger, {**state, "incidents": remaining})
-            state["incidents"] = remaining
+            _save(ledger, {**state, "incidents": kept})
+            state["incidents"] = kept
     return {"archived_count": len(selected),
-            "remaining_open_count": sum(incident.get("status") == "open" for incident in incidents.values()),
+            "remaining_open_count": sum(incident.get("status") == "open" for incident in kept.values()),
             "archive_path": str(archive_path) if archive_path else None,
             "dry_run": dry_run}
 

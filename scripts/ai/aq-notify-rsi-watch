@@ -388,8 +388,8 @@ def collect_candidates(
                 origin="notification",
                 source=source,
                 severity=sev,
-                title=_normalize_error_signature(title)[:140],
-                body=_normalize_error_signature(body)[:300],
+                title=title,
+                body=body,
                 fingerprint=fp,
                 path_hint=path_hint,
                 ts=str(item.get("ts") or ""),
@@ -397,11 +397,14 @@ def collect_candidates(
         )
 
     pending = read_pending_alerts(alerts_file)
-    titles = {str(item.get("title", "")).strip()[:140] for item in pending}
+    titles = {
+        _normalize_error_signature(str(item.get("title", "")).strip())
+        for item in pending
+    }
     candidates = [
         event for event in candidates
         if not (event.source.lower() in {"ouros", "ai-stack-health-monitor", "health-spider"}
-                and event.title in titles)
+                and _normalize_error_signature(event.title) in titles)
     ]
     for alert in pending:
         counts["alerts"] += 1
@@ -416,8 +419,8 @@ def collect_candidates(
                 origin="alerts",
                 source=source,
                 severity=sev,
-                title=_normalize_error_signature(title)[:140],
-                body=_normalize_error_signature(body)[:300],
+                title=title,
+                body=body,
                 fingerprint=fp,
                 path_hint=f"aq-alerts:{source}",
                 ts=str(alert.get("created_at") or ""),
@@ -437,10 +440,10 @@ def collect_candidates(
             msg = bytes(int(b) & 0xFF for b in msg_raw if isinstance(b, int)).decode("utf-8", errors="replace")
         else:
             msg = str(msg_raw)
-        msg = _normalize_error_signature(msg.strip())
+        msg = msg.strip()
         sev = _priority_to_severity(entry.get("PRIORITY"))
-        title = msg.splitlines()[0][:140] if msg else ""
-        body = msg[:300] if "\n" in msg or len(msg) > 140 else ""
+        title = msg.splitlines()[0] if msg else ""
+        body = msg if "\n" in msg or len(msg) > 140 else ""
         unit = str(entry.get("_SYSTEMD_UNIT") or source)
         fp = compute_fingerprint("journal", source, title, body)
         candidates.append(
@@ -473,9 +476,11 @@ def emit_to_aq_rsi(event: SignalEvent, *, aq_rsi_bin: Path | None = None) -> tup
     script = aq_rsi_bin or (REPO_ROOT / "scripts" / "ai" / "aq-rsi")
     if not script.is_file():
         return False, f"aq-rsi script not found: {script}"
-    error_text = f"[{event.origin}:{event.source}] {event.title}"
-    if event.body and event.body != event.title:
-        error_text = f"{error_text} — {event.body}"
+    title = _normalize_error_signature(event.title)[:140]
+    body = _normalize_error_signature(event.body)[:300]
+    error_text = f"[{event.origin}:{event.source}] {title}"
+    if body and body != title:
+        error_text = f"{error_text} — {body}"
     cmd = [
         sys.executable,
         str(script),
