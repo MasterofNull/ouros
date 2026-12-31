@@ -13,21 +13,21 @@
   "require_sha256_for_promotion": true,
   "quarantine_untrusted_publishers": true,
   "blocked_chat_template_patterns": {
-    "download": "\\b(?:curl|wget)\\b[^|;]*\\|\\s*(?:\\S*/)?(?:ba|z|da)?sh\\b",
+    "download": "\\b(?:curl|wget)\\b[^|;]*\\|\\s*(?:(?:\\S*/)?(?:sudo|env)\\s+)*(?:\\S*/)?(?:ba|z|da)?sh\\b",
     "interactive": "\\bbash\\s+-\\w*i\\b",
     "tcp": "/dev/tcp/",
     "netcat": "\\b(?:nc|ncat|netcat)\\b[^;\\n]*\\s-e\\b",
     "decode": "\\bbase64\\b[^|;]*\\|\\s*(?:ba)?sh\\b",
     "python": "\\bpython\\d*\\s+-c\\b.*?\\b(?:exec|socket)\\b",
-    "hidden": "\\$\\(|`[^\\s`]+\\s+[^\\x60]*\\x60"
+    "hidden": "\\$\\(|(?<!`)`(?!`)\\s*(?:[^\\s`]+/)?(?:curl|wget|sh|bash|nc|python[\\d.]*|base64)\\b[^`]*`(?!`)"
   },
   "blocked_egress_payload_patterns": {
-    "download": "\\b(?:curl|wget)\\b[^|;]*\\|\\s*(?:\\S*/)?(?:ba|z|da)?sh\\b",
+    "download": "\\b(?:curl|wget)\\b[^|;]*\\|\\s*(?:(?:\\S*/)?(?:sudo|env)\\s+)*(?:\\S*/)?(?:ba|z|da)?sh\\b",
     "interactive": "\\bbash\\s+-\\w*i\\b",
     "tcp": "/dev/tcp/",
     "netcat": "\\b(?:nc|ncat|netcat)\\b[^;\\n]*\\s-e\\b",
     "decode": "\\bbase64\\b[^|;]*\\|\\s*(?:ba)?sh\\b",
     "python": "\\bpython\\d*\\s+-c\\b.*?\\b(?:exec|socket)\\b",
-    "hidden": "\\$\\(|`[^\\s`]+\\s+[^\\x60]*\\x60"
+    "hidden": "\\$\\(|(?<!`)`(?!`)\\s*(?:[^\\s`]+/)?(?:curl|wget|sh|bash|nc|python[\\d.]*|base64)\\b[^`]*`(?!`)"
   }
 }

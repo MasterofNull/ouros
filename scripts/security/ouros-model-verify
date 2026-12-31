@@ -39,7 +39,7 @@ def audit(stream):
     for _ in range(count):
         key = string()
         kind, = struct.unpack("<I", take(4))
-        if key in seen or (key == "tokenizer.chat_template" and kind != 8):
+        if key in seen or (key.startswith("tokenizer.chat_template") and kind != 8):
             raise ValueError("invalid metadata key")
         seen.add(key)
         if kind == 8:
@@ -80,7 +80,8 @@ def run(args):
                 raise ValueError("regular file required")
             if args.command == "audit-gguf":
                 result = audit(stream)
-                text = result["strings"].get("tokenizer.chat_template", "")
+                texts = [value for key, value in result["strings"].items()
+                         if key.startswith("tokenizer.chat_template")]
                 rules = policy["blocked_chat_template_patterns"]
                 stream.seek(0)
                 digest = hashlib.sha256()
@@ -89,9 +90,11 @@ def run(args):
                 result["sha256"] = digest.hexdigest()
             else:
                 text = stream.read().decode()
-    text = re.sub(r"[\u200b-\u200d\ufeff]", "", text)
+    if args.command != "audit-gguf":
+        texts = [text]
+    texts = [re.sub(r"[\u200b-\u200d\ufeff]", "", value) for value in texts]
     matches = [name for name, pattern in rules.items()
-               if re.search(pattern, text, re.I | re.S)]
+               if any(re.search(pattern, value, re.I | re.S) for value in texts)]
     return dict(result, status="rejected" if matches else "clean", matched_rules=matches)
 
 
