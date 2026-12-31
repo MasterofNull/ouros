@@ -44,7 +44,7 @@ sudo nixos-rebuild switch --offline --flake ".#$HOST"
 
 ## Post-boot verification
 
-From /tmp run `ouros-live-flush --json`, inspect `systemctl --failed` and check the ouros-boot-verify.service receipt. Exercise authenticated inference and verify missing credentials and unauthorized actions are rejected. Check firewall, AppArmor, persistence across reboot and peak RAM under load. Stop acceptance on failure.
+For lite installs, require zero failed units from `systemctl --failed`, an active result from `systemctl is-active llama-cpp.service` and a successful response from `curl -fsS http://127.0.0.1:8080/health` using the default endpoint. When mcpServers and the coordinator are enabled, run `ouros-live-flush --json` from /tmp and check the ouros-boot-verify.service receipt. Exercise authenticated inference and verify missing credentials and unauthorized actions are rejected. Check firewall, AppArmor, persistence across reboot and peak RAM under load. Stop acceptance on failure.
 
 ## Rollback
 
