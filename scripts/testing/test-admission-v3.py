@@ -45,3 +45,7 @@ class Admission(unittest.TestCase):
                 self.doc[key] = value
                 self.check(False)
                 self.doc[key] = old
+
+
+if __name__ == "__main__":
+    unittest.main()
