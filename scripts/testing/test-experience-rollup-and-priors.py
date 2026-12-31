@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify experience rollup and prior calibration telemetry."""
 import json
 from pathlib import Path
 import subprocess
