@@ -29,3 +29,7 @@ class HostHeadroomTest(unittest.TestCase):
     def test_parse(self):
         subprocess.run(["nix-instantiate", "--parse", BASE], check=True,
                        stdout=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    unittest.main()
