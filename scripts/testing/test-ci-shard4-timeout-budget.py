@@ -14,3 +14,7 @@ class Shard4TimeoutBudgetTest(unittest.TestCase):
         ]
         self.assertGreaterEqual(budget["timeout_s"], 300)
         self.assertTrue(budget["reason"].strip())
+
+
+if __name__ == "__main__":
+    unittest.main()
