@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify lease enforcement probe contract."""
 import json
 import subprocess
 import sys
