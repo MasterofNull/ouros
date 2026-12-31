@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify shard 4 sudo-wildcards test timeout budget in config/ci-checks.json."""
 import json
 import unittest
 from pathlib import Path
