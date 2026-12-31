@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Test workflow pinning and pull request checkout restrictions."""
 import json
 from pathlib import Path
 import subprocess
@@ -31,6 +32,15 @@ class WorkflowPinAudit(unittest.TestCase):
             ("permissions: read-all", "run: echo ${{ github.head_ref }}", "N8"),
             ("permissions: {}", "run: echo ${{ github.event.pull_request.head.sha }}", "N8"),
             ("permissions: {}", "run: echo " + "${{" * 50000 + " github.head_ref }}", "N8"),
+        ] + [
+            ("permissions: {}", "uses: actions/checkout@" + "a" * 40 +
+             f'\n        with:\n          ref: "{ref}"', "N8")
+            for ref in (
+                "${{ github.event.pull_request.merge_commit_sha }}",
+                "refs/pull/42/merge",
+                "refs/pull/42/head",
+            )
+        ] + [
             ("permissions: {}", "uses: actions/checkout@" + "a" * 40 +
              '\n        with:\n          ref: "${{ github.event.pull_request[\'head\'].sha }}"', "N8"),
         ]:

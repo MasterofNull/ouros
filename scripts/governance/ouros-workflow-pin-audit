@@ -46,7 +46,9 @@ def scan(value, seen):
             str.maketrans({"[": ".", "]": "", "'": "", '"': ""})
         )
         if ("github.head_ref" in normalized or
-                "github.event.pull_request.head" in normalized):
+                "github.event.pull_request.head" in normalized or
+                "merge_commit_sha" in normalized or
+                "refs/pull/" in normalized):
             raise ValueError("N8 untrusted PR head reference")
     elif isinstance(value, dict):
         for key, item in value.items():
