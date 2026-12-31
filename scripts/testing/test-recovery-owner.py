@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Purpose: Verify recovery owner contract."""
 import json
 from pathlib import Path
 import subprocess
