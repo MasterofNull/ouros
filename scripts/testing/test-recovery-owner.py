@@ -14,7 +14,7 @@ class Recovery(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.record = dict(id="one", owner="coordinator", lease_expires_at="2099-01-01T00:00:00Z")
+        self.record = dict(status="active", id="one", owner="coordinator", lease_expires_at="2099-01-01T00:00:00Z")
         for name in ("approvals", "PENDING", "checkpoints"):
             self.write(name)
 
@@ -29,6 +29,31 @@ class Recovery(unittest.TestCase):
 
     def test_valid(self):
         self.assertEqual(self.cli(0)["plan"], [])
+
+    def test_legacy_pending(self):
+        pending = self.root / "PENDING.json"
+        wrapper = dict(in_flight=[self.record], updated_at="unchanged")
+        pending.write_text(json.dumps(wrapper))
+        self.cli(0)
+        for field in ("lease_expires_at", "status"):
+            with self.subTest(field=field):
+                record = self.record.copy()
+                record.pop(field)
+                wrapper["in_flight"] = [record]
+                pending.write_text(json.dumps(wrapper))
+                self.cli(0, "reconcile")
+                record["status"] = "held"
+                self.assertEqual(json.loads(pending.read_text()), wrapper)
+                self.cli(0)
+
+    def test_wiring(self):
+        repo = CLI.parents[2]
+        dispatch = (repo / "scripts/system/ouros").read_text()
+        package = (repo / "nix/modules/core/ouros-cli.nix").read_text()
+        self.assertIn("recovery-owner)", dispatch)
+        self.assertIn("exec ouros-recovery-owner", dispatch)
+        self.assertIn("scripts/ai/ouros-recovery-owner", package)
+        self.assertIn("$out/bin/ouros-recovery-owner", package)
 
     def test_projection(self):
         self.record["authority"] = "projection"

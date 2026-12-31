@@ -30,6 +30,9 @@ def audit(root, apply, report):
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"missing or unsafe {name}")
         records = json.loads(path.read_bytes(), object_pairs_hook=unique, parse_constant=reject)
+        payload = records
+        if name == "PENDING.json" and isinstance(payload, dict):
+            records = payload.get("in_flight")
         if not isinstance(records, list):
             raise ValueError(f"expected array in {name}")
         seen = set()
@@ -44,9 +47,9 @@ def audit(root, apply, report):
                     or record.get("authority", "coordinator") != "coordinator"
                     or record.get("projection", False) is not False):
                 raise ValueError(f"invalid authority in {name} for {key}")
-            status = record.get("status", "active")
+            status = record.get("status")
             terminal = "quarantined" if name == "checkpoints.json" else "expired"
-            if status not in ("active", terminal):
+            if status not in (None, "active", "held", terminal):
                 raise ValueError("invalid status")
             lease = record.get("lease_expires_at")
             if lease is not None and not isinstance(lease, str):
@@ -54,13 +57,16 @@ def audit(root, apply, report):
             deadline = dt.datetime.fromisoformat(lease) if lease else None
             if deadline and deadline.tzinfo is None:
                 raise ValueError("timezone required")
-            if status == terminal:
+            if status in (terminal, "held"):
                 continue
-            if not deadline or deadline <= now:
-                reason = "expired" if deadline else "orphaned"
+            if status is None or not deadline or deadline <= now:
+                ambiguous = status is None or deadline is None
+                reason = "orphaned" if ambiguous else "expired"
+                if ambiguous:
+                    terminal = "held"
                 report["plan"].append(dict(file=name, id=key, reason=reason, status=terminal))
                 record["status"] = terminal
-                changes[path] = records
+                changes[path] = payload
     report["plan"].sort(key=lambda item: (item["file"], item["id"]))
     if apply and changes:
         archive = root / "archive"

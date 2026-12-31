@@ -974,6 +974,7 @@
         "config/ouros-grade-floor.json",
         "dashboard/backend/api/main.py",
         "scripts/ai/ouros-checkpoint",
+        "scripts/ai/ouros-recovery-owner",
         "scripts/ai/aq-threat-attrib",
         "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
