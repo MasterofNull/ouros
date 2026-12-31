@@ -958,6 +958,8 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/security/ouros-model-verify",
+        "config/model-trust-policy.json",
         "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
@@ -1173,6 +1175,7 @@
         "scripts/testing/test-ouros-release-attest.py",
         "scripts/governance/ouros-state-verify",
         "scripts/testing/test-ouros-state-verify.py",
+        "scripts/testing/test-ouros-model-verify.py",
         "scripts/ai/ouros-conformal-gate",
         "scripts/testing/test-ouros-conformal-gate.py",
         "formal/ouros-authority/Authority.lean",
@@ -1346,7 +1349,8 @@
         "scripts/testing/test-ouros-slice-preflight.py",
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-ouros-model-verify.py"
       ]
     },
     {
