@@ -155,7 +155,7 @@
         fi
       fi
 
-      REPO_URL="''${AQOS_REPO_URL:-https://github.com/MasterofNull/ouros.git}"
+      REPO_URL="''${AQOS_REPO_URL:-https://github.com/ouros-os/ouros.git}"
       REPO_BRANCH="''${AQOS_REPO_BRANCH:-main}"
       OFFLINE_REPO="''${AQOS_OFFLINE_REPO:-/etc/aqos-repo}"
       TARGET_ROOT="''${AQOS_TARGET_ROOT:-}"

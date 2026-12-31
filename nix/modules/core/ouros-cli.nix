@@ -69,7 +69,8 @@
       install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"
       install -m 0755 ${../../../scripts/security/ouros-defensive-commons-export} "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/ai/ouros-checkpoint} "$out/bin/ouros-checkpoint"
-      patchShebangs "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
+      install -m 0755 ${../../../scripts/ai/ouros-recovery-owner} "$out/bin/ouros-recovery-owner"
+      patchShebangs "$out/bin/ouros-recovery-owner" "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
         "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
         "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" \
         "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
