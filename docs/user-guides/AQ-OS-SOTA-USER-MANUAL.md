@@ -1,6 +1,6 @@
 # Ouros Sovereign AI Workstation & Multi-Agent Development Factory Manual
 
-**Ouros** (`https://github.com/MasterofNull/ouros`) is a sovereign, local-first NixOS operating environment and multi-agent software development factory. It combines local LLM inference, autonomous multi-agent orchestration, declarative operating system governance, and hardware-enforced confinement.
+**Ouros** (`https://github.com/ouros-os/ouros`) is a sovereign, local-first NixOS operating environment and multi-agent software development factory. It combines local LLM inference, autonomous multi-agent orchestration, declarative operating system governance, and hardware-enforced confinement.
 
 ---
 
