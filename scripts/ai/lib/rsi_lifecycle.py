@@ -110,9 +110,9 @@ def _read_state(ledger: Path) -> dict:
         return {"version": 1, "incidents": {}}
 
 
-def _resolved_before(incident: dict, now: datetime, older_than_days: int) -> bool:
+def _resolved_before(incident: dict, now: datetime, older_than_days: int, field: str = "resolved_at") -> bool:
     try:
-        resolved_at = datetime.fromisoformat(incident.get("resolved_at", "").replace("Z", "+00:00"))
+        resolved_at = datetime.fromisoformat(incident.get(field, "").replace("Z", "+00:00"))
     except (AttributeError, ValueError):
         return False
     return (resolved_at.tzinfo is not None
@@ -120,23 +120,41 @@ def _resolved_before(incident: dict, now: datetime, older_than_days: int) -> boo
 
 
 def _archive(ledger: Path, state: dict, older_than_days: int, *,
-             all_resolved: bool = False, dry_run: bool = False, keep_id: str | None = None) -> dict:
+             stale_open_days: int | None = None, all_resolved: bool = False, dry_run: bool = False, keep_id: str | None = None) -> dict:
     incidents = state["incidents"]
     now = datetime.now(timezone.utc)
     selected = {
         incident_id: incident for incident_id, incident in incidents.items()
-        if incident_id != keep_id and incident.get("status") == "resolved"
-        and (all_resolved or _resolved_before(incident, now, older_than_days))
+        if incident_id != keep_id and (
+            (incident.get("status") == "resolved"
+             and (all_resolved or _resolved_before(incident, now, older_than_days)))
+            or (incident.get("status") == "open" and stale_open_days is not None
+                and _resolved_before(incident, now, stale_open_days, "last_seen"))
+        )
     }
+    kept = {key: incident for key, incident in incidents.items() if key not in selected}
     archive_path = None
     if selected:
         archive_dir = ledger.parent / "archive"
         stamp = now.strftime("%Y%m%dT%H%M%S.%fZ")
         archive_path = archive_dir / f"rsi-incidents-{stamp}-{uuid.uuid4().hex}.json"
+        if stale_open_days is not None:
+            archive_path = archive_dir / "rsi-incidents-archive.jsonl"
         if not dry_run:
             archive_dir.mkdir(exist_ok=True)
-            _save(archive_path, {"version": state.get("version", 1), "archived_at": now.isoformat(),
-                                 "incidents": selected})
+            snapshot = {"version": state.get("version", 1), "archived_at": now.isoformat(),
+                        "incidents": selected}
+            if stale_open_days is None:
+                _save(archive_path, snapshot)
+            else:
+                with archive_path.open("a+", encoding="utf-8") as stream:
+                    if stream.tell():
+                        stream.seek(stream.tell() - 1)
+                        if stream.read() != "\n":
+                            raise ValueError("Incomplete RSI archive record")
+                    stream.write(json.dumps(snapshot) + "\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
             # Make the archive durable before removing rows from the active ledger.
             for directory in (archive_dir, ledger.parent):
                 fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
@@ -144,26 +162,27 @@ def _archive(ledger: Path, state: dict, older_than_days: int, *,
                     os.fsync(fd)
                 finally:
                     os.close(fd)
-            remaining = {key: incident for key, incident in incidents.items() if key not in selected}
-            _save(ledger, {**state, "incidents": remaining})
-            state["incidents"] = remaining
+            _save(ledger, {**state, "incidents": kept})
+            state["incidents"] = kept
     return {"archived_count": len(selected),
-            "remaining_open_count": sum(incident.get("status") == "open" for incident in incidents.values()),
+            "remaining_open_count": sum(incident.get("status") == "open" for incident in kept.values()),
             "archive_path": str(archive_path) if archive_path else None,
             "dry_run": dry_run}
 
 
-def archive(older_than_days: int = 7, *, all_resolved: bool = False, dry_run: bool = False) -> dict:
-    """Move resolved incidents to a runtime archive, or preview an atomic ledger snapshot."""
+def archive(older_than_days: int = 7, *, stale_open_days: int | None = None, all_resolved: bool = False, dry_run: bool = False) -> dict:
+    """Archive resolved incidents and optionally stale open incidents (--stale-open-days), or preview with dry_run."""
+    if stale_open_days is not None and stale_open_days < 0:
+        raise ValueError("--stale-open-days must be non-negative")
     if older_than_days < 0:
         raise ValueError("--older-than-days must be non-negative")
     ledger = _RUNTIME / "rsi-incidents.json"
     if dry_run:
-        return _archive(ledger, _read_state(ledger), older_than_days, all_resolved=all_resolved, dry_run=True)
+        return _archive(ledger, _read_state(ledger), older_than_days, stale_open_days=stale_open_days, all_resolved=all_resolved, dry_run=True)
     _RUNTIME.mkdir(parents=True, exist_ok=True)
     with (_RUNTIME / "rsi-incidents.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return _archive(ledger, _read_state(ledger), older_than_days, all_resolved=all_resolved)
+        return _archive(ledger, _read_state(ledger), older_than_days, stale_open_days=stale_open_days, all_resolved=all_resolved)
 
 
 def _touch_new_marker(incident_id: str, stamp: str) -> None:
