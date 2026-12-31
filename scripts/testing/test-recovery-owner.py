@@ -44,11 +44,14 @@ class Recovery(unittest.TestCase):
         self.write("PENDING")
         self.record["lease_expires_at"] = None
         self.write("checkpoints")
+        pending = self.root / "PENDING.json"
+        pending.chmod(0o640)
         plan = self.cli(1)["plan"]
         self.assertEqual([item["reason"] for item in plan], ["expired", "orphaned"])
         self.assertEqual(self.cli(0, "reconcile", "--dry-run")["plan"], plan)
         self.assertFalse((self.root / "archive").exists())
         self.assertEqual(self.cli(0, "reconcile")["plan"], plan)
+        self.assertEqual(pending.stat().st_mode & 0o7777, 0o640)
         self.assertEqual(len(list(self.root.glob("archive/*/*.json"))), 2)
         self.cli(0)
 
