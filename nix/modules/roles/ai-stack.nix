@@ -1381,9 +1381,71 @@ in {
       };
       users.users.${cfg.primaryUser}.extraGroups = lib.mkAfter ["llama" "ai-stack"];
 
+      systemd.paths.ai-model-import-publish = {
+        wantedBy = ["multi-user.target"];
+        pathConfig.PathChanged = "/var/lib/nixos-ai-stack/model-imports";
+      };
+      systemd.services.ai-model-import-publish = {
+        wantedBy = ["multi-user.target"];
+        serviceConfig.Type = "oneshot";
+        script = ''
+          ${pkgs.python3}/bin/python3 - <<'PYTHON'
+          import grp, os, re, shutil, stat, tempfile
+          from pathlib import Path
+
+          staging = Path("/var/lib/nixos-ai-stack/model-imports")
+          models = Path("/var/lib/llama-cpp/models")
+          failed = False
+          def reject(source):
+              rejected = staging / ".rejected"
+              rejected.mkdir(mode=0o700, exist_ok=True)
+              if rejected.is_symlink():
+                  raise SystemExit(1)
+              source.rename(Path(tempfile.mkdtemp(dir=rejected)) / source.name)
+
+          while batch := list(staging.glob("*.gguf")):
+              for source in batch:
+                  name = source.name
+                  if not re.fullmatch(r"[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*[.]gguf", name) or ".." in name or name.lower() == "active.gguf":
+                      failed = True
+                      reject(source)
+                      continue
+                  target = models / name
+                  if target.exists() or target.is_symlink():
+                      failed = True
+                      reject(source)
+                      continue
+                  try:
+                      with os.fdopen(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as src:
+                          if not stat.S_ISREG(os.fstat(src.fileno()).st_mode) or src.read(4) != b"GGUF":
+                              failed = True
+                              reject(source)
+                              continue
+                          with tempfile.NamedTemporaryFile(dir=models) as out:
+                              out.write(b"GGUF")
+                              shutil.copyfileobj(src, out)
+                              out.flush()
+                              os.fchown(out.fileno(), 0, grp.getgrnam("llama").gr_gid)
+                              os.fchmod(out.fileno(), 0o644)
+                              os.fsync(out.fileno())
+                              os.link(out.name, target)
+                      source.unlink()
+                  except OSError as error:
+                      print(error)
+                      failed = True
+                      if source.exists() or source.is_symlink():
+                          reject(source)
+          if failed:
+              raise SystemExit(1)
+          PYTHON
+        '';
+      };
+
       systemd.tmpfiles.rules = [
         "d /var/lib/llama-cpp 0750 root llama -"
         "d /var/lib/llama-cpp/models 0750 root llama -"
+        "d /var/lib/nixos-ai-stack/model-imports 0750 ${cfg.primaryUser} llama -"
+        "d /var/lib/nixos-ai-stack/model-imports/incoming 0750 ${cfg.primaryUser} llama -"
         # Top 10 #7 / FE-9 (SARIA): persistent NVMe KV slot-save cache
         "d /var/lib/llama-cpp/kv-cache 0750 llama llama -"
         # Log directory writable by llama service

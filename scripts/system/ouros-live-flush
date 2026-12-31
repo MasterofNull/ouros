@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from time import sleep
@@ -181,7 +182,7 @@ def main() -> int:
                 receipt["git_sha"] = revision
         except (OSError, subprocess.SubprocessError):
             pass
-        args.write_receipt.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        write_receipt(args.write_receipt, receipt)
     print(
         json.dumps(
             {"ok": ok, "dry_run": args.dry_run, "checks": checks},
@@ -217,6 +218,22 @@ def main() -> int:
             except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
                 print("skip: frontier audit unavailable", file=sys.stderr)
     return int(not ok)
+
+
+def write_receipt(path: Path, receipt: dict) -> None:
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent,
+        prefix=".flush-receipt-", suffix=".tmp", delete=False,
+    ) as stream:
+        tmp_path = Path(stream.name)
+        try:
+            stream.write(json.dumps(receipt, indent=2) + "\n")
+            stream.close()
+            os.chmod(tmp_path, 0o644)
+            os.replace(tmp_path, path)
+        except BaseException:
+            tmp_path.unlink(missing_ok=True)
+            raise
 
 
 if __name__ == "__main__":

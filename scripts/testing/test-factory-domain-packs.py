@@ -47,7 +47,7 @@ class TestFactoryDomainPacks(unittest.TestCase):
                 self.assertTrue((REPO_ROOT / pack["parity_test"]).exists(), pack["parity_test"])
                 for layer in pack["layers"]:
                     self.assertTrue((REPO_ROOT / layer).exists(), f"Missing layer path: {layer}")
-        self.assertGreaterEqual(active_count, 1)
+        self.assertEqual(active_count, 7)
 
 
 if __name__ == "__main__":
