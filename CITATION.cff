@@ -10,8 +10,8 @@ type: software
 authors:
   - alias: MasterofNull
     website: "https://github.com/MasterofNull"
-repository-code: "https://github.com/MasterofNull/ouros"
-url: "https://github.com/MasterofNull/ouros"
+repository-code: "https://github.com/ouros-os/ouros"
+url: "https://github.com/ouros-os/ouros"
 license: AGPL-3.0-or-later
 keywords:
   - ouros
