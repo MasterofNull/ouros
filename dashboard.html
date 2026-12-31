@@ -3854,6 +3854,21 @@
       <div class="card" id="section-model-lifecycle">
         <div class="card-hd"><span class="card-title">Model Lifecycle</span><span class="card-badge badge-info"
             id="mlBadge">--</span></div>
+        <details>
+          <summary>Import / Install GGUF Model</summary>
+          <form id="ggufImport" autocomplete="off">
+            <label>Source <select name="source">
+              <option value="local_path">Local file on dashboard host</option>
+              <option value="url">Hugging Face URL</option>
+              <option value="repo">Hugging Face repository</option>
+            </select></label>
+            <label>Location <input name="location" required placeholder="/absolute/path/model.gguf"></label>
+            <label hidden>Filename <input name="filename" disabled required placeholder="model.gguf"></label>
+            <label hidden>Optional HF token <input name="token" disabled type="password" autocomplete="off"></label>
+            <button class="act-btn" type="submit">Install GGUF</button>
+            <output role="status" style="overflow-wrap:anywhere"></output>
+          </form>
+        </details>
         <div id="modelList">
           <div style="color:var(--fg3);font-size:.6rem">Loading...</div>
         </div>
@@ -5803,7 +5818,7 @@
 
   <script src="/assets/vendor/d3.v7.min.js"></script>
   <script src="/assets/vendor/mermaid.min.js"></script>
-  <script src="/assets/dashboard.js?v=5"></script>
+  <script src="/assets/dashboard.js?v=6"></script>
   <script>
     // aq-qa 60.7.3: section-rag-quality ragAnswerRelevance ragContextPrecision ragFaithfulness loadRagQuality
 
