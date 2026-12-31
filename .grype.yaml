@@ -3,6 +3,15 @@
 # Governed by Rule 19 (Root-Cause Discipline) — every ignore rule has an explicit reason and package name.
 
 ignore:
+  - vulnerability: CVE-2026-133557
+    package:
+      name: unbound
+    reason: "WR-SEC-UNBOUND-1 gnutls transitive-only (services.unbound unused), awaiting nixpkgs bump >=1.26.3 expires=2027-01-29"
+  - vulnerability: CVE-2026-133569
+    package:
+      name: unbound
+    reason: "WR-SEC-UNBOUND-1 gnutls transitive-only (services.unbound unused), awaiting nixpkgs bump >=1.26.3 expires=2027-01-29"
+
   # --- False Positives: Product Name Collisions ---
   - vulnerability: CVE-2021-28794
     package:

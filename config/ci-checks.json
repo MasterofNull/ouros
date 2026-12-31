@@ -959,6 +959,7 @@
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
         "scripts/testing/test-supply-chain-hardening.py",
+        "scripts/testing/test-security-fixes-overlay-cache-safe.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
         ".github/instructions/python.instructions.md",
@@ -1197,6 +1198,7 @@
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
         "scripts/testing/test-supply-chain-hardening.py",
+        "scripts/testing/test-security-fixes-overlay-cache-safe.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",

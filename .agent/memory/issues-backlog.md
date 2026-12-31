@@ -9961,3 +9961,5 @@ File: scripts/ai/lib/worktree-isolation.sh; scripts/automation/prsi-orchestrator
 - Also unexplained: earlier health-monitor failures of 0.10.44; its sandbox passes under emulation. The check detail now names the failing assertion.
 - Severity: Medium (recurring false FAIL). Action: owner decides between relaxing that unit's hardening and removing the nested phase-0 run from auto-remediate.
 - File: nix/modules/services/mcp-servers.nix ~2196
+
+[OPEN] SEC — WR-SEC-UNBOUND-1 — CVE-2026-133557 and CVE-2026-133569 affect Unbound via gnutls. services.unbound is unused. Root cause: pinned nixpkgs lacks the fixed release. Severity: CRITICAL. Action: Security to remove both ignores by 2027-01-29 after nixos-26.11 supplies Unbound >= 1.26.3 and passes the 48h flake age gate. File: .grype.yaml ~6, nix/overlays/security-fixes.nix ~30.
