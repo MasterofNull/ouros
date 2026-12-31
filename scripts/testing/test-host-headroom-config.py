@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify Nix store min-free/max-free and daily GC headroom defaults."""
 import subprocess
 import unittest
 from pathlib import Path
