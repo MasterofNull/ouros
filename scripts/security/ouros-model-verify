@@ -12,6 +12,10 @@ POLICY = Path(__file__).resolve().parents[2] / "config/model-trust-policy.json"
 WIDTH = (1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8)
 
 
+def is_template(key):
+    return key == "tokenizer.chat_template" or key.startswith("tokenizer.chat_template.")
+
+
 def audit(stream):
     remaining = os.fstat(stream.fileno()).st_size
 
@@ -39,7 +43,7 @@ def audit(stream):
     for _ in range(count):
         key = string()
         kind, = struct.unpack("<I", take(4))
-        if key in seen or (key.startswith("tokenizer.chat_template") and kind != 8):
+        if key in seen or (is_template(key) and kind != 8):
             raise ValueError("invalid metadata key")
         seen.add(key)
         if kind == 8:
@@ -81,7 +85,7 @@ def run(args):
             if args.command == "audit-gguf":
                 result = audit(stream)
                 texts = [value for key, value in result["strings"].items()
-                         if key.startswith("tokenizer.chat_template")]
+                         if is_template(key)]
                 rules = policy["blocked_chat_template_patterns"]
                 stream.seek(0)
                 digest = hashlib.sha256()

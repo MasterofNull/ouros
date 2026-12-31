@@ -35,9 +35,15 @@ class Verify(unittest.TestCase):
                 path.write_bytes(data)
                 self.assertEqual(self.check(code, *args)["sha256"], hashlib.sha256(data).hexdigest())
             named = key + b".tool_use"
-            path.write_bytes(struct.pack("<4sIQQQ", b"GGUF", 3, 0, 1, len(named))
-                             + named + data[len(header):])
-            self.assertTrue(self.check(1, *args)["matched_rules"])
+            names = key + b"s"
+            metadata = struct.pack("<4sIQQQ", b"GGUF", 3, 0, 2, len(names)) + names
+            metadata += struct.pack("<IIQQ", 9, 8, 1, len(b"tool_use")) + b"tool_use"
+            metadata += struct.pack("<Q", len(named)) + named
+            for value, code in [(b"hello", 0), (b"bash -i", 1)]:
+                path.write_bytes(metadata + struct.pack("<IQ", 8, len(value)) + value)
+                result = self.check(code, *args)
+                if code:
+                    self.assertTrue(result["matched_rules"])
             link = path.with_name("link")
             link.symlink_to(path)
             self.assertIn("error", self.check(1, "audit-gguf", "--file", link))
