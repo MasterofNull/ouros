@@ -21,12 +21,6 @@
   },
   "checks": [
     {
-      "id": "admission-v3",
-      "cmd": "python3 -m unittest scripts/testing/test-admission-v3.py",
-      "paths": ["contracts/admission-grant-v3.json", "scripts/governance/ouros-admission-v3", "scripts/testing/test-admission-v3.py"],
-      "needs": ["python3"]
-    },
-    {
       "id": "cargo-deny-ignore-expiry",
       "cmd": "scripts/governance/check-cargo-deny-ignore-expiry.py deny.toml",
       "paths": [
@@ -1193,7 +1187,8 @@
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/governance/tier0.d/check-doc-drift.sh",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-admission-v3.py"
       ],
       "needs": [
         "python3",
@@ -1352,7 +1347,8 @@
         "scripts/testing/test-ouros-slice-preflight.py",
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-admission-v3.py"
       ]
     },
     {
