@@ -2989,6 +2989,9 @@ in {
             /nix/store/**/bin/gitleaks ix,
             /nix/store/*-coreutils-*/bin/coreutils ix,
             /var/lib/ai-stack/flush/latest.json r,
+            owner /tmp/** rw,
+            /sys/class/nvme/ r,
+            @{PROC}/sys/kernel/random/uuid r,
             # Repo read (dashboard reads Python directly from repo)
             ${repoSource}/** r,
             # Python's importer lists the root itself to resolve the scripts namespace package.
