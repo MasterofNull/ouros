@@ -571,3 +571,11 @@ Codex lane absent).
 - Producer: scripts/ai/lib/functional_eval.py, scripts/governance/sweep-tests.py, any future bwrap/timeout launcher.
 - Fix path: producers now use --die-with-parent + killpg; after the next rebuild + converge run, if zero `leaked_proc` lines appear across 3 runs, demote the reaper to a log-only assertion.
 - Class: T1 tooling; severity P2; opened 2026-12-18.
+
+## WR-SEC-UNBOUND-1 — Unbound CVE-2026-133557 and CVE-2026-133569 — OPEN (MAINT-DUE 2027-01-29)
+- symptom: CRITICAL alerts on Unbound, a transitive dependency via gnutls. The deployment leaves services.unbound unused.
+- band-aid in place? yes: two package-specific ignores in `.grype.yaml` with `expires=2027-01-29`.
+- root cause: the pinned nixpkgs lacks Unbound 1.26.3. A local override breaks binary cache reuse.
+- producer to fix: nixpkgs nixos-26.11.
+- fix-path: update the pin once nixos-26.11 provides Unbound >= 1.26.3 and passes the 48h flake age gate, then remove both ignores.
+- class: T5 · owner: Security · severity: CRITICAL · opened 2026-12-30 · evidence `docs/harness-first/evidence/2026-12-30-fix-unbound-leaf-1.md`.

@@ -2989,6 +2989,9 @@ in {
             /nix/store/**/bin/gitleaks ix,
             /nix/store/*-coreutils-*/bin/coreutils ix,
             /var/lib/ai-stack/flush/latest.json r,
+            owner /tmp/** rw,
+            /sys/class/nvme/ r,
+            @{PROC}/sys/kernel/random/uuid r,
             # Repo read (dashboard reads Python directly from repo)
             ${repoSource}/** r,
             # Python's importer lists the root itself to resolve the scripts namespace package.
@@ -3007,7 +3010,12 @@ in {
             /etc/aq-activation/deployment-id r,
             /nix/store/*-coreutils-full-*/bin/coreutils rix,
 
+            /sys/kernel/security/lsm r,
+            /home/${cfg.primaryUser}/.gitconfig r,
+            /home/${cfg.primaryUser}/.config/git/ignore r,
+
             # Nix store
+            /nix/store/ r,
             /nix/store/** r,
             /nix/store/**/*.so* mr,
             /nix/store/**/bin/python3* ix,
@@ -3145,7 +3153,14 @@ in {
             /var/log/journal/ r,  # open
             /proc/sys/kernel/random/boot_id r,  # open
             # auto-added by apparmor-fix-agent 2026-05-30
-            /var/lib/llama-cpp/models/ r,  # open
+            /var/ r,
+            /var/lib/ r,
+            /var/lib/llama-cpp/ r,
+            /var/lib/nixos-ai-stack/ r,
+            /var/lib/llama-cpp/models/ r,
+            /var/lib/llama-cpp/models/** r,
+            /var/lib/nixos-ai-stack/model-imports/ rwk,
+            /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
             /var/lib/llama-cpp/kv-cache/ r,
             /var/lib/llama-cpp/kv-cache/** r,
