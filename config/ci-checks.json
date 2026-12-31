@@ -958,6 +958,12 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/governance/ouros-upstream-register",
+        "config/upstream-register.json",
+        "contracts/upstream-register-v1.json",
+        "config/harness-first-platform-owners.txt",
+        "nix/overlays/**",
+        "nix/lib/overlays/**",
         "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",

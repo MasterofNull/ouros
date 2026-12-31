@@ -21,7 +21,7 @@ def unique(pairs):
     return result
 
 
-def validate(root, candidate, actor):
+def validate(root, candidate, actor, base_ref):
     schema = json.loads((root / SCHEMA).read_text(), object_pairs_hook=unique)
     if schema.keys() != {"type", "propertyNames", "additionalProperties"} or schema["type"] != "object":
         raise ValueError("unsupported schema")
@@ -39,12 +39,13 @@ def validate(root, candidate, actor):
             raise ValueError("invalid register")
         return data
 
-    baseline = (root / REGISTER).read_text()
     if (root / ".git").exists():
-        tracked = subprocess.check_output(["git", "ls-tree", "HEAD", "--", REGISTER], cwd=root)
+        tracked = subprocess.check_output(["git", "ls-tree", base_ref, "--", REGISTER], cwd=root)
         baseline = subprocess.check_output(
-            ["git", "show", f"HEAD:{REGISTER}"], cwd=root, text=True
+            ["git", "show", f"{base_ref}:{REGISTER}"], cwd=root, text=True
         ) if tracked else "{}"
+    else:
+        baseline = (root / REGISTER).read_text()
     current = load(baseline)
     proposed = load(candidate.read_text())
     overlays = {str(path.relative_to(root))
@@ -52,7 +53,9 @@ def validate(root, candidate, actor):
                 for path in (root / directory).rglob("*.nix")}
     if not overlays or overlays != proposed.keys():
         raise ValueError("overlay coverage mismatch")
-    if any(current.get(key, "local") != value for key, value in proposed.items()):
+    if any(current.get(key, "local") != value for key, value in proposed.items()) or any(
+        current[key] != "local" for key in current.keys() - proposed.keys()
+    ):
         owners = {line.partition("#")[0].strip().removeprefix("@").casefold()
                   for line in (root / OWNERS).read_text().splitlines()}
         handle = actor.removeprefix("@").casefold()
@@ -72,13 +75,14 @@ def main():
     verify = commands.add_parser("validate")
     verify.add_argument("--json", action="store_true")
     verify.add_argument("--candidate", type=Path, default=ROOT / REGISTER)
+    verify.add_argument("--base-ref", default="HEAD")
     verify.add_argument("--actor", default="")
     commands.add_parser("check-patch").add_argument("file", type=Path)
     args = parser.parse_args()
     error = None
     try:
         if args.command == "validate":
-            validate(ROOT, args.candidate, args.actor)
+            validate(ROOT, args.candidate, args.actor, args.base_ref)
         else:
             check_patch(args.file)
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError, TypeError, re.error) as exc:
