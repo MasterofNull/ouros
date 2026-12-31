@@ -1198,7 +1198,9 @@
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/governance/tier0.d/check-doc-drift.sh",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        ".github/workflows/codeql.yml",
+        "scripts/testing/test-codeql-workflow.py"
       ],
       "needs": [
         "python3",
@@ -1365,7 +1367,8 @@
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/testing/test-check-doc-drift.py",
         "scripts/testing/test-ouros-boot-verify.py",
-        "scripts/testing/test-ouros-model-verify.py"
+        "scripts/testing/test-ouros-model-verify.py",
+        "scripts/testing/test-codeql-workflow.py"
       ]
     },
     {
