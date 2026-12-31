@@ -38,6 +38,15 @@ class RollupTest(unittest.TestCase):
         self.assertEqual(len(detect_model_version_change(priors)), 1)
         self.assertEqual(detect_experience_divergence(priors), [])
 
+    def test_late_old_run_preserves_divergence(self):
+        events = [event(1, "old", "success")] * 100
+        events += [event(2, "new", "failure")] * 100
+        events.append(event(3, "old", "success"))
+        priors = compute_version_priors(compute_daily_experience_rollup(events))
+        alert, = detect_experience_divergence(priors)
+        self.assertEqual((alert["baseline"]["model_version"], alert["current"]["model_version"]),
+                         ("old", "new"))
+
     def test_cli(self):
         events = [event(2, "a", "success"), event(3, "b", "failure")] * 10
         with tempfile.TemporaryDirectory() as directory:

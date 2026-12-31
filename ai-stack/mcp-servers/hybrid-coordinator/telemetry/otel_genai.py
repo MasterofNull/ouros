@@ -675,7 +675,8 @@ def compute_daily_experience_rollup(events, retention_days=30, as_of=None):
         if not facet["learning_eligible"]:
             continue
         key = (stamp.date(), *identity)
-        row = groups.setdefault(key, dict(n=0, passed=0, token_counts=Counter(), last_seen=stamp))
+        row = groups.setdefault(key, dict(n=0, passed=0, token_counts=Counter(), first_seen=stamp, last_seen=stamp))
+        row["first_seen"] = min(row["first_seen"], stamp)
         row["last_seen"] = max(row["last_seen"], stamp)
         row["n"] += 1
         row["passed"] += facet["outcome"] in ("success", "partial")
@@ -688,6 +689,7 @@ def compute_daily_experience_rollup(events, retention_days=30, as_of=None):
         tokens = sorted(row["token_counts"].elements())
         n = row["n"]
         result.append(dict(day=day.isoformat(), model=model, role=role, model_version=version,
+                           first_seen=row["first_seen"].isoformat(),
                            last_seen=row["last_seen"].isoformat(), n=n, passed=row["passed"],
                            success_rate=row["passed"] / n, total_tokens=sum(tokens),
                            mean_tokens=sum(tokens) / n, p50_tokens=tokens[ceil(n * .5)-1],
@@ -698,21 +700,23 @@ def compute_daily_experience_rollup(events, retention_days=30, as_of=None):
 def compute_version_priors(rollup):
     """Pool daily counts within each model, role and version."""
     priors = {}
-    for row in sorted(rollup, key=lambda item: item["last_seen"]):
+    for row in rollup:
         key = (row["model"], row["role"], row["model_version"])
         prior = priors.setdefault(key, dict(model=key[0], role=key[1], model_version=key[2],
-                                            n=0, passed=0))
+                                            n=0, passed=0, first_seen=row["first_seen"],
+                                            last_seen=row["last_seen"]))
         prior["n"] += row["n"]
         prior["passed"] += row["passed"]
         prior["success_rate"] = prior["passed"] / prior["n"]
-        prior["last_seen"] = row["last_seen"]
-    return sorted(priors.values(), key=lambda item: item["last_seen"])
+        prior["first_seen"] = min(prior["first_seen"], row["first_seen"])
+        prior["last_seen"] = max(prior["last_seen"], row["last_seen"])
+    return sorted(priors.values(), key=lambda item: item["first_seen"])
 
 
 def detect_model_version_change(priors):
     previous = {}
     changes = []
-    for current in sorted(priors, key=lambda item: item["last_seen"]):
+    for current in sorted(priors, key=lambda item: item["first_seen"]):
         key = current["model"], current["role"]
         if current["model_version"] == "unknown":
             continue
