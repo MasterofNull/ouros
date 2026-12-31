@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Purpose: Verify admission controller v3 policy checks."""
 import json
 from pathlib import Path
 import subprocess
