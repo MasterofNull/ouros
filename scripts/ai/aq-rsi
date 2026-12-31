@@ -6,7 +6,7 @@
   pending  high-risk rows awaiting owner sign-off (delegates to aq-rsi-pending)
   approve  print the exact owner verify command for a row; never approves anything
   reconcile resolve code-scanning incidents whose alerts are all closed upstream (positive evidence only)
-  archive  move resolved incidents to a timestamped runtime archive
+  archive  archive resolved incidents and optionally stale open incidents (--stale-open-days)
   convene  probe: ask the next dispatch run for one tiny real expert round (proves the unit sandbox); result in `status`
   sweep    observation-only ingest of persistent signals into the ledger (unknown != healthy)
   enrich   build bounded remediation context (MemoryBroker, Tempo, CVE/VEX, anti-pattern guards, prior-art) for an incident
@@ -681,7 +681,7 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_reconcile)
-    p = sub.add_parser("archive", help="move resolved incidents to a timestamped runtime archive")
+    p = sub.add_parser("archive", help="archive resolved incidents and optionally stale open incidents (--stale-open-days)")
     p.add_argument("--older-than-days", type=int, default=7, help="minimum resolved age in days (default: 7)")
     p.add_argument("--stale-open-days", type=int, help="also archive open incidents last seen more than N days ago")
     p.add_argument("--all-resolved", action="store_true", help="archive every resolved incident regardless of age")

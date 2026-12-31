@@ -171,13 +171,11 @@ def _archive(ledger: Path, state: dict, older_than_days: int, *,
 
 
 def archive(older_than_days: int = 7, *, stale_open_days: int | None = None, all_resolved: bool = False, dry_run: bool = False) -> dict:
-    """Move resolved incidents to a runtime archive, or preview an atomic ledger snapshot."""
+    """Archive resolved incidents and optionally stale open incidents (--stale-open-days), or preview with dry_run."""
     if stale_open_days is not None and stale_open_days < 0:
         raise ValueError("--stale-open-days must be non-negative")
     if older_than_days < 0:
         raise ValueError("--older-than-days must be non-negative")
-    if stale_open_days is not None and stale_open_days < 0:
-        raise ValueError("--stale-open-days must be non-negative")
     ledger = _RUNTIME / "rsi-incidents.json"
     if dry_run:
         return _archive(ledger, _read_state(ledger), older_than_days, stale_open_days=stale_open_days, all_resolved=all_resolved, dry_run=True)

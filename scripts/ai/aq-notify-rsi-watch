@@ -382,15 +382,14 @@ def collect_candidates(
             continue
         sev = _normalize_severity(raw_sev, origin="notification")
         fp = compute_fingerprint("notification", source, title, body)
-        item_id = str(item.get("id") or "").strip()
-        path_hint = f"notification:{item_id}" if item_id else str(history_path or "notifications-history.json")
+        path_hint = f"notification:{source}"
         candidates.append(
             SignalEvent(
                 origin="notification",
                 source=source,
                 severity=sev,
-                title=title[:140],
-                body=body[:300],
+                title=_normalize_error_signature(title)[:140],
+                body=_normalize_error_signature(body)[:300],
                 fingerprint=fp,
                 path_hint=path_hint,
                 ts=str(item.get("ts") or ""),
@@ -417,8 +416,8 @@ def collect_candidates(
                 origin="alerts",
                 source=source,
                 severity=sev,
-                title=title[:140],
-                body=body[:300],
+                title=_normalize_error_signature(title)[:140],
+                body=_normalize_error_signature(body)[:300],
                 fingerprint=fp,
                 path_hint=f"aq-alerts:{source}",
                 ts=str(alert.get("created_at") or ""),
@@ -438,7 +437,7 @@ def collect_candidates(
             msg = bytes(int(b) & 0xFF for b in msg_raw if isinstance(b, int)).decode("utf-8", errors="replace")
         else:
             msg = str(msg_raw)
-        msg = msg.strip()
+        msg = _normalize_error_signature(msg.strip())
         sev = _priority_to_severity(entry.get("PRIORITY"))
         title = msg.splitlines()[0][:140] if msg else ""
         body = msg[:300] if "\n" in msg or len(msg) > 140 else ""
@@ -462,7 +461,9 @@ def collect_candidates(
 
 def _normalize_error_signature(text: str) -> str:
     text = re.sub(r"\bKilled process \d+\b", "Killed process <PID>", text)
-    text = re.sub(r"\b(total-vm|anon-rss|file-rss):\d+kB\b", r"\1:<SIZE>", text)
+    text = re.sub(r"\b(total-vm|anon-rss|file-rss|shmem-rss|pgtables):\d+kB\b", r"\1:<SIZE>", text)
+    text = re.sub(r"\bUID:\d+\b", "UID:<UID>", text)
+    text = re.sub(r"\boom_score_adj:-?\d+\b", "oom_score_adj:<SCORE>", text)
     text = re.sub(r"\bfor \d+h\b", "for <DUR>", text)
     text = re.sub(r"\battn-[0-9a-f]+\b", "attn-<ID>", text)
     return re.sub(r"Dirty main checkout: \d+ uncleared path", "Dirty main checkout: <N> uncleared path", text)
