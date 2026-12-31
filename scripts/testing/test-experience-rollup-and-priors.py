@@ -51,3 +51,7 @@ class RollupTest(unittest.TestCase):
                 self.assertEqual(len(json.loads(result.stdout)["divergence_alerts"]), expected)
             path.write_text("{")
             self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
