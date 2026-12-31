@@ -3150,7 +3150,14 @@ in {
             /var/log/journal/ r,  # open
             /proc/sys/kernel/random/boot_id r,  # open
             # auto-added by apparmor-fix-agent 2026-05-30
-            /var/lib/llama-cpp/models/ r,  # open
+            /var/ r,
+            /var/lib/ r,
+            /var/lib/llama-cpp/ r,
+            /var/lib/nixos-ai-stack/ r,
+            /var/lib/llama-cpp/models/ r,
+            /var/lib/llama-cpp/models/** r,
+            /var/lib/nixos-ai-stack/model-imports/ rwk,
+            /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
             /var/lib/llama-cpp/kv-cache/ r,
             /var/lib/llama-cpp/kv-cache/** r,

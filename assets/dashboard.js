@@ -2444,6 +2444,47 @@ async function loadRouting() {
 }
 
 // ─── INTELLIGENCE: MODELS ─────────────────────────────────────────────────────
+const ggufForm = document.getElementById("ggufImport");
+if (ggufForm) {
+  const { source, location, filename, token } = ggufForm.elements;
+  const output = ggufForm.querySelector("output");
+  const button = ggufForm.querySelector("button");
+  source.addEventListener("change", () => {
+    location.value = token.value = "";
+    location.placeholder = {
+      local_path: "/absolute/path/model.gguf",
+      url: "https://huggingface.co/owner/repo/resolve/main/model.gguf",
+      repo: "owner/repo",
+    }[source.value];
+    filename.closest("label").hidden = filename.disabled = source.value !== "repo";
+    token.closest("label").hidden = token.disabled = source.value === "local_path";
+  });
+  ggufForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const body = { [source.value]: location.value.trim() };
+    if (!filename.disabled) body.filename = filename.value.trim();
+    const headers = { "Content-Type": "application/json" };
+    if (!token.disabled && token.value) headers["X-HF-Token"] = token.value;
+    token.value = "";
+    button.disabled = true;
+    output.textContent = "Installing…";
+    try {
+      const response = await fetch("/api/models/import", {
+        method: "POST", headers, body: JSON.stringify(body), redirect: "error",
+      });
+      const result = await response.json();
+      output.textContent = response.ok
+        ? `${["published", "verified"].includes(result.status) ? "Installed" : "Staged"} ${result.filename}${result.status === "staged" ? ", awaiting publication" : ""} · SHA-256 ${result.sha256}`
+        : result.detail;
+      if (response.ok) loadModels();
+    } catch {
+      output.textContent = "Could not confirm installation.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 async function loadModels() {
   const d = await apiFetch("/models");
   const el = document.getElementById("modelList");
