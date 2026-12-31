@@ -30,7 +30,10 @@ import contextlib
 import datetime as dt
 import json
 import os
+import shutil
+import struct
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -269,8 +272,86 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _chat_templates(stream):
+    size = os.fstat(stream.fileno()).st_size
+    widths = (1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8)
+
+    def unpack(fmt):
+        return struct.unpack(fmt, stream.read(struct.calcsize(fmt)))
+
+    def skip(length):
+        if stream.tell() + length > size:
+            raise ValueError("truncated GGUF metadata")
+        stream.seek(length, os.SEEK_CUR)
+
+    magic, version, _, count = unpack("<4sIQQ")
+    if magic != b"GGUF" or version not in (2, 3):
+        raise ValueError("invalid GGUF magic or version")
+    for _ in range(count):
+        length, = unpack("<Q")
+        if not 0 < length <= 65535:
+            raise ValueError("invalid GGUF key length")
+        key = stream.read(length).decode()
+        kind, = unpack("<I")
+        template = key == "tokenizer.chat_template" or key.startswith("tokenizer.chat_template.")
+        if template and kind != 8:
+            raise ValueError("invalid chat template type")
+        if kind == 8:
+            length, = unpack("<Q")
+            if template:
+                if length > size - stream.tell():
+                    raise ValueError("truncated chat template")
+                yield stream.read(length).decode().encode()
+            else:
+                skip(length)
+            continue
+        items = 1
+        if kind == 9:
+            kind, items = unpack("<IQ")
+        if kind == 8:
+            for _ in range(items):
+                length, = unpack("<Q")
+                skip(length)
+        elif kind < len(widths) and widths[kind]:
+            skip(items * widths[kind])
+        else:
+            raise ValueError("invalid GGUF metadata type")
+
+
+def _verify_model_provenance(gguf_path: Path, repo_root: Path) -> tuple[bool, str]:
+    verifier = Path(shutil.which("ouros-model-verify") or repo_root / "scripts/security/ouros-model-verify")
+    try:
+        if verifier.is_file() and os.access(verifier, os.X_OK):
+            result = subprocess.run([verifier, "--json", str(gguf_path)], capture_output=True)
+            # The subcommand CLI rejects the positional path during argument parsing.
+            if result.returncode == 2 and b"invalid choice" in result.stderr and b"audit-gguf" in result.stderr:
+                result = subprocess.run(
+                    [verifier, "audit-gguf", "--file", str(gguf_path), "--json"], capture_output=True
+                )
+            if result.returncode:
+                return False, f"ouros-model-verify failed (exit {result.returncode})"
+            return True, "ouros-model-verify passed"
+
+        with gguf_path.open("rb") as stream:
+            for value in _chat_templates(stream):
+                if re.search(
+                    rb"curl|wget|bash\s+-c|nc\s+-e|/dev/tcp/|eval\s*\(|exec\s*\(|base64\s+-d|https?://",
+                    value, re.IGNORECASE,
+                ):
+                    return False, "suspicious GGUF chat template"
+        return True, "GGUF header scan passed"
+    except (OSError, ValueError, struct.error) as error:
+        return False, f"verification failed: {error}"
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     gguf_path = Path(args.gguf)
+    if args.apply and not args.dry_run:
+        verified, reason = _verify_model_provenance(gguf_path, _HERE.parents[1])
+        if not verified:
+            print(f"ERROR: Refusing --apply: {reason}", file=sys.stderr)
+            return 2
+
     info = _model_registry.inspect_gguf_header(gguf_path)
     sha256 = None if args.no_sha256 else _model_registry.compute_sha256(gguf_path)
     reg_path = _model_registry.resolve_registry_path(registry_path=args.registry)
