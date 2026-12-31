@@ -87,7 +87,7 @@ hm_from_flake="$(sed -nE 's|.*"(github:nix-community/home-manager/[^"]+)".*|\1|p
 ! grep -qE '(^|[^[:alnum:]_])(userName|userEmail)([^[:alnum:]_]|$)' nix/hosts/_example/home.nix.sample scripts/governance/discover-system-facts.sh
 printf 'PASS: flake.nix Home Manager SSOT derivation and 26.11 template hygiene\n'
 
-# Discovery/scaffold must precede model selection, or a host without facts.nix skips it.
+# Discovery/scaffold must precede preflight, or a host without facts.nix skips it.
 # shellcheck disable=SC1090
 source <(sed -n '
   /^run_host_discovery_phase() {$/,/^}$/p
@@ -100,16 +100,15 @@ for discovery in true false; do
     run_timed_step() { shift; "$@"; }
     run_discovery_step() { echo discovery; }
     ensure_new_host_scaffold() { echo scaffold; }
-    run_phase1_model_selection() { echo selection; }
     run_preflight_phase() { echo preflight; }
     log() { :; }
     main
   )"
   first=discovery
   [[ "$discovery" == true ]] || first=scaffold
-  [[ "$order" == "$(printf '%s\n' "$first" selection preflight)" ]]
+  [[ "$order" == "$(printf '%s\n' "$first" preflight)" ]]
 done
-printf 'PASS: host discovery/scaffold runs before model selection\n'
+printf 'PASS: host discovery/scaffold runs before preflight\n'
 
 # An expanded NAME=value array is only an assignment list when passed through env.
 [[ "$(grep -cF 'env "${local_ai_env[@]}" \' "$deploy")" == 2 ]]
