@@ -1,5 +1,10 @@
 # Offline installer
 
+**Status:** Active
+**Owner:** Ouros Maintainers
+**Last Updated:** 2026-12-30
+
+
 ## ISO and USB preparation
 
 Verify the target architecture's NixOS installer ISO against its signed checksum. Confirm the USB device identity and write the image using an image writer. Prepare separate encrypted transfer media.

@@ -21,16 +21,6 @@
   },
   "checks": [
     {
-      "id": "lite-profile",
-      "cmd": "python3 scripts/testing/test-lite-profile-nix.py",
-      "paths": [
-        "scripts/testing/test-lite-profile-nix.py",
-        "nix/modules/profiles/lite.nix",
-        "docs/operations/OFFLINE-INSTALLER-RUNBOOK.md"
-      ],
-      "needs": ["python3", "nix-instantiate"]
-    },
-    {
       "id": "cargo-deny-ignore-expiry",
       "cmd": "scripts/governance/check-cargo-deny-ignore-expiry.py deny.toml",
       "paths": [
@@ -1197,7 +1187,8 @@
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/governance/tier0.d/check-doc-drift.sh",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-lite-profile-nix.py"
       ],
       "needs": [
         "python3",
@@ -1356,7 +1347,8 @@
         "scripts/testing/test-ouros-slice-preflight.py",
         "scripts/testing/test-ouros-holdout-verify.py",
         "scripts/testing/test-check-doc-drift.py",
-        "scripts/testing/test-ouros-boot-verify.py"
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-lite-profile-nix.py"
       ]
     },
     {
