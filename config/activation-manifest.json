@@ -327,22 +327,6 @@
       "review_by": "2027-01-31"
     },
     {
-      "feature": "llama router service (nix/modules/services/llama-router.nix)",
-      "entrypoint": "nix/modules/services/llama-router.nix",
-      "live_caller": "nix/modules/services/llama-router.nix",
-      "enable": null,
-      "health_signal": "nix/modules/services/llama-router.nix:llama-router",
-      "deferral": {
-        "date": "2026-12-03",
-        "reason": "Module is not imported by nix/modules/services/default.nix and no host sets llamaRouter.enable; no client uses port 8088.",
-        "tracking": "docs/harness-first/evidence/2026-12-03-consumer-audit.md"
-      },
-      "consumers": [],
-      "unfinished_reason": "Module is not imported anywhere and nothing routes through it.",
-      "owner_next_step": "archive",
-      "review_by": "2027-01-31"
-    },
-    {
       "feature": "aq-decide offline retraining timer (aqDecide.train.timer)",
       "entrypoint": "nix/modules/core/options.nix",
       "live_caller": "nix/modules/profiles/ai-dev.nix",

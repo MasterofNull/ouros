@@ -1,6 +1,7 @@
 name: Test & Quality Assurance
 
 on:
+  merge_group:
   push:
     branches: [ main, develop, cursor/* ]
   pull_request:
@@ -461,7 +462,7 @@ jobs:
 
       - name: Enforce header standards on changed scripts
         env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           HEAD_REF: ${{ github.sha }}
         run: |
           chmod +x scripts/governance/check-script-header-standards.sh
@@ -554,6 +555,7 @@ jobs:
           ./scripts/governance/run-ci-checks.sh --all --only prsi-phase7-static-gates
 
       - name: Validate Harness-First static gates
+        if: github.event_name != 'merge_group'
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
@@ -1037,6 +1039,7 @@ jobs:
           python -m pip install pyyaml
 
       - name: Run advanced parity suite
+        if: github.event_name != 'merge_group'
         env:
           # The suite re-runs check-harness-first-pr-evidence-gate.sh, whose Dependabot
           # manifest exemption keys on PR_AUTHOR (same as the harness-first step above).

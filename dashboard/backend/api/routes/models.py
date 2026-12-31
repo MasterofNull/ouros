@@ -24,6 +24,14 @@ from loopback.
 from __future__ import annotations
 
 import asyncio
+import fcntl
+import hashlib
+import re
+import stat
+from contextlib import contextmanager
+from http.client import HTTPException as HTTPError, HTTPSConnection
+from urllib.parse import urljoin, urlsplit
+from uuid import uuid4
 import datetime as dt
 import hmac
 import importlib.util
@@ -590,6 +598,7 @@ async def promote_model(model_id: str, request: Request):
         raise HTTPException(status_code=503, detail="lifecycle modules unavailable")
     manager = get_lifecycle_manager()
     registry = get_registry()
+    await registry.list_models()
     entry = await registry.get_model(model_id)
     if entry is None:
         raise HTTPException(status_code=404, detail=f"Model {model_id!r} not found")
@@ -620,6 +629,7 @@ async def promote_progress_stream(model_id: str, request: Request):
     async def event_gen() -> AsyncGenerator[str, None]:
         yield _sse_event("phase", {"phase": "starting", "model_id": model_id})
 
+        await registry.list_models()
         entry = await registry.get_model(model_id)
         if entry is None:
             yield _sse_event("error", {"message": f"model {model_id!r} not found"})
@@ -686,6 +696,187 @@ async def reset_failed_model(model_id: str, request: Request):
         raise HTTPException(status_code=404, detail=f"Model {model_id!r} not found")
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    return result
+
+
+
+def _gguf_source(body: dict) -> tuple[str, str]:
+    if not isinstance(body, dict) or not all(isinstance(v, str) for v in body.values()):
+        raise ValueError
+    if set(body) == {"local_path"}:
+        path = body["local_path"]
+        if not path.startswith("/") or any(p in ("", ".", "..") for p in path.split("/")[1:]):
+            raise ValueError
+        name = path.rsplit("/", 1)[1]
+        incoming = Path(os.getenv("MODEL_IMPORT_STAGING_DIR", "/var/lib/nixos-ai-stack/model-imports")) / "incoming"
+        if not Path(path).is_relative_to(incoming):
+            raise ValueError
+        source = path
+    else:
+        if set(body) == {"repo", "filename"}:
+            source = f"https://huggingface.co/{body['repo']}/resolve/main/{body['filename']}"
+            if body["repo"].count("/") != 1:
+                raise ValueError
+        elif set(body) == {"url"}:
+            source = body["url"]
+        else:
+            raise ValueError
+        match = re.fullmatch(
+            r"https://huggingface\.co/([\w.-]+)/([\w.-]+)/resolve/([\w.-]+)/([a-zA-Z0-9_+.-]+)",
+            source, re.ASCII,
+        )
+        if not match or any(".." in part or part == "." for part in match.groups()):
+            raise ValueError
+        name = match[4]
+    if not re.fullmatch(r"[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*\.gguf", name) or ".." in name or name.lower() == "active.gguf":
+        raise ValueError
+    return source, name
+
+
+def _open_directory(path: Path) -> int:
+    if not path.is_absolute() or ".." in path.parts:
+        raise ValueError
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    fd = os.open("/", flags)
+    try:
+        for part in path.parts[1:]:
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except OSError:
+        os.close(fd)
+        raise
+
+
+@contextmanager
+def _gguf_stream(source: str, token: str):
+    if source.startswith("/"):
+        if token:
+            raise ValueError
+        parent = _open_directory(Path(source).parent)
+        try:
+            fd = os.open(Path(source).name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent)
+        finally:
+            os.close(parent)
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError
+            yield stream
+        return
+
+    for _ in range(6):
+        target = urlsplit(source)
+        host = target.netloc
+        if target.scheme != "https" or not re.fullmatch(
+            r"(?:[a-z0-9-]+\.)*(?:huggingface\.co|hf\.co)", host
+        ):
+            raise ValueError
+        if any(ord(c) <= 32 or ord(c) >= 127 for c in source) or "\\" in source:
+            raise ValueError
+        headers = {"Authorization": f"Bearer {token}"} if token and host == "huggingface.co" else {}
+        connection = HTTPSConnection(host, timeout=60)
+        try:
+            connection.request("GET", target.path + ("?" + target.query if target.query else ""), headers=headers)
+            with connection.getresponse() as response:
+                if response.status in (301, 302, 303, 307, 308):
+                    source = urljoin(source, response.getheader("Location", ""))
+                    continue
+                if response.status != 200:
+                    raise ValueError
+                yield response
+                if response.length:
+                    raise ValueError
+                return
+        finally:
+            connection.close()
+    raise ValueError
+
+
+def _install_gguf(source: str, name: str, token: str) -> dict:
+    directory = Path(os.getenv("MODEL_IMPORT_STAGING_DIR", "/var/lib/nixos-ai-stack/model-imports"))
+    if (Path(os.getenv("MODEL_DIR", "/var/lib/llama-cpp/models")) / name).exists():
+        raise FileExistsError
+    destination = _open_directory(directory)
+    temporary = f".{uuid4().hex}.tmp"
+    digest = hashlib.sha256()
+    size = 0
+    created = False
+    try:
+        with _gguf_stream(source, token) as stream:
+            header = stream.read(4)
+            if header != b"GGUF":
+                raise ValueError
+            fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
+                         0o640, dir_fd=destination)
+            created = True
+            with os.fdopen(fd, "wb") as output:
+                chunk = header
+                while chunk:
+                    output.write(chunk)
+                    digest.update(chunk)
+                    size += len(chunk)
+                    chunk = stream.read(1024 * 1024)
+                os.fchmod(fd, 0o640)
+                output.flush()
+                os.fsync(fd)
+        fcntl.flock(destination, fcntl.LOCK_EX)
+        try:
+            os.stat(name, dir_fd=destination, follow_symlinks=False)
+        except FileNotFoundError:
+            os.replace(temporary, name, src_dir_fd=destination, dst_dir_fd=destination)
+        else:
+            raise FileExistsError
+        created = False
+    finally:
+        try:
+            if created:
+                os.unlink(temporary, dir_fd=destination)
+        finally:
+            os.close(destination)
+    return {"status": "staged", "filename": name, "sha256": digest.hexdigest(), "bytes": size}
+
+
+@router.post("/models/import")
+async def import_model(request: Request):
+    _check_auth(request)
+    media = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media != "application/json":
+        raise HTTPException(415, "JSON required")
+    for origin in request.headers.getlist("origin"):
+        try:
+            parsed = urlsplit(origin)
+            allowed = parsed.scheme in ("http", "https") and parsed.hostname in ("localhost", "127.0.0.1", "::1")
+        except ValueError:
+            allowed = False
+        if not allowed:
+            raise HTTPException(403, "Local origin required")
+    try:
+        source, name = _gguf_source(await request.json())
+        token = request.headers.get("X-HF-Token", "")
+        if token and not re.fullmatch(r"[a-zA-Z0-9_-]+", token):
+            raise ValueError
+        registry = get_registry()
+        result = await asyncio.to_thread(_install_gguf, source, name, token)
+    except FileExistsError:
+        raise HTTPException(409, "Model already exists") from None
+    except (ValueError, OSError, HTTPException, HTTPError, UnicodeError, OverflowError):
+        raise HTTPException(400, "Invalid or unavailable GGUF source or destination") from None
+
+
+    target = Path(os.getenv("MODEL_DIR", "/var/lib/llama-cpp/models")) / name
+    published = await asyncio.to_thread(target.is_file)
+    if published:
+        result["status"] = "published"
+    model_id = "import-" + hashlib.sha256(name.encode()).hexdigest()
+    try:
+        await registry.add_model({
+            "id": model_id, "name": name[:-5], "file": name, "installed": published,
+            "repo": "local" if source.startswith("/") else urlsplit(source).path.split("/resolve/")[0].strip("/"),
+            "sha256": result["sha256"],
+        }, verified_import=published, replace_import=True)
+    except (ValueError, OSError):
+        raise HTTPException(500, "GGUF imported but registry update failed") from None
     return result
 
 

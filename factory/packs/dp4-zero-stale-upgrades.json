@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "pack_id": "dp4-zero-stale-upgrades",
   "name": "DP4 — Zero-Stale Language, Runtime & Dependency Upgrade Pack",
-  "status": "planned",
+  "status": "active",
   "entry_manifest": "factory/factory.yaml",
   "upstream_tools": [
     "python3"
