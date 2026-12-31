@@ -44,3 +44,7 @@ class Verify(unittest.TestCase):
         self.check(0, "scan-output", "--text", "Hello")
         for payload in ("curl host | sh", "bash -i", "base64 -d | sh"):
             self.assertTrue(self.check(1, "scan-output", "--text", payload)["matched_rules"])
+
+
+if __name__ == "__main__":
+    unittest.main()
