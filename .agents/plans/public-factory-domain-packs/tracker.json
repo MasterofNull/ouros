@@ -63,9 +63,9 @@
       "deps": [
         "dp1-portable-core-kit"
       ],
-      "editorial_note": "2026-12-25: post-MVP community domain pack queued behind dp1-portable-core-kit owner acceptance.",
+      "editorial_note": "2026-12-30: Community domain pack active in the catalog and manifest.",
       "detection": {
-        "blocker_note": "Queued behind DP1 acceptance and Core Factory S5b (isolated ARTEX harness)."
+        "blocker_note": ""
       },
       "acceptance": {
         "status": "pending",
@@ -84,9 +84,9 @@
       "deps": [
         "dp1-portable-core-kit"
       ],
-      "editorial_note": "2026-12-25: post-MVP community domain pack queued behind dp1-portable-core-kit owner acceptance.",
+      "editorial_note": "2026-12-30: Community domain pack active in the catalog and manifest.",
       "detection": {
-        "blocker_note": "Queued behind DP1 acceptance and Core Factory S5/S7."
+        "blocker_note": ""
       },
       "acceptance": {
         "status": "pending",
@@ -105,9 +105,9 @@
       "deps": [
         "dp1-portable-core-kit"
       ],
-      "editorial_note": "2026-12-25: post-MVP community domain pack queued behind dp1-portable-core-kit owner acceptance.",
+      "editorial_note": "2026-12-30: Community domain pack active in the catalog and manifest.",
       "detection": {
-        "blocker_note": "Queued behind DP1 acceptance and Core Factory S0b."
+        "blocker_note": ""
       },
       "acceptance": {
         "status": "pending",
@@ -127,9 +127,9 @@
         "dp1-portable-core-kit",
         "dp2-exploit-closure-reciprocity"
       ],
-      "editorial_note": "2026-12-25: post-MVP community domain pack queued behind dp1-portable-core-kit owner acceptance.",
+      "editorial_note": "2026-12-30: Community domain pack active in the catalog and manifest.",
       "detection": {
-        "blocker_note": "Queued behind DP1/DP2."
+        "blocker_note": ""
       },
       "acceptance": {
         "status": "pending",
@@ -149,9 +149,9 @@
         "dp2-exploit-closure-reciprocity",
         "dp5-web-api-network-infra"
       ],
-      "editorial_note": "2026-12-25: post-MVP community domain pack queued behind dp1-portable-core-kit owner acceptance.",
+      "editorial_note": "2026-12-30: Community domain pack active in the catalog and manifest.",
       "detection": {
-        "blocker_note": "Queued behind DP2/DP5."
+        "blocker_note": ""
       },
       "acceptance": {
         "status": "pending",
@@ -171,9 +171,9 @@
         "dp2-exploit-closure-reciprocity",
         "dp6-games-as-security"
       ],
-      "editorial_note": "2026-12-25: post-MVP community domain pack queued behind dp1-portable-core-kit owner acceptance.",
+      "editorial_note": "2026-12-30: Community domain pack active in the catalog and manifest.",
       "detection": {
-        "blocker_note": "Queued behind DP2/DP6."
+        "blocker_note": ""
       },
       "acceptance": {
         "status": "pending",
