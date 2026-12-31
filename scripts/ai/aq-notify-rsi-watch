@@ -420,7 +420,7 @@ def collect_candidates(
                 title=title[:140],
                 body=body[:300],
                 fingerprint=fp,
-                path_hint=f"aq-alerts:{alert.get('id', 'pending')}",
+                path_hint=f"aq-alerts:{source}",
                 ts=str(alert.get("created_at") or ""),
             )
         )
@@ -460,6 +460,14 @@ def collect_candidates(
     return candidates, counts
 
 
+def _normalize_error_signature(text: str) -> str:
+    text = re.sub(r"\bKilled process \d+\b", "Killed process <PID>", text)
+    text = re.sub(r"\b(total-vm|anon-rss|file-rss):\d+kB\b", r"\1:<SIZE>", text)
+    text = re.sub(r"\bfor \d+h\b", "for <DUR>", text)
+    text = re.sub(r"\battn-[0-9a-f]+\b", "attn-<ID>", text)
+    return re.sub(r"Dirty main checkout: \d+ uncleared path", "Dirty main checkout: <N> uncleared path", text)
+
+
 def emit_to_aq_rsi(event: SignalEvent, *, aq_rsi_bin: Path | None = None) -> tuple[bool, str]:
     script = aq_rsi_bin or (REPO_ROOT / "scripts" / "ai" / "aq-rsi")
     if not script.is_file():
@@ -471,7 +479,7 @@ def emit_to_aq_rsi(event: SignalEvent, *, aq_rsi_bin: Path | None = None) -> tup
         sys.executable,
         str(script),
         "report",
-        error_text[:500],
+        _normalize_error_signature(error_text)[:500],
         "--agent",
         "aq-notify-rsi-watch",
         "--subject",

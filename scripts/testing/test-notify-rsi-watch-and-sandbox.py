@@ -84,6 +84,24 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
     assert os.access(WATCH_SCRIPT, os.X_OK), f"{WATCH_SCRIPT} must be executable"
     mod = _load_module("aq_notify_rsi_watch_run", WATCH_SCRIPT)
     run_watch = mod.run_watch
+    with tempfile.TemporaryDirectory() as directory:
+        alerts = Path(directory) / "alerts.json"
+        signatures = []
+        for token, count in (("abc", 12), ("def", 501)):
+            alerts.write_text(json.dumps([{
+                "id": f"attn-{token}", "source": "checkout",
+                "title": f"Dirty main checkout: {count} uncleared paths for {count}h",
+            }]))
+            events, _ = mod.collect_candidates(history_path=None, alerts_file=alerts,
+                                               journal_file=None, window="1h", skip_journal=True)
+            event, = events
+            signatures.append((event.path_hint, mod._normalize_error_signature(event.title)))
+        assert signatures == [("aq-alerts:checkout", "Dirty main checkout: <N> uncleared paths for <DUR>")] * 2
+    for pid, size in ((12345, 172), (987, 23)):
+        line = f"Killed process {pid} total-vm:{size}kB anon-rss:{size}kB file-rss:{size}kB"
+        assert mod._normalize_error_signature(line) == (
+            "Killed process <PID> total-vm:<SIZE> anon-rss:<SIZE> file-rss:<SIZE>"
+        )
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
