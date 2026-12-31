@@ -1420,6 +1420,7 @@
         "scripts/testing/test-capability-lease-gate.py",
         "scripts/testing/test-capability-lease-issuance.py",
         "scripts/testing/test-capability-lease.py",
+        "scripts/testing/test-lease-enforce-probe.py",
         "scripts/testing/test-capability-outcome-resolver.py"
       ],
       "needs": [
@@ -1440,6 +1441,7 @@
         "scripts/testing/test-capability-lease-gate.py",
         "scripts/testing/test-capability-lease-issuance.py",
         "scripts/testing/test-capability-lease.py",
+        "scripts/testing/test-lease-enforce-probe.py",
         "scripts/testing/test-capability-outcome-resolver.py"
       ]
     },
