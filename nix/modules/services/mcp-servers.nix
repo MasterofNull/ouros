@@ -3007,7 +3007,12 @@ in {
             /etc/aq-activation/deployment-id r,
             /nix/store/*-coreutils-full-*/bin/coreutils rix,
 
+            /sys/kernel/security/lsm r,
+            /home/${cfg.primaryUser}/.gitconfig r,
+            /home/${cfg.primaryUser}/.config/git/ignore r,
+
             # Nix store
+            /nix/store/ r,
             /nix/store/** r,
             /nix/store/**/*.so* mr,
             /nix/store/**/bin/python3* ix,
