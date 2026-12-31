@@ -33,6 +33,14 @@ class Register(unittest.TestCase):
         return subprocess.run(["python3", self.root / CLI.relative_to(ROOT), *args],
                               capture_output=True, check=False)
 
+    def test_real_repo_register(self):
+        result = subprocess.run(
+            [CLI, "validate", "--json"], cwd=ROOT,
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"valid": True, "error": None})
+
     def test_coverage(self):
         self.assertEqual(self.run_cli("validate", "--json").returncode, 0)
         (self.root / "nix/overlays/new.nix").touch()
