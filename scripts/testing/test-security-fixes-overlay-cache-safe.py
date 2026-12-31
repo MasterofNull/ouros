@@ -27,3 +27,7 @@ class SecurityOverlayTest(unittest.TestCase):
 
     def test_overlay_parses(self):
         subprocess.run(["nix-instantiate", "--parse", OVERLAY], stdout=subprocess.DEVNULL, check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
