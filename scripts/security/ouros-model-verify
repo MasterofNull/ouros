@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import json
+import os
+import re
+import stat
+import struct
+from pathlib import Path
+
+POLICY = Path(__file__).resolve().parents[2] / "config/model-trust-policy.json"
+WIDTH = (1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8)
+
+
+def is_template(key):
+    return key == "tokenizer.chat_template" or key.startswith("tokenizer.chat_template.")
+
+
+def audit(stream):
+    remaining = os.fstat(stream.fileno()).st_size
+
+    def take(size, skip=False):
+        nonlocal remaining
+        if size > remaining or (not skip and size > 64 << 20):
+            raise ValueError("invalid metadata size")
+        remaining -= size
+        if skip:
+            stream.seek(size, 1)
+            return
+        return stream.read(size)
+
+    def number():
+        return struct.unpack("<Q", take(8))[0]
+
+    def string():
+        return take(number()).decode()
+
+    magic, version, tensors, count = struct.unpack("<4sIQQ", take(24))
+    if magic != b"GGUF" or version not in (2, 3):
+        raise ValueError("invalid GGUF header")
+    strings = {}
+    seen = set()
+    for _ in range(count):
+        key = string()
+        kind, = struct.unpack("<I", take(4))
+        if key in seen or (is_template(key) and kind != 8):
+            raise ValueError("invalid metadata key")
+        seen.add(key)
+        if kind == 8:
+            strings[key] = string()
+        elif kind == 9:
+            element, = struct.unpack("<I", take(4))
+            length = number()
+            if element == 8:
+                for _ in range(length):
+                    take(number(), True)
+            elif WIDTH[element]:
+                take(length * WIDTH[element], True)
+            else:
+                raise ValueError("invalid array")
+        else:
+            take(WIDTH[kind], True)
+    return dict(version=version, tensor_count=tensors, metadata_kv_count=count,
+                strings=strings)
+
+
+def run(args):
+    policy = json.loads(POLICY.read_text())
+    if args.command == "audit-source":
+        owner = args.repo.split("/")[0]
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
+            return dict(status="rejected")
+        if owner not in policy["trusted_publishers"]:
+            return dict(status="quarantine")
+        valid = re.fullmatch(r"[0-9a-fA-F]{64}", args.sha256)
+        return dict(status="trusted" if valid else "rejected")
+
+    result = {}
+    text = getattr(args, "text", None)
+    rules = policy["blocked_egress_payload_patterns"]
+    if args.file is not None:
+        with os.fdopen(os.open(args.file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError("regular file required")
+            if args.command == "audit-gguf":
+                result = audit(stream)
+                texts = [value for key, value in result["strings"].items()
+                         if is_template(key)]
+                rules = policy["blocked_chat_template_patterns"]
+                stream.seek(0)
+                digest = hashlib.sha256()
+                for chunk in iter(lambda: stream.read(1048576), b""):
+                    digest.update(chunk)
+                result["sha256"] = digest.hexdigest()
+            else:
+                text = stream.read().decode()
+    if args.command != "audit-gguf":
+        texts = [text]
+    texts = [re.sub(r"[\u200b-\u200d\ufeff]", "", value) for value in texts]
+    matches = [name for name, pattern in rules.items()
+               if any(re.search(pattern, value, re.I | re.S) for value in texts)]
+    return dict(result, status="rejected" if matches else "clean", matched_rules=matches)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    source = commands.add_parser("audit-source")
+    source.add_argument("--repo", required=True)
+    source.add_argument("--sha256", default="")
+    commands.add_parser("audit-gguf").add_argument("--file", required=True)
+    inputs = commands.add_parser("scan-output").add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--file")
+    inputs.add_argument("--text")
+    for command in commands.choices.values():
+        command.add_argument("--json", action="store_true")
+    try:
+        result = run(parser.parse_args())
+    except (OSError, ValueError, struct.error, IndexError, KeyError) as error:
+        result = dict(status="rejected", error=str(error))
+    print(json.dumps(result))
+    return int(result["status"] not in ("clean", "trusted"))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
