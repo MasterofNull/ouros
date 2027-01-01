@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the filtered source with a temporary repository."""
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -25,13 +24,19 @@ def main():
     for path in EXCLUDED:
         name = path if path.endswith(".json") else str(Path(path).parent)
         assert f'"{name}"' in source
-    caller = (ROOT / "nix/modules/core/ouros-cli.nix").read_text()
-    assert "scripts = import ../../lib/slim-source.nix lib ../../../scripts;" in caller
-    assert "${scripts}/governance/ouros-preflight" in caller
-    print("Static filter and CLI caller checks passed")
-    if not shutil.which("nix"):
-        print("Nix unavailable, evaluation skipped")
-        return
+    caller = (ROOT / "flake.nix").read_text()
+    assert "slimSource = import ./nix/lib/slim-source.nix {inherit lib;};" in caller
+    assert "aqosRepoSrc = slimSource self;" in caller
+    print("Static filter and flake wiring checks passed")
+
+    count = size = 0
+    for archive in ("archive", "docs/archive", ".agent/archive", ".agents/archive"):
+        for path in (ROOT / archive).rglob("*"):
+            if not path.is_symlink() and path.is_file():
+                count += 1
+                size += path.stat().st_size
+    print(f"Excluded archives: {count} files, {size} bytes")
+
     with TemporaryDirectory() as directory:
         for name in EXCLUDED + KEPT:
             path = Path(directory) / name
@@ -40,7 +45,7 @@ def main():
         expr = f"""
           let
             lib = import <nixpkgs/lib>;
-            src = import {HELPER} lib {directory};
+            src = import {HELPER} {{inherit lib;}} {directory};
           in map (name: builtins.pathExists "${{src}}/${{name}}")
             (builtins.fromJSON ''{json.dumps(EXCLUDED + KEPT)}'')
         """

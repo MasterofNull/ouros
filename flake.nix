@@ -454,7 +454,9 @@
         (nixpkgs.lib.nixosSystem {
           system = system';
           modules = [./nix/iso/aqos-cosmic-iso.nix];
-          specialArgs = {aqosRepoSrc = self;};
+          specialArgs = let
+            slimSource = import ./nix/lib/slim-source.nix {inherit lib;};
+          in {aqosRepoSrc = slimSource self;};
         }).config.system.build.isoImage;
     });
     # s1a disk/install MECHANICS proof (rootless, no sudo — see

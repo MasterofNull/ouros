@@ -1,5 +1,5 @@
 # Match repository-relative paths so similarly named runtime files survive.
-lib: root: let
+{lib}: root: let
   excluded = [
     "archive"
     "docs/archive"
