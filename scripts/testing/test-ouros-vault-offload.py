@@ -4,6 +4,7 @@
 # Security: Synthetic credentials only.
 
 from pathlib import Path
+import time
 import runpy
 import subprocess
 import tempfile
@@ -63,10 +64,26 @@ authorization: Token TOKEN_VALUE
         if "://" in secret:
             expected = secret.split("://")[0] + "://" + mark + "@" + secret.rsplit("@", 1)[1]
         elif secret.startswith("{"):
-            expected = "{" + mark + (', "ok": true}' if '"ok"' in secret else "}")
+            expected = "{" + mark
         assert scrub(secret) == expected, secret
     source.write_text(source.read_text() + "\n" + "\n".join(secrets))
-    assert scrub("max_tokens: 4096") == "max_tokens: 4096"
+    for value in [
+        'password := "hunter2"', "password: str = 'hunter2'", '"password" => "hunter2"',
+        'password = correct horse battery', 'private_key: |\n  MIIBODY',
+        'password:\n  hunter2', 'password: >\n  one\n  two',
+    ]:
+        assert scrub(value + "\nkeep") == mark + "\nkeep"
+    for value in ['{"secrets": ["alpha1", "bravo2"]}', '{"api_key": {"value": "zulu9"}}']:
+        assert scrub(value) == "{" + mark
+    for value in [
+        '{"url":"https://example.com/x","n":"keep","email":"a@b.com"}',
+        'token_count: 5', 'total_tokens=5;', '"cache_read_input_tokens": 12,', 'max_tokens: 4096',
+    ]:
+        assert scrub(value) == value
+    value = "a" * 80000
+    start = time.perf_counter()
+    assert scrub(value) == value
+    assert time.perf_counter() - start < 0.2
     cmd = [CLI, "offload", "--vault-dir", vault, "--source", source]
     assert "Secret detected" in run(*cmd, "--apply", fail=True)
     run(*cmd, "--redact")

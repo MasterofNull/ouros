@@ -12,23 +12,52 @@ import subprocess
 import sys
 
 MARK = "OUROS_VAULT_SCRUBBED"
-USERINFO = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s]+@(?=[^\s/@]+(?:/|\s|$))")
-KEY = r"[\w-]*(?:password|passwd|secret|token|api[-_]?key|private_key)[\w-]*"
-VALUE = r"""(?:\\"(?:\\\\.|(?!\\").)*\\"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+)"""
-PATTERNS = [
-    r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 _-]*PRIVATE KEY-----|\Z)",
-    r'"Authorization"\s*:\s*"(?:[^"\\]|\\.)*"',
-    r"""["']?Authorization["']?[ \t]*:[^\r\n]+""",
-    rf"""(?<![\w-])(?!(?:["']?)(?:max|input|output|total|prompt|completion)_tokens["']?[ \t]*[:=][ \t]*[0-9]+(?=$|\s|[,}}\]]))(?:--{KEY}[ \t]+|["']?{KEY}(?:\\?["'])?[ \t]*[:=][ \t]*){VALUE}""",
-    r"\b(?:github_pat_[\w-]+|gh[pousr]_[\w-]+|sk-[\w-]+|(?:AKIA|ASIA)[A-Z0-9]{16})\b",
-]
+PEM = re.compile(r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 _-]*PRIVATE KEY-----|\Z)", re.S)
+URL = re.compile(r"""(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]*+://)([^\s"'<>]*)""")
+HOST = re.compile(r"[^/@]+(?:/|$)")
+TOKEN = re.compile(r"(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
+KEY = re.compile(r"""([\w-]+)\\?["']?([ \t]*)(:=|=>|=|:)?""")
+SECRET = re.compile(r"password|passwd|secret|token|api[-_]?key|private[-_]?key|authorization", re.I)
+COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
+
+
+def redact_url(match):
+    address = match[2]
+    user, at, host = address.rpartition("@")
+    if user and at and HOST.match(host):
+        return match[1] + MARK + at + host
+    return match[0]
 
 
 def scrub(text):
-    text = USERINFO.sub(r"\1" + MARK + "@", text)
-    for pattern in PATTERNS:
-        text = re.sub(pattern, MARK, text, flags=re.I)
-    return text
+    text = PEM.sub(MARK, text)
+    text = TOKEN.sub(MARK, URL.sub(redact_url, text) if "://" in text else text)
+    output = []
+    block = None
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        indent = len(body) - len(body.lstrip())
+        if block is not None and body.strip() and indent > block:
+            continue
+        block = None
+        for match in KEY.finditer(body):
+            key, space, operator = match.groups()
+            if not operator and not (key.startswith("--") and space):
+                continue
+            if not SECRET.search(key):
+                continue
+            if (operator in ("=", ":") and key.lower().endswith(("tokens", "token_count"))
+                    and COUNT.fullmatch(body, match.end())):
+                continue
+            if body.rstrip().endswith((":", "|", ">")):
+                block = indent
+            start = match.start()
+            if start and body[start - 1] in "'\"":
+                start -= 1
+            line = body[:start] + MARK + line[len(body):]
+            break
+        output.append(line)
+    return "".join(output)
 
 
 def git(root, *args):
