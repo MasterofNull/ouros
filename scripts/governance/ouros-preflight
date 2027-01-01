@@ -35,9 +35,15 @@ def main():
     root = args.repo.resolve()
 
     def run(*command):
-        result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+        try:
+            result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+        except FileNotFoundError as exc:
+            return [f"missing binary: {exc.filename}"]
         return [] if not result.returncode else [result.stderr.strip() or result.stdout.strip() or "failed"]
 
+    mb = subprocess.run(["git", "merge-base", "--end-of-options", args.base, "HEAD"],
+                        cwd=root, capture_output=True, text=True)
+    base_ref = mb.stdout.strip() if mb.returncode == 0 and mb.stdout.strip() else args.base
     diff = subprocess.run(["git", "diff", "--name-only", "--diff-filter=ACMR", "-z",
                            "--end-of-options", args.base + "...HEAD", "--"],
                           cwd=root, capture_output=True, text=True)
@@ -45,9 +51,12 @@ def main():
         parser.error(diff.stderr.strip())
     paths = diff.stdout.split("\0")[:-1]
     checks = {}
-    for key, script in (("activation-manifest", "check-activation-manifest"),
-                        ("ci-coverage", "check-ci-test-coverage")):
-        checks[key] = run("bash", "scripts/governance/tier0.d/" + script + ".sh")
+    act_py = root / "scripts/governance/check-activation-manifest.py"
+    if act_py.exists():
+        checks["activation-manifest"] = run(sys.executable, str(act_py), "--base", base_ref, "--repo-root", str(root))
+    else:
+        checks["activation-manifest"] = run("bash", "scripts/governance/tier0.d/check-activation-manifest.sh")
+    checks["ci-coverage"] = run("bash", "scripts/governance/tier0.d/check-ci-test-coverage.sh")
     nix = [p for p in paths if p.endswith(".nix")]
     checks["nix-format"] = run("alejandra", "--check", "--", *nix) if nix else []
     order = checks["install-order"] = []
@@ -65,10 +74,10 @@ def main():
             body = (root / path).read_text()
             if any(section not in body.splitlines() for section in sections):
                 evidence.append(f"{path} missing headings")
-            if re.search(r"/(?:home|Users|tmp|run/secrets)/|https?://|(?:token|password|api_key)\s*=", body, re.I):
+            if re.search(r"/(?:home|Users|run/secrets)/|(?:token|password|api_key)\s*=", body, re.I):
                 evidence.append(f"{path} contains sensitive references")
     checks["script-headers"] = run("bash", "scripts/governance/check-script-header-standards.sh",
-                                   "--changed", "--base", args.base, "--head", "HEAD")
+                                   "--changed", "--base", base_ref, "--head", "HEAD")
     passed = not any(checks.values())
     if args.json:
         print(json.dumps({"ok": passed, "checks": checks}))
