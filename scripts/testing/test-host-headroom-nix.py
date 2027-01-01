@@ -25,12 +25,24 @@ class Headroom(unittest.TestCase):
             ".#nixosConfigurations.hyperd-ai-dev.config",
             "--apply", """config:
               assert config.nix.gc.dates == [ "daily" ];
-              builtins.all (name:
+              let
+                expected = {
+                  qdrant = [ "1536M" "2G" ];
+                  ai-litellm = [ "1G" "1536M" ];
+                  command-center-dashboard-api = [ "1G" "1536M" ];
+                  ai-aidb = [ "3G" "4G" ];
+                  ai-hybrid-coordinator = [ "3G" "4G" ];
+                };
+                mib = value:
+                  let parts = builtins.match "([0-9]+)([MG])" value;
+                  in builtins.fromJSON (builtins.elemAt parts 0) *
+                     (if builtins.elemAt parts 1 == "G" then 1024 else 1);
+              in builtins.all (name:
                 let limits = config.systemd.services.${name}.serviceConfig;
-                in assert limits.MemoryHigh != null && limits.MemoryMax != null;
+                in assert [ limits.MemoryHigh limits.MemoryMax ] == expected.${name};
+                   assert mib limits.MemoryHigh < mib limits.MemoryMax;
                    true
-              ) [ "qdrant" "ai-litellm" "command-center-dashboard-api"
-                  "ai-aidb" "ai-hybrid-coordinator" ]"""
+              ) (builtins.attrNames expected)"""
         ], check=True)
 
 
