@@ -728,7 +728,13 @@ def _gguf_source(body: dict) -> tuple[str, str]:
         if not match or any(".." in part or part == "." for part in match.groups()):
             raise ValueError
         name = match[4]
-    if not re.fullmatch(r"[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*\.gguf", name) or ".." in name or name.lower() == "active.gguf":
+    if (
+        len(name) > 255
+        or not name.endswith(".gguf")
+        or not re.fullmatch(r"[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*", name[:-5], re.ASCII)
+        or ".." in name
+        or name.lower() == "active.gguf"
+    ):
         raise ValueError
     return source, name
 
