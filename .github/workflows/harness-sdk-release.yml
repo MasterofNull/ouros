@@ -3,9 +3,6 @@ name: Harness SDK Release
 on:
   pull_request:
     paths:
-      - "ai-stack/sdk/**"
-      - "packages/**"
-      - "sdk/**"
       - "ai-stack/mcp-servers/hybrid-coordinator/**"
       - "scripts/testing/smoke-harness-sdk-packaging.sh"
       - "scripts/data/generate-harness-sdk-api-docs.sh"
