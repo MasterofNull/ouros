@@ -305,6 +305,28 @@
       "review_by": "2027-01-31"
     },
     {
+      "feature": "ouros-preflight",
+      "entrypoint": "scripts/governance/ouros-preflight",
+      "live_caller": "scripts/testing/test-ouros-preflight.py",
+      "enable": "manual",
+      "health_signal": "scripts/governance/ouros-preflight:workflow_groups",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Manual CLI pending landing integration.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-pre-land-preflight-1.md"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-preflight.py",
+          "kind": "test-only",
+          "ref": "ouros-preflight"
+        }
+      ],
+      "unfinished_reason": "The landing workflow does not invoke preflight.",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
       "feature": "workflow-deviation receipt broker (aq-workflow-deviation client, workflowDeviationBroker socket)",
       "entrypoint": "scripts/ai/aq-workflow-deviation",
       "live_caller": "nix/modules/services/workflow-deviation-broker.nix",
