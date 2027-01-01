@@ -73,6 +73,18 @@ class Breaker(unittest.TestCase):
         self.assertTrue(result["allowed"])
         self.assertEqual((result["attempts"], result["tokens_total"]), (0, 0))
 
+    def test_default_directory(self):
+        import rsi_paths
+
+        with patch.dict(os.environ, {}, clear=True):
+            ledger = rsi_paths.incidents_path()
+            with patch.object(rsi_paths, "incidents_path", return_value=ledger), patch.object(Path, "mkdir", autospec=True) as mkdir:
+                with patch.object(Path, "open", side_effect=PermissionError):
+                    with self.assertRaises(PermissionError):
+                        check_and_record("default")
+                self.assertEqual(mkdir.call_args.args, (ledger.parent,))
+                self.assertEqual(mkdir.call_count, 1)
+
     def test_dispatch(self):
         tree = ast.parse((ROOT / "scripts/automation/prsi-orchestrator.py").read_text())
         self.assertTrue(any(isinstance(n, ast.Import) and n.names[0].name == "rsi_circuit_breaker"

@@ -1,5 +1,7 @@
 ## Objective
 
+Share the ledger directory across dispatch and requeue. Check admission before charging estimates and retain stalled execution history.
+
 Respect dispatch retry limits, check admission before daily reservation and reset incident accounting on approved requeue.
 
 ## Workflow/Session IDs

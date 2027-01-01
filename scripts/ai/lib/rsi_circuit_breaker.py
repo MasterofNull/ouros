@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import tempfile
 
+import rsi_paths
+
 
 def delegate_outcome(status, refunded=False):
     if refunded and status == "rsi_failed":
@@ -23,10 +25,7 @@ def check_and_record(incident_id, tokens_used=0, outcome="attempt", state_path=N
             or max_attempts < 1 or max_tokens < 0
             or outcome not in ("attempt", "failure", "failed", "success")):
         raise ValueError("Invalid incident accounting input")
-    incidents = os.getenv("PRSI_INCIDENTS_FILE")
-    root = Path(os.getenv("RSI_RUNTIME_DIR") or os.getenv("RSI_STATE_DIR") or
-                (Path(incidents).parent if incidents else tempfile.gettempdir()))
-    path = Path(state_path) if state_path else root / "rsi-circuit-breaker.json"
+    path = Path(state_path) if state_path else rsi_paths.incidents_path().parent / "rsi-circuit-breaker.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_suffix(path.suffix + ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

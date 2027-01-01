@@ -1262,12 +1262,26 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
              "execution": {k: v for k, v in (row.get("execution") or {}).items() if k != "result"}}
             for row in eligible
         ]
-        selected, _sampled, _cost, _state = _reserve_actions_for_execution(selection, policy, limit)
+        def admit(row):
+            circuit = _circuit(row["raw_action"]["incident_id"], max_attempts)
+            if not circuit["circuit_open"]:
+                return True
+            original = originals[row["id"]]
+            observed_status = original["status"]
+            original["status"] = "rsi_stalled"
+            original["execution"] = {
+                **(original.get("execution") or {}),
+                "last_run_at": _now(), "result": "stalled", "reason": circuit["reason"],
+            }
+            _merge_save(queue, [original], _RSI_OWNED_FIELDS, {row["id"]: observed_status})
+            return False
+
+        originals = {row.get("id"): row for row in eligible}
+        selected, _sampled, _cost, _state = _reserve_actions_for_execution(selection, policy, limit, admit=admit)
 
         # Copy gate results back onto queue rows so skip reasons persist and are
         # reported; clear a stale skip reason once a row passes the gate.
         skipped_reasons: Dict[str, int] = {**non_agentic_skips, **gate_skips}
-        originals = {row.get("id"): row for row in eligible}
         queue_dirty = False
         for sel_row in selection:
             orig_row = originals.get(sel_row.get("id"))
@@ -1303,12 +1317,6 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
             try:
                 observed_status = row.get("status")
                 incident_id = row["raw_action"]["incident_id"]
-                circuit = _circuit(incident_id, max_attempts)
-                if circuit["circuit_open"]:
-                    row["status"] = "rsi_stalled"
-                    row["execution"] = {"last_run_at": _now(), "result": "stalled", "reason": circuit["reason"]}
-                    _merge_save(queue, [row], _RSI_OWNED_FIELDS, {row.get("id"): observed_status})
-                    continue
                 if binding_on:
                     reserved, _runs = rsi_gate.reserve_daily_run(PRSI_STATE_PATH, int(rsi_cfg.get("daily_run_cap", 0) or 0))
                     if not reserved:
@@ -1376,7 +1384,7 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
         lock.close()
 
 
-def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[str, Any], state: Dict[str, Any], hard_limit: int) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
+def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[str, Any], state: Dict[str, Any], hard_limit: int, *, admit=None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
     budget = policy.get("budget", {}) if isinstance(policy.get("budget"), dict) else {}
     gates = policy.get("gates", {}) if isinstance(policy.get("gates"), dict) else {}
     cf = policy.get("counterfactual", {}) if isinstance(policy.get("counterfactual"), dict) else {}
@@ -1440,6 +1448,8 @@ def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[s
                 break
             continue
 
+        if admit is not None and not admit(row):
+            continue
         selected.append(row)
         remaining -= est_cost
 
@@ -1448,7 +1458,7 @@ def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[s
     return selected, sampled, consumed
 
 
-def _reserve_actions_for_execution(approved, policy, limit, *, dry_run=False):
+def _reserve_actions_for_execution(approved, policy, limit, *, dry_run=False, admit=None):
     """Reserve estimates before dispatch; failed attempts keep their reservation.
 
     Both execution lanes share this lock. Never hold it across delegated work,
@@ -1459,7 +1469,7 @@ def _reserve_actions_for_execution(approved, policy, limit, *, dry_run=False):
     with lock_path.open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         state = _load_state()
-        selected, sampled, cost = _select_actions_for_execution(approved, policy, state, limit)
+        selected, sampled, cost = _select_actions_for_execution(approved, policy, state, limit, admit=admit)
         if not dry_run:
             state["remote_tokens_used"] = int(state.get("remote_tokens_used", 0) or 0) + cost
             _save_state(state)
