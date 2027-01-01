@@ -11,9 +11,13 @@
     version = "1.0.0";
     dontUnpack = true;
     installPhase = ''
-      install -m 0755 ${../../../scripts/governance/ouros-merge-train} "$out/bin/ouros-merge-train"
-      patchShebangs "$out/bin/ouros-merge-train"
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-merge-train" <<EOF
+      #! ${pkgs.runtimeShell}
+      export PATH="${lib.makeBinPath [pkgs.gh pkgs.git]}:\$PATH"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/governance/ouros-merge-train} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-merge-train"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
