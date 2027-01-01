@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-INSTALL_CLI = REPO_ROOT / "scripts" / "deploy" / "aq-install-remote"
+INSTALL_CLI = REPO_ROOT / "scripts" / "deploy" / "ouros-install-remote"
 FLYWHEELS_CLI = REPO_ROOT / "scripts" / "ai" / "aq-flywheels"
 AUTONOMY_CLI = REPO_ROOT / "scripts" / "ai" / "aq-autonomy"
 FLEET_MODULE = REPO_ROOT / "nix" / "modules" / "services" / "fleet-gitops.nix"

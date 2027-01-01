@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-CLI = ROOT / "scripts/deploy/aq-deploy"
+CLI = ROOT / "scripts/deploy/ouros-deploy"
 DEPLOY = runpy.run_path(str(CLI), run_name="aq_deploy")
 
 
