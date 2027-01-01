@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 
 root = Path(__file__).resolve().parents[2]
-helper = root / "scripts/git/ouros-post-merge-gc"
+helper = root / "scripts/ai/ouros-post-merge-gc"
 module = root / "nix/modules/services/ouros-vault-maintenance.nix"
 
 

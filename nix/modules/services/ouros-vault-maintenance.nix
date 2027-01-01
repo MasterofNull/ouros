@@ -18,7 +18,7 @@
       path = [pkgs.git pkgs.python3];
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${../../scripts/git/ouros-post-merge-gc} --repo \"${config.mySystem.memoryVault.maintenance.repoPath}\"";
+        ExecStart = "${../../scripts/ai/ouros-post-merge-gc} --repo \"${config.mySystem.memoryVault.maintenance.repoPath}\"";
       };
     };
     systemd.user.timers.ouros-vault-maintenance = {

@@ -5,7 +5,7 @@
         "scripts/testing/test-vault-offload-maintenance.py"
       ],
       "paths": [
-        "scripts/git/ouros-post-merge-gc",
+        "scripts/ai/ouros-post-merge-gc",
         "nix/modules/services/ouros-vault-maintenance.nix",
         "scripts/testing/test-vault-offload-maintenance.py"
       ]

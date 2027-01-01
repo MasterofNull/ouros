@@ -1,6 +1,6 @@
 ## Objective
 
-Track the weekly opt-in vault timer and verify post-merge worktree cleanup.
+Track the weekly opt-in vault timer and verify post-merge worktree cleanup with `scripts/ai/ouros-post-merge-gc`.
 
 ## Workflow/Session IDs
 
