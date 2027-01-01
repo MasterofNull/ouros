@@ -80,6 +80,24 @@ authorization: Token TOKEN_VALUE
         'token_count: 5', 'total_tokens=5;', '"cache_read_input_tokens": 12,', 'max_tokens: 4096',
     ]:
         assert scrub(value) == value
+    assert scrub("task-runner and disk-usage risk-based") == "task-runner and disk-usage risk-based"
+    for value in [
+        'config["password"]="hunter2"', "os.environ['API_KEY'] = 'abc'",
+        '{"password"\n: "hunter2"}', '{"password"\n\n: "hunter2"}',
+        '"password":\n "hunter2"', '"secrets": [\n "alpha"\n ]',
+        'password: {\n"v":"hunter2"}', 'password:\n- hunter2',
+        'password: |-\n  MIIBODY', 'password:\n\n  hunter2',
+        'password: |2 # comment\n  hunter2', 'password: "line one\n  line two SECRET"',
+        '--password \\\nhunter2', '--password \\\nmore \\\nhunter2',
+    ]:
+        clean = scrub(value + "\nkeep")
+        assert clean.endswith(mark + "\nkeep"), value
+    value = "-----BEGIN " * 8000
+    start = time.perf_counter()
+    assert scrub(value) == value
+    elapsed = time.perf_counter() - start
+    assert elapsed < 0.1, elapsed
+    print(f"88,000-byte PEM scan: {elapsed:.6f}s")
     value = "a" * 80000
     start = time.perf_counter()
     assert scrub(value) == value

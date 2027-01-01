@@ -12,11 +12,10 @@ import subprocess
 import sys
 
 MARK = "OUROS_VAULT_SCRUBBED"
-PEM = re.compile(r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 _-]*PRIVATE KEY-----|\Z)", re.S)
 URL = re.compile(r"""(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]*+://)([^\s"'<>]*)""")
 HOST = re.compile(r"[^/@]+(?:/|$)")
-TOKEN = re.compile(r"(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
-KEY = re.compile(r"""([\w-]+)\\?["']?([ \t]*)(:=|=>|=|:)?""")
+TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
+KEY = re.compile(r"""([\w-]+)\\?["']?\]?([ \t]*)(:=|=>|=|:)?""")
 SECRET = re.compile(r"password|passwd|secret|token|api[-_]?key|private[-_]?key|authorization", re.I)
 COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
 
@@ -29,31 +28,98 @@ def redact_url(match):
     return match[0]
 
 
+def pem_marker(text, prefix, cursor):
+    suffix = "PRIVATE KEY-----"
+    while (start := text.find(prefix, cursor)) >= 0:
+        header = start + len(prefix)
+        end = header
+        while end < len(text) and text[end] in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-":
+            end += 1
+        marker = text.find(suffix, header, end)
+        if marker >= 0:
+            # Repeated prefixes can share one run of header characters.
+            return text.rfind(prefix, start, marker), marker + len(suffix)
+        cursor = end
+    return None
+
+
+def redact_pem(text):
+    parts = []
+    cursor = 0
+    while (begin := pem_marker(text, "-----BEGIN ", cursor)):
+        parts.extend((text[cursor:begin[0]], MARK))
+        footer = pem_marker(text, "-----END ", begin[1])
+        cursor = footer[1] if footer else len(text)
+    return "".join(parts) + text[cursor:]
+
+
+def scan_value(value, depth, quote):
+    escaped = False
+    for index, char in enumerate(value):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (not index or value[index - 1].isspace()):
+            break
+        elif char in "[{":
+            depth += 1
+        elif char in "]}" and depth:
+            depth -= 1
+    return depth, quote, escaped
+
+
 def scrub(text):
-    text = PEM.sub(MARK, text)
+    text = redact_pem(text)
     text = TOKEN.sub(MARK, URL.sub(redact_url, text) if "://" in text else text)
     output = []
-    block = None
+    block = pending = quote = None
+    depth = 0
+    continued = False
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
         indent = len(body) - len(body.lstrip())
-        if block is not None and body.strip() and indent > block:
+        if depth or quote or continued:
+            depth, quote, continued = scan_value(body, depth, quote)
             continue
-        block = None
+        if block is not None:
+            if not body.strip() or indent > block or (indent == block and re.match(r"-\s", body.lstrip())):
+                continue
+            block = None
+        if pending and body.strip():
+            index, start, key_indent = pending
+            pending = None
+            if body.lstrip().startswith(":"):
+                previous = output[index]
+                output[index:] = [previous[:start] + MARK + previous[len(previous.rstrip("\r\n")):]]
+                value = body.lstrip()[1:]
+                if re.fullmatch(r"\s*(?:[|>][+-]?\d?)?\s*(?:#.*)?", value):
+                    block = key_indent
+                depth, quote, continued = scan_value(value, 0, None)
+                continue
         for match in KEY.finditer(body):
             key, space, operator = match.groups()
-            if not operator and not (key.startswith("--") and space):
-                continue
             if not SECRET.search(key):
                 continue
             if (operator in ("=", ":") and key.lower().endswith(("tokens", "token_count"))
                     and COUNT.fullmatch(body, match.end())):
                 continue
-            if body.rstrip().endswith((":", "|", ">")):
-                block = indent
             start = match.start()
             if start and body[start - 1] in "'\"":
                 start -= 1
+            if not operator and not (key.startswith("--") and space):
+                if start < match.start() and body.rstrip().endswith(body[start]) and match.end() == len(body):
+                    pending = len(output), start, indent
+                continue
+            value = body[match.end():]
+            if operator == ":" and re.fullmatch(r"\s*(?:[|>][+-]?\d?)?\s*(?:#.*)?", value):
+                block = indent
+            depth, quote, continued = scan_value(value, 0, None)
             line = body[:start] + MARK + line[len(body):]
             break
         output.append(line)
