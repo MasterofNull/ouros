@@ -19,7 +19,9 @@ class Crawl(unittest.TestCase):
         handler = spider.HealthSpider.__new__(spider.HealthSpider)
         with tempfile.TemporaryDirectory() as directory, patch.object(spider, "_emit_event"), patch.object(
             spider, "push", return_value=False
-        ) as push:
+        ) as push, patch.object(spider, "_trigger_alert_to_drop"), patch.object(
+            spider, "_build_alert_remediation_meta", return_value={}
+        ):
             cases = [
                 (lambda: spider._apparmor_denials_probe_state(Path(directory) / "cursor"),
                  'apparmor="DENIED" profile=test\napparmor="DENIED" profile=other', "AppArmor denials detected",
@@ -47,7 +49,11 @@ class Crawl(unittest.TestCase):
             ]) as run:
                 state, alerts = spider._apparmor_denials_probe_state(path)
                 self.assertEqual((state, alerts[0]["type"]), ("unhealthy", "apparmor_denials"))
-                self.assertIn("--since", run.call_args.args[0])
+                command = run.call_args.args[0]
+                self.assertIn("--since", command)
+                self.assertIn("_TRANSPORT=audit", command)
+                self.assertIn("_TRANSPORT=kernel", command)
+                self.assertNotIn("-k", command)
                 self.assertEqual(spider._apparmor_denials_probe_state(path), ("healthy", []))
                 self.assertEqual(run.call_args.args[0][-2:], ["--after-cursor", "first"])
                 self.assertEqual(path.read_text(), "second")

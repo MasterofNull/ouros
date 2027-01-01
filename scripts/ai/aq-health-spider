@@ -1096,7 +1096,7 @@ def _apparmor_denials_probe_state(cursor_file=None):
     path = cursor_file or _PROBE_STREAKS_PATH.with_name("apparmor.cursor")
     try:
         start = ["--after-cursor", path.read_text().strip()] if path.exists() else ["--since", "15 minutes ago"]
-        output = _host_output(["journalctl", "--no-pager", "--show-cursor", "-k", *start])
+        output = _host_output(["journalctl", "--no-pager", "--show-cursor", "_TRANSPORT=audit", "+", "_TRANSPORT=kernel", *start])
         if output is None:
             return "unknown", []
         lines = output.splitlines()
