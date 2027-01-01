@@ -1,6 +1,33 @@
 # FIX-DASHBOARD-WARMUP-CACHE-1
 
-## python3 scripts/testing/test-dashboard-warmup-cache.py
+## Objective
+
+Reduce duplicate PM projections and shorten failed health cache lifetime.
+
+## Workflow/Session IDs
+
+FIX-DASHBOARD-WARMUP-CACHE-1 / codex-20270101-110538-63q5u1
+
+## Delegation Decision
+
+One delegated implementation slice with local validation.
+
+## Commands Executed
+
+- `python3 scripts/testing/test-dashboard-warmup-cache.py`
+- `python3 scripts/testing/test-pm-mtime-cache-and-per-model-avail.py`
+- `python3 scripts/testing/test-dashboard-layered-health-precedence.py`
+- `python3 scripts/testing/test-sota-dev-tracker.py`
+- `python3 -m py_compile dashboard/backend/api/routes/health.py dashboard/backend/api/routes/pm.py scripts/testing/test-dashboard-warmup-cache.py`
+- `bash scripts/governance/tier0.d/check-ci-test-coverage.sh`
+- `bash scripts/governance/tier0.d/check-activation-manifest.sh`
+- `bash scripts/testing/check-harness-first-static-gates.sh`
+- `bash scripts/governance/check-script-header-standards.sh --changed --base origin/main --head HEAD`
+- `bash scripts/governance/tier0.d/check-contracts.sh --ci`
+
+## Validation Evidence
+
+### python3 scripts/testing/test-dashboard-warmup-cache.py
 
 Exit 0
 
@@ -12,7 +39,7 @@ Ran 3 tests in 0.024s
 OK
 ```
 
-## python3 scripts/testing/test-pm-mtime-cache-and-per-model-avail.py
+### python3 scripts/testing/test-pm-mtime-cache-and-per-model-avail.py
 
 Exit 0
 
@@ -24,7 +51,7 @@ Ran 4 tests in 0.868s
 OK
 ```
 
-## python3 scripts/testing/test-dashboard-layered-health-precedence.py
+### python3 scripts/testing/test-dashboard-layered-health-precedence.py
 
 Exit 0
 
@@ -36,7 +63,7 @@ Ran 1 test in 0.001s
 OK
 ```
 
-## python3 scripts/testing/test-sota-dev-tracker.py
+### python3 scripts/testing/test-sota-dev-tracker.py
 
 Exit 0
 
@@ -48,14 +75,14 @@ Ran 9 tests in 1.289s
 OK
 ```
 
-## python3 -m py_compile dashboard/backend/api/routes/health.py dashboard/backend/api/routes/pm.py scripts/testing/test-dashboard-warmup-cache.py
+### python3 -m py_compile dashboard/backend/api/routes/health.py dashboard/backend/api/routes/pm.py scripts/testing/test-dashboard-warmup-cache.py
 
 Exit 0
 
 ```text
 ```
 
-## bash scripts/governance/tier0.d/check-ci-test-coverage.sh
+### bash scripts/governance/tier0.d/check-ci-test-coverage.sh
 
 Exit 0
 
@@ -63,7 +90,7 @@ Exit 0
 [tier0.d/check-ci-test-coverage] PASS (1073 tests: 990 declared, 83 exempt)
 ```
 
-## bash scripts/governance/tier0.d/check-activation-manifest.sh
+### bash scripts/governance/tier0.d/check-activation-manifest.sh
 
 Exit 0
 
@@ -91,3 +118,15 @@ Exit 0
 [activation-manifest]   unfinished: aq-decide offline retraining timer (aqDecide.train.timer)
 [activation-manifest] 58 entries, 0 fail, 0 warn
 ```
+
+## Rollback Plan
+
+Revert the dashboard slice and its evidence together.
+
+## Residual Risk
+
+The concurrency test uses a mocked projection. Service ordering is checked statically.
+
+## Hint Feedback
+
+The existing fingerprint and persisted evidence tests supplied compatibility checks.
