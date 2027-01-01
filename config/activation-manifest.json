@@ -2,6 +2,26 @@
   "schema_version": 1,
   "features": [
     {
+      "feature": "Weekly memory vault maintenance",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/ouros-vault-maintenance.nix",
+      "enable": "mySystem.memoryVault.maintenance.enable",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Opt-in per-user memory vault maintenance timer; users enable mySystem.memoryVault.maintenance.enable once their private vault clone is configured.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
       "feature": "Private factory CI runner for Ouroboros",
       "entrypoint": "nix/modules/roles/factory-runner.nix",
       "live_caller": "nix/hosts/hyperd/default.nix",
