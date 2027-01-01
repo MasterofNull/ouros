@@ -148,7 +148,14 @@ let
   mutableLogDir = cfg.deployment.mutableSpaces.aiStackLogDir;
   singleLineValue = value:
     lib.replaceStrings ["\r" "\n"] [" " " "] value;
-  mcpIntegrityBaseline = "${mutableStateDir}/mcp-source-baseline.sha256";
+  mcpServerDir = "${repoSource}/ai-stack/mcp-servers";
+  mcpIntegrityBaseline = pkgs.runCommand "ai-mcp-source-baseline.sha256" {
+    nativeBuildInputs = [pkgs.findutils];
+  } ''
+    set -o pipefail
+    find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
+    test -s "$out"
+  '';
   migrationsIni = "${toString repoSource}/ai-stack/migrations/alembic.ini";
   aidbConfig = pkgs.writeText "aidb-config.yaml" ''
     server:
@@ -2644,7 +2651,7 @@ in {
             ExecStart = "${pkgs.bash}/bin/bash ${toString repoSource}/scripts/testing/check-mcp-integrity.sh";
             SuccessExitStatus = [0];
             Environment = [
-              "MCP_SERVER_DIR=${toString repoSource}/ai-stack/mcp-servers"
+              "MCP_SERVER_DIR=${mcpServerDir}"
               "MCP_INTEGRITY_BASELINE=${mcpIntegrityBaseline}"
               "MCP_INTEGRITY_ALERT_DIR=/var/lib/ai-mcp-integrity/alerts"
             ];
@@ -2989,6 +2996,9 @@ in {
             /nix/store/**/bin/gitleaks ix,
             /nix/store/*-coreutils-*/bin/coreutils ix,
             /var/lib/ai-stack/flush/latest.json r,
+            owner /tmp/** rw,
+            /sys/class/nvme/ r,
+            @{PROC}/sys/kernel/random/uuid r,
             # Repo read (dashboard reads Python directly from repo)
             ${repoSource}/** r,
             # Python's importer lists the root itself to resolve the scripts namespace package.
@@ -3150,7 +3160,14 @@ in {
             /var/log/journal/ r,  # open
             /proc/sys/kernel/random/boot_id r,  # open
             # auto-added by apparmor-fix-agent 2026-05-30
-            /var/lib/llama-cpp/models/ r,  # open
+            /var/ r,
+            /var/lib/ r,
+            /var/lib/llama-cpp/ r,
+            /var/lib/nixos-ai-stack/ r,
+            /var/lib/llama-cpp/models/ r,
+            /var/lib/llama-cpp/models/** r,
+            /var/lib/nixos-ai-stack/model-imports/ rwk,
+            /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
             /var/lib/llama-cpp/kv-cache/ r,
             /var/lib/llama-cpp/kv-cache/** r,

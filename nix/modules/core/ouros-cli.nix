@@ -265,6 +265,7 @@ in {
 
     systemd.tmpfiles.rules = [
       "d /var/lib/ai-stack/flush 0750 ${config.mySystem.primaryUser} root -"
+      "z /var/lib/ai-stack/flush/latest.json 0644 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ouros-boot-verify 0750 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ai-stack/autonomy 0755 root root -"
       "d /var/lib/ai-stack/races 0755 root root -"
