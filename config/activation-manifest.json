@@ -4,12 +4,12 @@
     {
       "feature": "Weekly memory vault maintenance",
       "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
-      "live_caller": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
       "enable": "mySystem.memoryVault.maintenance.enable",
       "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
       "deferral": {
         "date": "2027-01-01",
-        "reason": "Opt-in per-user memory vault maintenance timer; users enable mySystem.memoryVault.maintenance.enable once their private vault clone is configured.",
+        "reason": "The weekly preview requires user opt-in and an existing checkout at maintenance.repoPath.",
         "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
         "review_by": "2027-03-01"
       },

@@ -18,6 +18,8 @@ def main():
     run("nix-instantiate", "--parse", module)
     source = module.read_text()
     assert "options.mySystem.memoryVault.maintenance.enable" in source
+    assert "./ouros-vault-maintenance.nix" in module.with_name("default.nix").read_text().split()
+    assert "unitConfig.ConditionPathIsDirectory" in source
     assert "lib.mkEnableOption" in source
     assert "systemd.user.timers.ouros-vault-maintenance" in source
     assert 'OnCalendar = "weekly"' in source
@@ -41,10 +43,14 @@ def main():
         git("worktree", "lock", base / "locked")
         run("git", "-C", base / "unmerged", "-c", "user.name=Test",
             "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "extra")
+        missing = base / "missing"
+        git("worktree", "add", "-q", "--detach", missing)
+        missing.rename(base / "moved")
+        assert "prunable" in git("worktree", "list", "--porcelain")
         command = [helper, "--repo", base / "self"]
         assert run(*command) == f"would remove {base / 'clean'}"
         assert all((base / name).exists() for name in names)
-        print("PASS dry-run preserves all worktrees")
+        print("PASS dry-run skips prunable missing worktree and preserves existing worktrees")
         assert run(*command, "--apply") == f"removed {base / 'clean'}"
         assert not (base / "clean").exists()
         assert all((base / name).exists() for name in names[:-1])

@@ -4,7 +4,7 @@ Track the weekly opt-in vault timer and verify post-merge worktree cleanup.
 
 ## Workflow/Session IDs
 
-VAULT-OFFLOAD-2 · codex-20270101-150642-dpm99d
+VAULT-OFFLOAD-2 · codex-20270101-150642-dpm99d · codex-20270101-154841-ng4k5b
 
 ## Delegation Decision
 
@@ -12,16 +12,17 @@ The delegate owns the manifest, evidence and commit. Activation depends on user 
 
 ## Commands Executed
 
+- `alejandra -c nix/modules/services/default.nix nix/modules/services/ouros-vault-maintenance.nix`
 - `python3 scripts/testing/test-vault-offload-maintenance.py`
 - `python3 scripts/governance/ouros-preflight --json`
 
 ## Validation Evidence
 
-Maintenance test exited 0.
+Alejandra passed both modules. The maintenance test exited 0 and checked the services import and directory condition.
 
 ```text
 PASS Nix parse and weekly opt-in timer
-PASS dry-run preserves all worktrees
+PASS dry-run skips prunable missing worktree and preserves existing worktrees
 PASS apply removes only clean merged detached worktree
 ```
 
@@ -38,7 +39,7 @@ Disable mySystem.memoryVault.maintenance.enable and revert the manifest entry. U
 
 ## Residual Risk
 
-The private clone and live timer require user setup. Review by 2027-03-01.
+The weekly preview requires opt-in and an existing checkout at mySystem.memoryVault.maintenance.repoPath. Review by 2027-03-01.
 
 ## Hint Feedback
 
