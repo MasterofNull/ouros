@@ -13635,7 +13635,9 @@ if (typeof window !== "undefined") {
 document.addEventListener("keydown", (e) => {
   // Ignore hotkeys when typing in inputs or textareas
   if (document.getElementById("ouros-forensics-drawer")?.open ||
-      document.activeElement.closest("input,textarea,select,button,[role=tab],[role=button],[contenteditable=true]")) return;
+      document.activeElement.closest("input,textarea,select,[contenteditable=true]")) return;
+  if ((e.code === "Space" || e.key === "Enter") &&
+      document.activeElement.closest("button,a[href],[role=tab],[role=button],[role=link]")) return;
   if (e.code === "Space") {
     e.preventDefault();
     toggleGlobalPauseUI();
@@ -13689,9 +13691,8 @@ document.addEventListener("DOMContentLoaded", () => {
   get("close").onclick = () => drawer.close();
   get("copy").onclick = async () => {
     try {
-      const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(get("json").textContent)));
-      await navigator.clipboard.writeText("printf %s " + encoded + " | base64 -d | python3 -m json.tool");
-      get("result").textContent = "JSON replay command copied";
+      await navigator.clipboard.writeText(get("json").textContent);
+      get("result").textContent = "Event JSON copied";
     } catch {
       get("result").textContent = "Copy failed";
     }

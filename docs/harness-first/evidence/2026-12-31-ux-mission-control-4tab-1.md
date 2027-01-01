@@ -21,6 +21,37 @@ Bounded review fixes with orchestrator integration.
 `bash scripts/governance/tier0.d/check-activation-manifest.sh`
 
 ## Validation Evidence
+Navigation test on `git show 8281fb036:dashboard.html` (panel-overview), followed by the suite on HEAD.
+
+```text
+F
+======================================================================
+FAIL: test_navigation (<run_path>.MissionControl.test_navigation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "scripts/testing/test-ux-mission-control-4tab.py", line 37, in test_navigation
+    self.assertEqual(sorted(nested), [], "Controls inside a panel")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['dialog', 'nav'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'dialog'
+
+- ['dialog', 'nav']
++ [] : Controls inside a panel
+
+----------------------------------------------------------------------
+Ran 1 test in 0.038s
+
+FAILED (failures=1)
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.158s
+
+OK
+```
+
 ```text
 node --check exited 0
 Ran 3 tests in 0.123s

@@ -13,23 +13,28 @@ class MissionControl(unittest.TestCase):
     def test_navigation(self):
         html = (ROOT / "dashboard.html").read_text()
         found = set()
-        panels = []
+        stack = []
+        nested = set()
+        void = set("area base br col embed hr img input link meta param source track wbr".split())
 
         class Parser(HTMLParser):
             def handle_starttag(self, tag, attrs):
                 attrs = dict(attrs)
-                if "panel" in attrs.get("class", "").split():
-                    panels.append(tag)
+                if tag not in void:
+                    stack.append((tag, "panel" in attrs.get("class", "").split()))
                 if attrs.get("aria-label") == "Mission Control" or attrs.get("id") == "ouros-forensics-drawer":
-                    self_test.assertFalse(panels)
+                    if any(is_panel for _, is_panel in stack):
+                        nested.add(tag)
                     found.add(tag)
 
             def handle_endtag(self, tag):
-                if panels and panels[-1] == tag:
-                    panels.pop()
+                for index in range(len(stack) - 1, -1, -1):
+                    if stack[index][0] == tag:
+                        del stack[index:]
+                        break
 
-        self_test = self
         Parser().feed(html)
+        self.assertEqual(sorted(nested), [], "Controls inside a panel")
         self.assertEqual(found, {"nav", "dialog"})
         self.assertEqual(re.findall(r'data-ouros-tab="([^"]+)"[^>]*>([^<]+)', html), [
             ("topology", "Mission Control"),
