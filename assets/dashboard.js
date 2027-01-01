@@ -13625,7 +13625,8 @@ if (typeof window !== "undefined") {
 // Global hotkeys for operator cockpit
 document.addEventListener("keydown", (e) => {
   // Ignore hotkeys when typing in inputs or textareas
-  if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (document.getElementById("ouros-forensics-drawer")?.open ||
+      document.activeElement.closest("input,textarea,select,button,[role=tab],[role=button],[contenteditable=true]")) return;
   if (e.code === "Space") {
     e.preventDefault();
     toggleGlobalPauseUI();
@@ -13634,4 +13635,62 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "s" || e.key === "S") {
     steerAgentUI("orchestrator");
   }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  const get = id => document.getElementById("ouros-" + id);
+  const drawer = get("forensics-drawer");
+  if (!drawer) return;
+  const tabs = [...document.querySelectorAll("[data-ouros-tab]")];
+  const lenses = { topology: "overview", security: "security", tools: "intelligence", queue: "operations" };
+  function select(tab) {
+    setLens(lenses[tab.dataset.ourosTab]);
+  }
+  tabs.forEach(tab => tab.onclick = () => select(tab));
+  document.addEventListener("keydown", event => {
+    if (drawer.open || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+        event.target.isContentEditable || event.target.closest("input,textarea,select")) return;
+    if (/^[1-4]$/.test(event.key)) select(tabs[Number(event.key) - 1]);
+  });
+  let latest;
+  function eventTime(value) {
+    const time = value?.timestamp ?? value?.ts;
+    return typeof time === "number" ? time : Date.parse(time);
+  }
+  function freshness() {
+    const age = Date.now() - eventTime(latest);
+    get("freshness").textContent = age >= 0 ? "Last event " + Math.floor(age / 1000) + "s ago" : "Event time unknown";
+  }
+  window._subscribeAgentState?.(event => {
+    if (event.path !== "agent_events[-1]" || !event.value) return;
+    if (Number.isFinite(eventTime(latest)) && !(eventTime(event.value) > eventTime(latest))) return;
+    latest = event.value;
+    get("open").disabled = false;
+    freshness();
+  }, { replay: true });
+  setInterval(freshness, 1000);
+  get("open").onclick = () => {
+    get("json").textContent = JSON.stringify(latest, null, 2);
+    get("ancestry").textContent = JSON.stringify(latest.ancestry ?? latest.process_ancestry ??
+      (latest.pid ? { ppid: latest.ppid, pid: latest.pid } : "Unavailable"), null, 2);
+    get("result").textContent = "";
+    drawer.showModal();
+  };
+  get("close").onclick = () => drawer.close();
+  get("copy").onclick = async () => {
+    try {
+      const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(get("json").textContent)));
+      await navigator.clipboard.writeText("printf %s " + encoded + " | base64 -d | python3 -m json.tool");
+      get("result").textContent = "JSON replay command copied";
+    } catch {
+      get("result").textContent = "Copy failed";
+    }
+  };
+  get("export").onclick = () => {
+    const link = document.createElement("a");
+    link.download = "forensics.json";
+    link.href = URL.createObjectURL(new Blob([get("json").textContent], { type: "application/json" }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
 });
