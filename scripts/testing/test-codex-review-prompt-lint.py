@@ -13,7 +13,7 @@ class ReviewPromptLint(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         with tempfile.TemporaryDirectory(dir=root / ".agents/delegation") as directory:
             prompt = Path(directory) / "prompt-codex-review.md"
-            prompt.write_text("Independent review. Check the diff for regressions.\n")
+            prompt.write_text("Independent review. Check the diff for regressions.\n" * 9)
 
             def run(role):
                 return subprocess.run(
@@ -21,7 +21,7 @@ class ReviewPromptLint(unittest.TestCase):
                      "--mode", "edit" if role == "implement" else "safe",
                      "--print-prompt", "--prompt-file", prompt],
                     cwd=root, capture_output=True, text=True,
-                    env=dict(os.environ, AQ_DELEGATION_DIR=directory, AQ_BRIEF_LINT="1"),
+                    env=dict(os.environ, AQ_DELEGATION_DIR=directory, AQ_BRIEF_LINT_FAIL_FROM="2020-01-01"),
                 )
 
             review = run("review")
