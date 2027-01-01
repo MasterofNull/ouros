@@ -66,7 +66,7 @@ Ran 6 tests in 1.313s
 
 OK
 ~~~
- 
+
 ## R4 verification on 1cc982138 with fixture changes
 
 ### python3 scripts/testing/test-aq-update.py (exit 0)
