@@ -1203,7 +1203,9 @@
         "scripts/testing/test-ouros-model-verify.py",
         ".github/workflows/codeql.yml",
         "scripts/testing/test-codeql-workflow.py",
-        "scripts/testing/test-phase0-obs-fixes.py"
+        "scripts/testing/test-phase0-obs-fixes.py",
+        "scripts/testing/test-mcp-integrity-declarative.py",
+        "scripts/testing/check-mcp-integrity.sh"
       ],
       "needs": [
         "python3",
@@ -1373,7 +1375,8 @@
         "scripts/testing/test-aq-model-adopt-weight-gate.py",
         "scripts/testing/test-ouros-model-verify.py",
         "scripts/testing/test-codeql-workflow.py",
-        "scripts/testing/test-phase0-obs-fixes.py"
+        "scripts/testing/test-phase0-obs-fixes.py",
+        "scripts/testing/test-mcp-integrity-declarative.py"
       ]
     },
     {
