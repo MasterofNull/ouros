@@ -13,7 +13,9 @@ for item in ("Quick Start &amp; Onboarding", "CLI &amp; Tools Reference",
              "Model Onboarding", "Intelligence (Model Lifecycle)", "/v1/models", "tabular-nums"):
     assert item in page, item
 assert page.count('type="checkbox"') == 3
-assert not re.search(r'(?i)https?://(?!127[.]0[.]0[.]1:)|telemetry|<script[^>]+src=', page)
+local_palette = '<script defer src="/assets/ouros-command-palette.js"></script>'
+assert page.count(local_palette) == 1
+assert not re.search(r'(?i)https?://(?!127[.]0[.]0[.]1:)|telemetry|<script[^>]+src=', page.replace(local_palette, ''))
 root = Path(__file__).resolve().parents[2]
 handler = Mock(path="/", command="GET")
 with patch.dict(os.environ, DASHBOARD_PORT="19001", LLAMA_PORT="19002"):
