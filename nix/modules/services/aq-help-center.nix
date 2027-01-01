@@ -26,7 +26,7 @@ in {
       wantedBy = ["multi-user.target"];
       after = ["network.target"];
       environment = {
-        DASHBOARD_PORT = toString ports.commandCenterFrontend;
+        DASHBOARD_PORT = toString ports.commandCenterApi;
         LLAMA_PORT = toString ports.llamaCpp;
       };
       serviceConfig = {

@@ -24,7 +24,7 @@ assert "__DASH__" not in html and "__MODEL__" not in html
 panel = re.search(r"byId\('manager'\).href = '[^']+#([\w-]+)'", html).group(1)
 assert re.search(fr"""id=["']panel-{panel}["']""", (root / "dashboard.html").read_text()), panel
 unit = (root / "nix/modules/services/aq-help-center.nix").read_text()
-assert 'DASHBOARD_PORT = toString ports.commandCenterFrontend;' in unit
+assert 'DASHBOARD_PORT = toString ports.commandCenterApi;' in unit
 assert 'LLAMA_PORT = toString ports.llamaCpp;' in unit
 failure = page.split("for (const doc of data.results)", 1)[1].split("} catch {", 1)[1].split("};", 1)[0]
 assert "results.append(status)" in failure and "status.textContent" in failure
