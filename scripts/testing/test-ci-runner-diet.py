@@ -10,18 +10,15 @@ import yaml
 def main():
     root = Path(__file__).resolve().parents[2]
     required = set(json.loads((root / "config/required-checks.json").read_text())["required"])
-    domains = {
-        "memory-benchmarks": {"ai-stack/**", "scripts/ai/**"},
-        "confine-tests": {"scripts/security/**", "nix/modules/security/**"},
-        "harness-sdk-release": {"ai-stack/sdk/**", "packages/**", "sdk/**"},
-    }
+    domains = ("memory-benchmarks", "confine-tests", "harness-sdk-release")
     skipped = found = 0
     for name in ("test", "security", *domains):
         path = Path(".github/workflows") / f"{name}.yml"
         workflow = yaml.safe_load((root / path).read_text())
         events = workflow.get("on", workflow.get(True))
         if name in domains:
-            assert events["pull_request"].get("paths"), path
+            paths = events["pull_request"].get("paths") or []
+            assert paths and str(path) in paths, path
             continue
         assert {"merge_group", "pull_request"} <= events.keys(), path
         jobs = workflow["jobs"]
