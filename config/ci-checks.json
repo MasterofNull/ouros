@@ -971,6 +971,7 @@
         "scripts/ai/aq-replay-run",
         "nix/modules/core/ouros-cli.nix",
         "scripts/testing/test-codex-review-prompt-lint.py",
+        "scripts/testing/test-gemini-review-lint.py",
         "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
@@ -1242,6 +1243,7 @@
       "tests": [
         "scripts/testing/test-consol-ai-workflow.py",
         "scripts/testing/test-codex-review-prompt-lint.py",
+        "scripts/testing/test-gemini-review-lint.py",
         "scripts/testing/test-supply-chain-hardening.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-ouros-checkpoint.py",
