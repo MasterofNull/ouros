@@ -1,31 +1,38 @@
 ## Objective
 
-Share dark tokens and keyboard navigation across both centers.
+Unify Command Center and Help Center design tokens, shared command palette asset, and dialog keyboard isolation across Ouros web interfaces while addressing all round-1 review findings.
 
-## Scope
+## Workflow/Session IDs
 
-Command Center filters visible controls. Help Center uses its search dialog and serves both assets locally.
+UX-DESIGN-TOKENS-1 R2 · codex-20261231-233615-qoxnfz
 
-## Verification
+## Delegation Decision
 
-Both Python checks exited 0. test-ux-design-tokens.py verified shared assets, both handler responses and dashboard hotkeys. test-aq-help-center-sota.py passed two tests. Node syntax, Python compilation and both governance scripts passed.
+Bounded UI/asset/test implementation delegated to Codex in an isolated worktree; independent review and landing owned by the orchestrator.
 
-## Findings
+## Commands Executed
 
-Dialog keystrokes reached global shortcuts. The frontend test expected inline shortcut code.
+- `python3 scripts/testing/test-ux-design-tokens.py`
+- `python3 scripts/testing/test-aq-help-center-sota.py`
+- `node --check assets/ouros-command-palette.js && node --check assets/dashboard.js`
+- `python3 -m py_compile scripts/testing/test-aq-help-center-sota.py`
+- `bash scripts/governance/repo-structure-lint.sh && bash scripts/governance/check-script-header-standards.sh`
 
-## Changes
+## Validation Evidence
 
-The palette stops propagation and dashboard shortcuts check for open dialogs. Removed unused helpers and duplicate CI path.
+- `test-ux-design-tokens.py`: PASS (shared CSS tokens, live Help Center `/assets/ouros-tokens.css` and `/assets/ouros-command-palette.js` handler routes, and dashboard dialog hotkey isolation).
+- `test-aq-help-center-sota.py`: 2/2 OK (verified shared `/assets/ouros-command-palette.js` script tag and Ctrl/Cmd+K shortcut).
+- `node --check` on both JS files, `py_compile`, `repo-structure-lint.sh`, and `check-script-header-standards.sh`: all exit 0.
+- `config/ci-checks.json`: deduplicated `scripts/ai/aq-help-center` entry; 111 unique check IDs, 0 duplicates.
 
-## CI
+## Rollback Plan
 
-111 unique check IDs with zero duplicates.
+Revert the slice commit to restore the prior inline Help Center shortcut and previous dashboard keydown handler without affecting backend APIs.
 
-## Limitations
+## Residual Risk
 
-The hotkey test uses a simulated document. Browser interaction remains unverified.
+Keyboard isolation is verified via deterministic simulated DOM tests rather than a headless browser; manual browser verification runs during the next live dashboard check.
 
-## Rollback
+## Hint Feedback
 
-Revert the slice together to restore the previous keyboard behavior and asset references.
+When moving inline shortcuts into a shared asset, update all existing SOTA template assertions (`test-aq-help-center-sota.py`) and guard global dashboard keydown handlers against open `[role="dialog"]` overlays.
