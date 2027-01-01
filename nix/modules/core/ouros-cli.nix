@@ -13,6 +13,12 @@
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-preflight" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="${lib.makeBinPath [pkgs.python3 pkgs.git pkgs.bash]}:\$PATH"
+      exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
+      EOF
+      chmod +x "$out/bin/ouros-preflight"
       makeWrapper ${pkgs.python3}/bin/python3 "$out/bin/ouros-vault-offload" \
         --add-flags "${../../../scripts/ai/ouros-vault-offload}" \
         --prefix PATH : ${lib.makeBinPath [pkgs.git pkgs.zstd pkgs.python3]}
