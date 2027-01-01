@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Exercise the filtered source with a temporary repository."""
 import json
 import shutil
