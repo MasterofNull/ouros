@@ -1888,7 +1888,12 @@ in {
           pkgs.findutils
           pkgs.jq
           pkgs.nodejs
-          pkgs.pip-audit
+          (pkgs.pip-audit.overridePythonAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace pyproject.toml \
+                --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2,<5'
+            '';
+          }))
           pkgs.python3
           pkgs.rage
           pkgs.sops
