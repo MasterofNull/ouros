@@ -11,6 +11,8 @@
     version = "1.0.0";
     dontUnpack = true;
     installPhase = ''
+      install -m 0755 ${../../../scripts/governance/ouros-merge-train} "$out/bin/ouros-merge-train"
+      patchShebangs "$out/bin/ouros-merge-train"
       mkdir -p "$out/bin" "$out/share/ouros"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
