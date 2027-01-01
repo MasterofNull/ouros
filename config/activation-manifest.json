@@ -474,7 +474,7 @@
       "entrypoint": "scripts/ai/aq-worktree-gc",
       "live_caller": "nix/modules/roles/ai-stack.nix",
       "enable": null,
-      "health_signal": "scripts/ai/aq-worktree-gc:run_worktree_gc",
+      "health_signal": "scripts/ai/ouros-worktree-gc:run_worktree_gc",
       "state": "live: packaged in ouros-cli.nix and scheduled weekly at idle priority via ai-worktree-gc.timer.",
       "observed_by": "systemctl status ai-worktree-gc.timer; aq-worktree-gc --dry-run --json",
       "consumers": [
@@ -592,7 +592,7 @@
     {
       "feature": "Cryptographic FIDO2 / Ed25519 owner sign-off (aq-owner-sign + dev_tracker.verify_owner_signature)",
       "entrypoint": "scripts/security/aq-owner-sign",
-      "live_caller": "scripts/ai/aq-dev-tracker",
+      "live_caller": "scripts/ai/ouros-dev-tracker",
       "enable": null,
       "health_signal": "scripts/security/aq-owner-sign:verify_payload",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true) using upstream OpenSSH ssh-keygen -Y sign/verify (hardware FIDO2 sk-ssh-ed25519@openssh.com and ssh-ed25519) with fail-closed dev_tracker.verify_owner_signature integration on aq-dev-tracker accept.",
@@ -604,7 +604,7 @@
           "ref": "aq-owner-sign"
         },
         {
-          "path": "scripts/ai/aq-dev-tracker",
+          "path": "scripts/ai/ouros-dev-tracker",
           "kind": "caller",
           "ref": "aq-owner-sign"
         }
