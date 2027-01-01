@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Verify weekly vault maintenance and post-merge worktree cleanup."""
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory

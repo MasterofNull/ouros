@@ -25,13 +25,12 @@ PASS dry-run preserves all worktrees
 PASS apply removes only clean merged detached worktree
 ```
 
-Preflight exited 1. Output excerpts
+Preflight exited 0.
 
-```text
-{"ok": false
-FAIL scripts/testing/test-vault-offload-maintenance.py: missing purpose comment/docstring in first 8 lines"]}}
-
+```json
+{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
 ```
+
 
 ## Rollback Plan
 
