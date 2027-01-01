@@ -1,0 +1,1128 @@
+{
+  "max_units": 187,
+  "schema_version": 1,
+  "units": {
+    "activation-auto-revert.service": {
+      "consolidation_target": null,
+      "domain": "activation",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "activation-auto-revert.timer": {
+      "consolidation_target": null,
+      "domain": "activation",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "agent-reap.service": {
+      "consolidation_target": null,
+      "domain": "agent",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "agent-reap.timer": {
+      "consolidation_target": null,
+      "domain": "agent",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-active-defense-alert-forwarder.path": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-active-defense-alert-forwarder.service": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-active-defense-monitor.service": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-active-defense-monitor.timer": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-aidb-reindex.service": {
+      "consolidation_target": null,
+      "domain": "aidb",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-aidb-reindex.timer": {
+      "consolidation_target": null,
+      "domain": "aidb",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-aidb.service": {
+      "consolidation_target": null,
+      "domain": "aidb",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-aider-wrapper.service": {
+      "consolidation_target": null,
+      "domain": "aider",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-amdgpu-metrics-exporter.service": {
+      "consolidation_target": null,
+      "domain": "amdgpu",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-amdgpu-metrics-exporter.timer": {
+      "consolidation_target": null,
+      "domain": "amdgpu",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-artex.service": {
+      "consolidation_target": null,
+      "domain": "artex",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-audit-sidecar.service": {
+      "consolidation_target": "ai-audit-sidecar.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ai-audit-sidecar"
+    },
+    "ai-auth-selftest.service": {
+      "consolidation_target": null,
+      "domain": "auth",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-auto-remediate.service": {
+      "consolidation_target": null,
+      "domain": "auto",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-auto-remediate.timer": {
+      "consolidation_target": null,
+      "domain": "auto",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-autonomous-improvement.service": {
+      "consolidation_target": null,
+      "domain": "autonomous",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-autonomous-improvement.timer": {
+      "consolidation_target": null,
+      "domain": "autonomous",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-boot-reconcile.service": {
+      "consolidation_target": null,
+      "domain": "boot",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-cache-prewarm.service": {
+      "consolidation_target": null,
+      "domain": "cache",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-cache-prewarm.timer": {
+      "consolidation_target": null,
+      "domain": "cache",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-capability-audit.service": {
+      "consolidation_target": null,
+      "domain": "capability",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-capability-audit.timer": {
+      "consolidation_target": null,
+      "domain": "capability",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-context-warmer.service": {
+      "consolidation_target": null,
+      "domain": "context",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-context-warmer.timer": {
+      "consolidation_target": null,
+      "domain": "context",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-crystallize-sessions.service": {
+      "consolidation_target": null,
+      "domain": "crystallize",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-crystallize-sessions.timer": {
+      "consolidation_target": null,
+      "domain": "crystallize",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-drop-daemon.service": {
+      "consolidation_target": null,
+      "domain": "drop",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-factory-runner.service": {
+      "consolidation_target": null,
+      "domain": "factory",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-frontier-scan.service": {
+      "consolidation_target": null,
+      "domain": "frontier",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-frontier-scan.timer": {
+      "consolidation_target": null,
+      "domain": "frontier",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-gap-auto-remediate.service": {
+      "consolidation_target": null,
+      "domain": "gap",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-gap-auto-remediate.timer": {
+      "consolidation_target": null,
+      "domain": "gap",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-gap-import.service": {
+      "consolidation_target": null,
+      "domain": "gap",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-gap-import.timer": {
+      "consolidation_target": null,
+      "domain": "gap",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-headroom-proxy.service": {
+      "consolidation_target": null,
+      "domain": "headroom",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-health-spider.service": {
+      "consolidation_target": "ouros-healthd.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-healthd"
+    },
+    "ai-hybrid-coordinator.service": {
+      "consolidation_target": null,
+      "domain": "hybrid",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-import-agent-instructions.service": {
+      "consolidation_target": null,
+      "domain": "import",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-import-agent-instructions.timer": {
+      "consolidation_target": null,
+      "domain": "import",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-journal-retention.service": {
+      "consolidation_target": null,
+      "domain": "journal",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-journal-retention.timer": {
+      "consolidation_target": null,
+      "domain": "journal",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-litellm.service": {
+      "consolidation_target": null,
+      "domain": "litellm",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-local-model-access.service": {
+      "consolidation_target": null,
+      "domain": "local",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-local-training-loop.service": {
+      "consolidation_target": null,
+      "domain": "local",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-local-training-loop.timer": {
+      "consolidation_target": null,
+      "domain": "local",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-maintenance-brief.service": {
+      "consolidation_target": null,
+      "domain": "maintenance",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-maintenance-brief.timer": {
+      "consolidation_target": null,
+      "domain": "maintenance",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-mcp-integrity-check.service": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-mcp-integrity-check.timer": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-mcp-process-watch.service": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-mcp-process-watch.timer": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-model-import-publish.path": {
+      "consolidation_target": null,
+      "domain": "model",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-model-import-publish.service": {
+      "consolidation_target": null,
+      "domain": "model",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-mutable-path-bootstrap.service": {
+      "consolidation_target": null,
+      "domain": "mutable",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-nats.service": {
+      "consolidation_target": null,
+      "domain": "nats",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-nixos-docs.service": {
+      "consolidation_target": null,
+      "domain": "nixos",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-notify-rsi-watch.service": {
+      "consolidation_target": null,
+      "domain": "notify",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-notify-rsi-watch.timer": {
+      "consolidation_target": null,
+      "domain": "notify",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-npm-security-monitor.service": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-npm-security-monitor.timer": {
+      "consolidation_target": "ouros-security-watch.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-security-watch"
+    },
+    "ai-oncalld.service": {
+      "consolidation_target": "ouros-healthd.service",
+      "domain": "monitoring",
+      "grandfathered": true,
+      "trust_boundary": "ouros-healthd"
+    },
+    "ai-openclaw.service": {
+      "consolidation_target": null,
+      "domain": "openclaw",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-optimizer-overrides-reload.path": {
+      "consolidation_target": null,
+      "domain": "optimizer",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-optimizer-overrides-reload.service": {
+      "consolidation_target": null,
+      "domain": "optimizer",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-optimizer.service": {
+      "consolidation_target": null,
+      "domain": "optimizer",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-optimizer.timer": {
+      "consolidation_target": null,
+      "domain": "optimizer",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-otel-collector.service": {
+      "consolidation_target": null,
+      "domain": "otel",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-pgvector-bootstrap.service": {
+      "consolidation_target": null,
+      "domain": "pgvector",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-post-deploy-converge.service": {
+      "consolidation_target": null,
+      "domain": "post",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-post-deploy-converge.timer": {
+      "consolidation_target": null,
+      "domain": "post",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prompt-eval.service": {
+      "consolidation_target": null,
+      "domain": "prompt",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prompt-eval.timer": {
+      "consolidation_target": null,
+      "domain": "prompt",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prsi-orchestrator.service": {
+      "consolidation_target": null,
+      "domain": "prsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prsi-orchestrator.timer": {
+      "consolidation_target": null,
+      "domain": "prsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prsi-rsi-dispatch.path": {
+      "consolidation_target": null,
+      "domain": "prsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prsi-rsi-dispatch.service": {
+      "consolidation_target": null,
+      "domain": "prsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-prsi-rsi-dispatch.timer": {
+      "consolidation_target": null,
+      "domain": "prsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-ralph-wiggum.service": {
+      "consolidation_target": null,
+      "domain": "ralph",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-rsi-sweep.service": {
+      "consolidation_target": null,
+      "domain": "rsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-rsi-sweep.timer": {
+      "consolidation_target": null,
+      "domain": "rsi",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-security-audit.service": {
+      "consolidation_target": null,
+      "domain": "security",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-security-audit.timer": {
+      "consolidation_target": null,
+      "domain": "security",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-ssh-tarpit.service": {
+      "consolidation_target": null,
+      "domain": "ssh",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-stack-health-monitor.service": {
+      "consolidation_target": null,
+      "domain": "stack",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-stack-health-monitor.timer": {
+      "consolidation_target": null,
+      "domain": "stack",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-switchboard.service": {
+      "consolidation_target": null,
+      "domain": "switchboard",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-sync-knowledge-sources.service": {
+      "consolidation_target": null,
+      "domain": "sync",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-sync-knowledge-sources.timer": {
+      "consolidation_target": null,
+      "domain": "sync",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-system-state.service": {
+      "consolidation_target": null,
+      "domain": "system",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-system-state.timer": {
+      "consolidation_target": null,
+      "domain": "system",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-tempo.service": {
+      "consolidation_target": null,
+      "domain": "tempo",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-temporal.service": {
+      "consolidation_target": null,
+      "domain": "temporal",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-throttler.service": {
+      "consolidation_target": null,
+      "domain": "throttler",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-training-ingest.service": {
+      "consolidation_target": null,
+      "domain": "training",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-training-ingest.timer": {
+      "consolidation_target": null,
+      "domain": "training",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-trajectory-collect.service": {
+      "consolidation_target": null,
+      "domain": "trajectory",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-trajectory-collect.timer": {
+      "consolidation_target": null,
+      "domain": "trajectory",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-voice-stt.service": {
+      "consolidation_target": null,
+      "domain": "voice",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-voice-tts.service": {
+      "consolidation_target": null,
+      "domain": "voice",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-weekly-report.service": {
+      "consolidation_target": null,
+      "domain": "weekly",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-weekly-report.timer": {
+      "consolidation_target": null,
+      "domain": "weekly",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-worktree-gc.service": {
+      "consolidation_target": null,
+      "domain": "worktree",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ai-worktree-gc.timer": {
+      "consolidation_target": null,
+      "domain": "worktree",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-activation-deployment-id.service": {
+      "consolidation_target": null,
+      "domain": "activation",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-activation-keygen.service": {
+      "consolidation_target": null,
+      "domain": "activation",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-auto-update-check.service": {
+      "consolidation_target": null,
+      "domain": "auto",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-auto-update-check.timer": {
+      "consolidation_target": null,
+      "domain": "auto",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-auto-update-run.service": {
+      "consolidation_target": null,
+      "domain": "auto",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-auto-update-run.timer": {
+      "consolidation_target": null,
+      "domain": "auto",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-c2-scheduler-context-issuer.service": {
+      "consolidation_target": null,
+      "domain": "c2",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-durable-sweeper.service": {
+      "consolidation_target": null,
+      "domain": "durable",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-durable-sweeper.timer": {
+      "consolidation_target": null,
+      "domain": "durable",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-execution-cell-runner-mirror.service": {
+      "consolidation_target": null,
+      "domain": "execution",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-execution-cell-runner-mirror.timer": {
+      "consolidation_target": null,
+      "domain": "execution",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-execution-cell-runner.service": {
+      "consolidation_target": null,
+      "domain": "execution",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-help-center.service": {
+      "consolidation_target": null,
+      "domain": "help",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-keep-awake.service": {
+      "consolidation_target": null,
+      "domain": "keep",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-lease-signing-authority.service": {
+      "consolidation_target": null,
+      "domain": "lease",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-ledger-sync.service": {
+      "consolidation_target": null,
+      "domain": "ledger",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-ledger-sync.timer": {
+      "consolidation_target": null,
+      "domain": "ledger",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-llm-speed-probe-resume.service": {
+      "consolidation_target": null,
+      "domain": "llm",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-llm-speed-probe.service": {
+      "consolidation_target": null,
+      "domain": "llm",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-llm-speed-probe.timer": {
+      "consolidation_target": null,
+      "domain": "llm",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-main-sync.service": {
+      "consolidation_target": null,
+      "domain": "main",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-main-sync.timer": {
+      "consolidation_target": null,
+      "domain": "main",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-network-policy-emergency-revert.service": {
+      "consolidation_target": null,
+      "domain": "network",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-network-policy-watchdog.service": {
+      "consolidation_target": null,
+      "domain": "network",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-network-policy-watchdog.timer": {
+      "consolidation_target": null,
+      "domain": "network",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-revocation-epoch-authority.service": {
+      "consolidation_target": null,
+      "domain": "revocation",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-sandbox-worker@.service": {
+      "consolidation_target": null,
+      "domain": "sandbox",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aq-workflow-deviation-broker.service": {
+      "consolidation_target": null,
+      "domain": "workflow",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aqos-security-credential-status.service": {
+      "consolidation_target": null,
+      "domain": "security",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "aqos-security-credential-status.timer": {
+      "consolidation_target": null,
+      "domain": "security",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "audit-rules-nixos.service": {
+      "consolidation_target": null,
+      "domain": "audit",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "battery-charge-thresholds.service": {
+      "consolidation_target": null,
+      "domain": "battery",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "bluetooth.service": {
+      "consolidation_target": null,
+      "domain": "bluetooth",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "command-center-dashboard-api.service": {
+      "consolidation_target": null,
+      "domain": "command",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "cosmic-battery-bridge.service": {
+      "consolidation_target": null,
+      "domain": "cosmic",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "cosmic-greeter-config-seed.service": {
+      "consolidation_target": null,
+      "domain": "cosmic",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "cpu-governor-amd.service": {
+      "consolidation_target": null,
+      "domain": "cpu",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "crowdsec-firewall-bouncer-key-sync.service": {
+      "consolidation_target": null,
+      "domain": "crowdsec",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "crowdsec-firewall-bouncer.service": {
+      "consolidation_target": null,
+      "domain": "crowdsec",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "crowdsec.service": {
+      "consolidation_target": null,
+      "domain": "crowdsec",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "data-retention.service": {
+      "consolidation_target": null,
+      "domain": "data",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "data-retention.timer": {
+      "consolidation_target": null,
+      "domain": "data",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "deploy-guardrail-alert@.service": {
+      "consolidation_target": null,
+      "domain": "deploy",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "disk-health-monitor.service": {
+      "consolidation_target": null,
+      "domain": "disk",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "disk-health-monitor.timer": {
+      "consolidation_target": null,
+      "domain": "disk",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "fast-lane-staleness-check.service": {
+      "consolidation_target": null,
+      "domain": "fast",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "fast-lane-staleness-check.timer": {
+      "consolidation_target": null,
+      "domain": "fast",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "fs-integrity-monitor.service": {
+      "consolidation_target": null,
+      "domain": "fs",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "fs-integrity-monitor.timer": {
+      "consolidation_target": null,
+      "domain": "fs",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "kernel-cve-scan.service": {
+      "consolidation_target": null,
+      "domain": "kernel",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-aqdecide.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-embed-model-fetch.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-embed.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-kv-warm.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-model-fetch.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-resume.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-small-resident-model-fetch.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-small-resident-model-fetch.timer": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp-small-resident.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "llama-cpp.service": {
+      "consolidation_target": null,
+      "domain": "llama",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "lore-sync.service": {
+      "consolidation_target": null,
+      "domain": "lore",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "lore-sync.timer": {
+      "consolidation_target": null,
+      "domain": "lore",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "meta-optimization-analysis.service": {
+      "consolidation_target": null,
+      "domain": "meta",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "meta-optimization-analysis.timer": {
+      "consolidation_target": null,
+      "domain": "meta",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "meta-optimization-applier.service": {
+      "consolidation_target": null,
+      "domain": "meta",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "meta-optimization-validator.service": {
+      "consolidation_target": null,
+      "domain": "meta",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "meta-optimization-validator.timer": {
+      "consolidation_target": null,
+      "domain": "meta",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "nftables.service": {
+      "consolidation_target": null,
+      "domain": "nftables",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "nvd-sync.service": {
+      "consolidation_target": null,
+      "domain": "nvd",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "nvd-sync.timer": {
+      "consolidation_target": null,
+      "domain": "nvd",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ouros-battery-care.service": {
+      "consolidation_target": null,
+      "domain": "battery",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "ouros-boot-verify.service": {
+      "consolidation_target": null,
+      "domain": "boot",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "postgresql-setup.service": {
+      "consolidation_target": null,
+      "domain": "postgresql",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "postgresql.service": {
+      "consolidation_target": null,
+      "domain": "postgresql",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "power-policy-apply.service": {
+      "consolidation_target": null,
+      "domain": "power",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "qdrant-scratch-gc.service": {
+      "consolidation_target": null,
+      "domain": "qdrant",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "qdrant-scratch-gc.timer": {
+      "consolidation_target": null,
+      "domain": "qdrant",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "qdrant.service": {
+      "consolidation_target": null,
+      "domain": "qdrant",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "redis-mcp.service": {
+      "consolidation_target": null,
+      "domain": "redis",
+      "grandfathered": true,
+      "trust_boundary": null
+    },
+    "tetragon.service": {
+      "consolidation_target": null,
+      "domain": "tetragon",
+      "grandfathered": true,
+      "trust_boundary": null
+    }
+  }
+}
