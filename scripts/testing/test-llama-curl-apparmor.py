@@ -17,8 +17,8 @@ class CurlPolicy(unittest.TestCase):
             text, re.MULTILINE | re.DOTALL,
         )
         self.assertIsNotNone(profile)
-        for path in ("/etc/passwd", "/run/nscd/socket"):
-            self.assertIn(f"deny {path} r,", map(str.strip, profile.group(1).splitlines()))
+        for rule in ("deny /etc/passwd r,", "deny /run/nscd/socket r,", "deny / r,", "deny /dev/tty rw,"):
+            self.assertIn(rule, map(str.strip, profile.group(1).splitlines()))
 
     def test_source(self):
         self.check_profile((ROOT / "nix/modules/roles/ai-stack.nix").read_text())

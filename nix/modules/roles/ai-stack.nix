@@ -2358,6 +2358,8 @@ in {
           profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server flags=(attach_disconnected) {
             deny /etc/passwd r,
             deny /run/nscd/socket r,
+            deny / r,
+            deny /dev/tty rw,
             #include <abstractions/base>
 
             # --- Nix store access (executables, libraries, shared data) ------
