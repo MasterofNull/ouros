@@ -3,6 +3,8 @@
 
 import json
 import runpy
+import shutil
+import tempfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -13,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class BluetoothTest(unittest.TestCase):
     def test_poll(self):
-        read = runpy.run_path(str(ROOT / "scripts/system/ouros-quickshell-telemetry"))["_read_bluetooth"]
+        def load():
+            return runpy.run_path(str(ROOT / "scripts/system/ouros-quickshell-telemetry"))["_read_bluetooth"]
         objects = {"/adapter": {"org.bluez.Adapter1": {"Powered": {"data": True}}}}
         for index in range(3):
             properties = dict(Address=str(index), Name="Mouse", Paired=index < 2,
@@ -22,16 +25,22 @@ class BluetoothTest(unittest.TestCase):
                 "org.bluez.Device1": {k: {"data": v} for k, v in properties.items()}
             }
         output = json.dumps({"type": "a{oa{sa{sv}}}", "data": [objects]})
-        with patch.dict("os.environ", OUROS_BT_POLL_TTL_S="15"), \
-             patch("time.monotonic", side_effect=[0, 14.99, 15]), \
-             patch.dict(read.__globals__, _run=unittest.mock.Mock(return_value=(0, output))):
-            run = read.__globals__["_run"]
+        run = unittest.mock.Mock(side_effect=[(1, output), (0, "{"), (0, output), (0, output)])
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.dict("os.environ", OUROS_BT_CACHE_PATH=str(Path(directory) / "cache"), OUROS_BT_POLL_TTL_S="15"), \
+             patch("time.monotonic", side_effect=[0, 0, 0, 14.99, 15]):
+            read, second = load(), load()
+            read.__globals__["_run"] = second.__globals__["_run"] = run
+            for _ in range(2):
+                self.assertFalse(read()["powered"])
+                self.assertFalse((Path(directory) / "cache").exists())
+            run.reset_mock()
             state = read()
             self.assertTrue(state["powered"])
             self.assertEqual(len(state["paired"]), 2)
             self.assertEqual(state["connected_count"], 1)
             self.assertEqual(state["paired"][0]["icon"], "input-mouse")
-            self.assertEqual(read(), state)
+            self.assertEqual(second(), state)
             run.assert_called_once_with([
                 "busctl", "--json=short", "call", "org.bluez", "/",
                 "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
@@ -41,7 +50,8 @@ class BluetoothTest(unittest.TestCase):
 
     def test_nix(self):
         path = ROOT / "nix/modules/hardware/bluetooth-hid-stability.nix"
-        subprocess.run(["nix-instantiate", "--parse", path], stdout=subprocess.DEVNULL, check=True)
+        if shutil.which("nix-instantiate"):
+            subprocess.run(["nix-instantiate", "--parse", path], stdout=subprocess.DEVNULL, check=True)
         self.assertIn("MaxConnectionInterval = lib.mkDefault 15;", path.read_text())
         self.assertIn("ConnectionSupervisionTimeout = lib.mkDefault 600;", path.read_text())
 
