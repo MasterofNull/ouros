@@ -3174,8 +3174,8 @@ in {
             /var/lib/nixos-ai-stack/model-imports/ rwk,
             /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
-            /var/lib/llama-cpp/kv-cache/ r,
-            /var/lib/llama-cpp/kv-cache/** r,
+            ${llama.slotSavePath}/ r,
+            ${llama.slotSavePath}/** r,
             /var/lib/ai-stack/maintenance/ r,
             /var/lib/ai-stack/maintenance/** r,
             # auto-added by apparmor-fix-agent 2026-05-30

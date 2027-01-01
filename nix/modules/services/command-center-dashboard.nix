@@ -74,6 +74,8 @@
     (name: ["--declared-name" name])
     (builtins.attrNames config.sops.secrets);
 
+  llama = cfg.aiStack.llamaCpp;
+
   # Root-run helper for the only privileged model-hot-swap write. Sudoers
   # cannot constrain `ln -sf` arguments safely (a `*` matches `-t /etc ...`),
   # so the sole NOPASSWD target is this fixed wrapper that validates its input.
@@ -523,6 +525,7 @@ in {
           DASHBOARD_CONTEXT_DB_PATH = "${cc.dataDir}/telemetry/deployments-context.db";
           MODEL_REGISTRY_PATH = "${cc.dataDir}/model-registry.json";
           MODEL_STAGING_DIR = "${cc.dataDir}/model-downloads";
+          LLAMA_KV_CACHE_DIR = llama.slotSavePath;
           MODEL_DIR = "/var/lib/llama-cpp/models";
           LLAMA_CPP_HEALTH_URL = "http://127.0.0.1:${toString cfg.aiStack.llamaCpp.port}/health";
           XDG_CACHE_HOME = "${cc.dataDir}/cache";
