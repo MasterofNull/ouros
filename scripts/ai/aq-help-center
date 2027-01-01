@@ -93,7 +93,7 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
 <button id="openSearch">Search manuals · ⌘K / Ctrl+K</button></nav>
 <main><section id="onboarding">
 <h2>Model Onboarding</h2>
-<label><input type="checkbox"> Choose a model in <a id="manager">Command Center · Model Manager</a></label>
+<label><input type="checkbox"> Choose a model in <a id="manager">Command Center · Intelligence (Model Lifecycle)</a></label>
 <label><input type="checkbox"> Start the model and verify locally <code id="verify"></code></label>
 <label><input type="checkbox"> Run a training or eval walkthrough from the guides</label>
 </section><h1 id="docTitle"></h1><article id="articleBody"></article></main>
@@ -104,7 +104,7 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
-byId('manager').href = 'http://127.0.0.1:__DASH__/#model-manager';
+byId('manager').href = 'http://127.0.0.1:__DASH__/#intelligence';
 byId('verify').textContent = 'curl -fsS http://127.0.0.1:__MODEL__/v1/models';
 const article = byId('articleBody'), toc = byId('toc'), modal = byId('searchModal');
 const query = byId('query'), results = byId('results'), links = new Map();
@@ -264,7 +264,11 @@ query.oninput = async () => {
       results.append(button);
     }
   } catch {
-    if (version === searchVersion) results.textContent = 'Search unavailable';
+    if (version !== searchVersion) return;
+    const status = document.createElement('small');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Live document search unavailable';
+    results.append(status);
   }
 };
 modal.onkeydown = event => {

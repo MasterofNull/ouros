@@ -25,6 +25,10 @@ in {
       description = "Ouros Interactive Help Center & Training Manual";
       wantedBy = ["multi-user.target"];
       after = ["network.target"];
+      environment = {
+        DASHBOARD_PORT = toString ports.commandCenterFrontend;
+        LLAMA_PORT = toString ports.llamaCpp;
+      };
       serviceConfig = {
         Type = "simple";
         User = cfg.primaryUser;
