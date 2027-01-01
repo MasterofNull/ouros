@@ -59,11 +59,11 @@ PASS: aq-* usage logging (hooks, schema, no arg values, kill switch, non-fatal, 
 
 ```text
 $ bash scripts/testing/check-harness-first-static-gates.sh
-==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-063612-z0h9eu/scripts/testing/check-harness-first-runbook.sh
+==> scripts/testing/check-harness-first-runbook.sh
 PASS: harness-first runbook contract validated
-==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-063612-z0h9eu/scripts/testing/check-harness-first-evidence-template.sh
+==> scripts/testing/check-harness-first-evidence-template.sh
 PASS: harness-first evidence template contract validated
-==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-063612-z0h9eu/scripts/testing/check-harness-first-pr-evidence-gate.sh
+==> scripts/testing/check-harness-first-pr-evidence-gate.sh
 PASS: no high-impact path changes; evidence file not required
 PASS: harness-first static gates complete
 ```
@@ -104,3 +104,20 @@ $ bash scripts/governance/tier0.d/check-contracts.sh --ci
 [tier0.d/check-contracts] PASS: contracts (29 decisions, 2 endpoints, 9 tools, 344 exceptions; base ratchet applied)
 [tier0.d/check-contracts] PASS: boundaries (1583 files scanned, 698 calls within the dated baseline, 0 new violations)
 ```
+
+Follow-up on 2027-01-01. All commands exited 0.
+
+```text
+python3 scripts/testing/test-consol-ai-core.py
+bash scripts/testing/test-aq-router.sh
+bash scripts/testing/check-harness-first-static-gates.sh
+bash scripts/governance/check-script-header-standards.sh --changed --base origin/main --head HEAD
+bash scripts/governance/tier0.d/check-ci-test-coverage.sh
+bash scripts/governance/tier0.d/check-activation-manifest.sh
+python3 -m py_compile scripts/testing/test-consol-ai-core.py scripts/testing/test-agent-status-integration.py
+bash -n scripts/ai/aq-qa
+```
+
+The QA shim forwarded --help through Bash. Router and static gates passed.
+Header standards passed for 7 files. CI coverage counted 989 declared and 83 exempt tests.
+Activation manifest checked 58 entries with zero failures and zero warnings.

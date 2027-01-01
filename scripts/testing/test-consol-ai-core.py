@@ -17,7 +17,8 @@ for name in ("qa", "hints", "prime", "resume"):
             compile(path.read_bytes(), str(path), "exec")
     source = shim.read_text()
     if name == "qa":
-        assert f'/ouros-{name}" "$@"' in source and "exec " in source
+        assert f'/ouros-{name}" "$@"' in source and "exec bash " in source
+        subprocess.run(["bash", str(shim), "--help"], check=True, stdout=subprocess.DEVNULL)
     else:
         assert f'runpy.run_path(str(Path(__file__).with_name("ouros-{name}")), run_name="__main__")' in source
 
