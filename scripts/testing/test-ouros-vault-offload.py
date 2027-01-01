@@ -31,27 +31,55 @@ Authorization: Basic BASIC_VALUE
 authorization: Token TOKEN_VALUE
 \"password\": \"ESCAPED VALUE\"
 "password": "MULTI WORD VALUE"''')
+    secrets = [
+        "-----BEGIN RSA PRIVATE KEY-----\nBODY\n-----END RSA PRIVATE KEY-----",
+        "GITHUB_TOKEN=synthetic", '"access_token": "synthetic"',
+        "client_secret=synthetic", "DB_PASSWORD=synthetic",
+        "AWS_SECRET_ACCESS_KEY=synthetic", "Authorization: Bearer synthetic",
+        "ghp_synthetic", "sk-synthetic", "AKIA1234567890123456",
+    ]
+    source.write_text(source.read_text() + "\n" + "\n".join(secrets))
     cmd = [CLI, "offload", "--vault-dir", vault, "--source", source]
     assert "Secret detected" in run(*cmd, "--apply", fail=True)
     run(*cmd, "--redact")
     assert not list(vault.glob("*.zst"))
+    run("git", "-C", vault, "add", ".")
+    run("git", "-C", vault, "commit", "-m", "Initialize")
+    hook = vault / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o700)
+    run(*cmd, "--redact", "--apply", fail=True)
+    assert not run("git", "-C", vault, "status", "--porcelain")
+    hook.write_text("#!/bin/sh\nexit 0\n")
     run(*cmd, "--redact", "--apply")
     result = run("zstd", "-dc", next(vault.glob("*.zst")))
-    assert result.count("OUROS_VAULT_SCRUBBED") == 5, result
+    assert result.count("OUROS_VAULT_SCRUBBED") == 5 + len(secrets), result
+    assert [line.lstrip('"') for line in result.splitlines()[-len(secrets):]] == ["OUROS_VAULT_SCRUBBED"] * len(secrets), result
     for value in ("PEM_BODY", "BASIC_VALUE", "TOKEN_VALUE", "ESCAPED", "MULTI WORD"):
         assert value not in result
+    run("git", "-C", vault, "remote", "set-url", "origin", root / "missing")
+    run(CLI, "publish", "--vault-dir", vault, "--apply", fail=True)
+    assert not run("git", "-C", vault, "status", "--porcelain")
     sub = vault / "sub"
     sub.mkdir()
     for action in ("publish", "offload"):
         assert "toplevel" in run(CLI, action, "--vault-dir", sub, "--source", source, "--apply", fail=True)
+    run("git", "-C", vault, "branch", "ancestor", "HEAD^")
+    run("git", "-C", vault, "worktree", "add", "-b", "future", root / "ahead")
+    run("git", "-C", root / "ahead", "commit", "--allow-empty", "-m", "Unmerged")
+    run("git", "-C", root / "ahead", "switch", "--detach")
+    run("git", "-C", vault, "worktree", "add", "--detach", root / "merged", "ancestor")
     for name in ("clean", "dirty", "kept"):
         run("git", "-C", vault, "worktree", "add", "--detach", root / name)
     (root / "dirty/file").touch()
     (root / "kept/.keep").touch()
     gc = [CLI, "gc-worktrees", "--repo", vault]
+    run(CLI, "gc-worktrees", "--repo", root, "--apply", fail=True)
     run(*gc)
     assert (root / "clean").exists()
     run(*gc, "--apply")
+    assert not (root / "merged").exists()
+    assert (root / "ahead").exists()
     assert not (root / "clean").exists()
     assert (root / "dirty").exists() and (root / "kept").exists()
 print("PASS vault offload")

@@ -13,9 +13,10 @@ import sys
 
 MARK = "OUROS_VAULT_SCRUBBED"
 PATTERNS = [
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+    r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 _-]*PRIVATE KEY-----",
     r"""Authorization:\s*(?:Bearer|Basic|Token)\s+[^\s"'\\]+""",
-    r"""(?i:\b(?:password|secret|api_key|token|private_key)\b)(?:\\?["'])?\s*[:=]\s*(?:\\"(?:\\\\.|(?!\\").)*\\"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]"']+)""",
+    r"""(?i:\b(?:password|secret|api_key|token|private_key|github_token|access_token|client_secret|db_password|aws_secret_access_key)\b)(?:\\?["'])?\s*[:=]\s*(?:\\"(?:\\\\.|(?!\\").)*\\"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]"']+)""",
+    r"\b(?:ghp_[\w-]+|sk-[\w-]+|AKIA[A-Z0-9]{16})\b",
 ]
 
 
@@ -46,6 +47,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.command == "gc-worktrees":
+        git(args.repo, "rev-parse", "--show-toplevel")
         records = git(args.repo, "worktree", "list", "--porcelain", "-z").split("\0\0")
         for record in records[1:]:
             fields = record.split("\0")
@@ -56,7 +58,7 @@ def main():
                 continue
             if git(path, "status", "--porcelain", "--ignored"):
                 continue
-            if subprocess.call(["git", "-C", args.repo, "merge-base", "--is-ancestor", "HEAD", git(path, "rev-parse", "HEAD")]):
+            if subprocess.call(["git", "-C", args.repo, "merge-base", "--is-ancestor", git(path, "rev-parse", "HEAD"), "HEAD"]):
                 continue
             print("remove", path)
             if args.apply:
@@ -100,12 +102,25 @@ def main():
     if git(root, "diff", "--cached", "--name-only") or git(root, "diff", "--name-only", "--", index.name):
         sys.exit("Commit pending vault changes first")
     data = subprocess.check_output(["zstd", "-q", "-c"], input=clean.encode())
-    with archive.open("xb") as output:
-        output.write(data)
-    with index.open("a") as output:
-        print(json.dumps({"archive": archive.name, "sha256": digest}), file=output)
-    git(root, "add", "--", index.name, archive.name)
-    git(root, "commit", "-m", "Archive memory snapshot", "--", index.name, archive.name)
+    has_head = subprocess.call(["git", "-C", root, "rev-parse", "--verify", "--quiet", "HEAD"],
+                               stdout=subprocess.DEVNULL) == 0
+    original = index.read_bytes()
+    output = archive.open("xb")
+    try:
+        with output:
+            output.write(data)
+        with index.open("a") as output:
+            print(json.dumps({"archive": archive.name, "sha256": digest}), file=output)
+        git(root, "add", "--", index.name, archive.name)
+        git(root, "commit", "-m", "Archive memory snapshot", "--", index.name, archive.name)
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        index.write_bytes(original)
+        archive.unlink()
+        if has_head:
+            git(root, "restore", "--staged", "--", index.name, archive.name)
+        else:
+            git(root, "update-index", "--force-remove", "--", index.name, archive.name)
+        raise
 
 
 if __name__ == "__main__":
