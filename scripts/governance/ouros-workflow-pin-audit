@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Audit privileged workflows without evaluating expressions."""
+
+import argparse
+import re
+import json
+from pathlib import Path
+import sys
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
+
+def privileged(trigger):
+    if isinstance(trigger, str):
+        return trigger in ("pull_request_target", "workflow_run")
+    if isinstance(trigger, (dict, list)):
+        return any(event in trigger for event in ("pull_request_target", "workflow_run"))
+    raise ValueError("invalid workflow trigger")
+
+
+def permissions(value):
+    if value == "read-all":
+        return
+    if not isinstance(value, dict) or any(
+        level not in ("read", "none") for level in value.values()
+    ):
+        raise ValueError("explicit read-only permissions required")
+
+
+def pin(value):
+    if not isinstance(value, str):
+        raise ValueError("invalid uses")
+    name, _, sha = value.rpartition("@")
+    if not name or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+        raise ValueError("uses requires a full lowercase commit SHA")
+
+
+def scan(value, seen):
+    if id(value) in seen:
+        return
+    seen.add(id(value))
+    if isinstance(value, str):
+        normalized = "".join(value.lower().split()).translate(
+            str.maketrans({"[": ".", "]": "", "'": "", '"': ""})
+        )
+        if ("github.event.after" in normalized or
+                "github.event.workflow_run.head_" in normalized or
+                "github.event.workflow_run.pull_requests" in normalized or
+                "github.head_ref" in normalized or
+                ".pull_request.head" in normalized or
+                "github_head_ref" in normalized or
+                "ghprcheckout" in normalized or
+                re.search(r"pull/[^/]+/(?:head|merge)", normalized) or
+                "merge_commit_sha" in normalized or
+                "refs/pull/" in normalized):
+            raise ValueError("N8 untrusted PR head reference")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            scan(key, seen)
+            scan(item, seen)
+    elif isinstance(value, list):
+        for item in value:
+            scan(item, seen)
+
+
+def audit(path):
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    # PyYAML resolves the plain YAML 1.1 key "on" to True.
+    if not privileged(workflow.get("on", workflow.get(True))):
+        return False
+    trigger = workflow.get("on", workflow.get(True))
+    target = "pull_request_target" in ([trigger] if isinstance(trigger, str) else trigger)
+    if target:
+        permissions(workflow.get("permissions"))
+    scan(workflow, set())
+    for job in workflow["jobs"].values():
+        if target and "permissions" in job:
+            permissions(job["permissions"])
+        if "uses" in job:
+            pin(job["uses"])
+        else:
+            for step in job["steps"]:
+                command = step.get("run", "")
+                if not isinstance(command, str):
+                    raise ValueError("run must be a string")
+                if (re.search(r"\bgit\s+(?:checkout|fetch)\b", command, re.I)
+                        and "github_event_path" in str(step).lower()):
+                    raise ValueError("N8 untrusted PR head reference")
+                if "uses" in step:
+                    pin(step["uses"])
+                    if step["uses"].split("@")[0].lower() == "actions/checkout":
+                        inputs = step.get("with", {})
+                        if not isinstance(inputs, dict) or any(
+                            str(key).lower() == "repository" or
+                            (str(key).lower() == "ref" and value != "main")
+                            for key, value in inputs.items()
+                        ):
+                            raise ValueError("N8 privileged checkout allows only main as ref and forbids repository")
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workflows-dir", type=Path, required=True)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    checked = []
+    errors = []
+    if yaml is None:
+        errors.append("PyYAML unavailable")
+    else:
+        try:
+            paths = sorted(p for p in args.workflows_dir.iterdir()
+                           if p.suffix in (".yaml", ".yml"))
+            if not paths:
+                errors.append("no workflows found")
+            for path in paths:
+                try:
+                    if audit(path):
+                        checked.append(path.name)
+                except (OSError, ValueError, KeyError, AttributeError, TypeError,
+                        RecursionError, yaml.YAMLError) as exc:
+                    errors.append(f"{path.name}: {exc}")
+        except OSError as exc:
+            errors.append(str(exc))
+    if args.json:
+        print(json.dumps({"checked": checked, "errors": errors}))
+    else:
+        print("\n".join(errors or checked))
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
