@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise persisted RSI circuit limits and dispatch wiring."""
 import ast
+import runpy
 import os
 from pathlib import Path
 import sys
@@ -39,13 +40,46 @@ class Breaker(unittest.TestCase):
             self.assertFalse(check_and_record("incident")["allowed"])
             self.assertTrue((Path(root) / "rsi-circuit-breaker.json").exists())
 
+    def setUp(self):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, {"PRSI_INCIDENTS_FILE": str(Path(root) / "incidents")}, clear=True))
+        self.fixture = runpy.run_path(str(ROOT / "scripts/testing/test-rsi-requeue.py"))
+        self.addCleanup(self.fixture["_INCIDENTS_TMP"].cleanup)
+        self.prsi = self.fixture["prsi"]
+
+    def test_passthrough(self):
+        for _ in range(2):
+            self.prsi._circuit("id", 3, 1, "failure")
+        self.assertTrue(self.prsi._circuit("id", 3)["allowed"])
+        with patch.dict(os.environ, OUROS_RSI_MAX_ATTEMPTS="2"):
+            self.assertTrue(self.prsi._circuit("id", 3)["circuit_open"])
+
+    def test_isolation(self):
+        check_and_record("id", 10)
+        with tempfile.TemporaryDirectory() as other, patch.dict(
+                os.environ, PRSI_INCIDENTS_FILE=str(Path(other) / "incidents")):
+            self.assertEqual(check_and_record("id")["tokens_total"], 0)
+        self.assertEqual(check_and_record("id")["tokens_total"], 10)
+
+    def test_requeue_reset(self):
+        case = self.fixture["Requeue"]("test_requeue")
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        for _ in range(2):
+            check_and_record("rsi-test", 10, "failure")
+        self.assertTrue(check_and_record("rsi-test")["circuit_open"])
+        case.test_requeue()
+        result = check_and_record("rsi-test")
+        self.assertTrue(result["allowed"])
+        self.assertEqual((result["attempts"], result["tokens_total"]), (0, 0))
+
     def test_dispatch(self):
         tree = ast.parse((ROOT / "scripts/automation/prsi-orchestrator.py").read_text())
         self.assertTrue(any(isinstance(n, ast.Import) and n.names[0].name == "rsi_circuit_breaker"
                             for n in tree.body))
         dispatch = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "cmd_rsi_dispatch")
         calls = sorted((n.lineno, ast.unparse(n.func)) for n in ast.walk(dispatch) if isinstance(n, ast.Call))
-        breaker = "rsi_circuit_breaker.check_and_record"
+        breaker = "_circuit"
         self.assertEqual([name for _, name in calls if name in (breaker, "_run_rsi_delegate")],
                          [breaker, "_run_rsi_delegate", breaker])
 

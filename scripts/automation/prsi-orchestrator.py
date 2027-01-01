@@ -1155,6 +1155,15 @@ def _rsi_non_agentic_filter(eligible: List[Dict[str, Any]], cfg: Dict[str, Any])
     return allowed, skips
 
 
+def _circuit(incident_id, max_attempts, tokens=0, outcome="attempt"):
+    try:
+        return rsi_circuit_breaker.check_and_record(
+            incident_id, tokens, outcome, max_attempts=max_attempts)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+        print(f"Warning: RSI circuit unavailable ({type(exc).__name__})", file=sys.stderr)
+        return {"allowed": True, "circuit_open": False, "reason": "breaker_unavailable"}
+
+
 def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
     """Reconcile and dispatch a bounded RSI diagnostic/repair through isolated delegation."""
     policy = _load_policy()
@@ -1291,20 +1300,20 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                 if not rsi_gate.claim(str(row.get("id")), lease_owner, timeout_seconds + 120, store=_RSI_INCIDENTS.parent):
                     skipped_reasons["skipped_lease_held"] = skipped_reasons.get("skipped_lease_held", 0) + 1
                     continue
-                reserved, _runs = rsi_gate.reserve_daily_run(PRSI_STATE_PATH, int(rsi_cfg.get("daily_run_cap", 0) or 0))
-                if not reserved:
-                    rsi_gate.release(str(row.get("id")), lease_owner, store=_RSI_INCIDENTS.parent)
-                    skipped_reasons["skipped_daily_run_cap"] = skipped_reasons.get("skipped_daily_run_cap", 0) + 1
-                    break
             try:
                 observed_status = row.get("status")
                 incident_id = row["raw_action"]["incident_id"]
-                circuit = rsi_circuit_breaker.check_and_record(incident_id)
+                circuit = _circuit(incident_id, max_attempts)
                 if circuit["circuit_open"]:
                     row["status"] = "rsi_stalled"
                     row["execution"] = {"last_run_at": _now(), "result": "stalled", "reason": circuit["reason"]}
                     _merge_save(queue, [row], _RSI_OWNED_FIELDS, {row.get("id"): observed_status})
                     continue
+                if binding_on:
+                    reserved, _runs = rsi_gate.reserve_daily_run(PRSI_STATE_PATH, int(rsi_cfg.get("daily_run_cap", 0) or 0))
+                    if not reserved:
+                        skipped_reasons["skipped_daily_run_cap"] = skipped_reasons.get("skipped_daily_run_cap", 0) + 1
+                        break
                 row["status"] = "rsi_running"
                 row["rsi_attempts"] = int(row.get("rsi_attempts", 0) or 0) + 1
                 receipt_meta = {"lane": lane}
@@ -1321,7 +1330,7 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                 refunded = failed and (_is_lane_unavailable(receipt) or _is_infra_failure(receipt))
                 tokens = receipt.get("tokens_used", 0 if refunded else int(row.get("estimated_token_cost") or 0))
                 outcome = rsi_circuit_breaker.delegate_outcome(result, refunded)
-                circuit = rsi_circuit_breaker.check_and_record(incident_id, tokens, outcome)
+                circuit = _circuit(incident_id, max_attempts, tokens, outcome)
                 receipt["circuit"] = circuit
                 if result == "rsi_failed" and _is_lane_unavailable(receipt):
                     # Lane out of quota: the repair was never attempted; refund and wait for reset.
@@ -1729,6 +1738,13 @@ def cmd_rsi_requeue(args: argparse.Namespace) -> int:
                 continue
             requeued.append(str(rid))
             if args.dry_run:
+                continue
+            try:
+                rsi_circuit_breaker.reset_circuit(row["raw_action"]["incident_id"])
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+                print(f"Warning: RSI circuit reset failed ({type(exc).__name__})", file=sys.stderr)
+                requeued.pop()
+                skipped[str(rid)] = "circuit_reset_failed"
                 continue
             history = list(execution.get("requeue_history") or [])
             history.append({"at": _now(), "prior_status": row.get("status"),
