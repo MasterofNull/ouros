@@ -12,6 +12,12 @@
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-preflight" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="${lib.makeBinPath [pkgs.python3 pkgs.git pkgs.bash]}:\$PATH"
+      exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
+      EOF
+      chmod +x "$out/bin/ouros-preflight"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
