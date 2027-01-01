@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
@@ -657,8 +658,13 @@ def _maybe_run_rsi_reconcile_and_archive(
                 text=True,
                 timeout=20,
                 check=False,
-                cwd=str(REPO_ROOT),
+                cwd=state_file.parent if REPO_ROOT.is_relative_to("/nix/store") else REPO_ROOT,
+                env={**os.environ, "REPO_ROOT": str(REPO_ROOT)},
+                errors="replace",
             )
+            if proc.returncode:
+                logger.warning("aq-rsi %s failed (rc=%s): %s", subcmd, proc.returncode,
+                               (proc.stderr or proc.stdout or "")[:200])
             if subcmd == "reconcile":
                 reconcile_rc = proc.returncode
             else:
@@ -1066,6 +1072,65 @@ def _closed_loop_check() -> List[Dict[str, Any]]:
     anomalies.extend(_activation_fallback_drift_check())
 
     return anomalies
+
+
+def _host_output(command):
+    if os.getenv("AQ_HEALTH_SPIDER_NO_HOST_PROBES") == "1" or "PYTEST_CURRENT_TEST" in os.environ:
+        return None
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=5,
+                              check=True, errors="replace").stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("%s probe failed: %s", command[0], exc)
+        return None
+
+
+def _host_state(kind, detail):
+    if not detail:
+        return "healthy", []
+    return "unhealthy", [{"type": kind, "zone": "host", "severity": "high",
+                          "timestamp": time.time(), "detail": detail}]
+
+
+def _apparmor_denials_probe_state(cursor_file=None):
+    path = cursor_file or _PROBE_STREAKS_PATH.with_name("apparmor.cursor")
+    try:
+        start = ["--after-cursor", path.read_text().strip()] if path.exists() else ["--since", "15 minutes ago"]
+        output = _host_output(["journalctl", "--no-pager", "--show-cursor", "_TRANSPORT=audit", "+", "_TRANSPORT=kernel", *start])
+        if output is None:
+            return "unknown", []
+        lines = output.splitlines()
+        if lines and lines[-1].startswith("-- cursor: "):
+            cursor = lines.pop().partition(": ")[2].strip()
+            if cursor:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+                    tmp.write(cursor)
+                os.replace(tmp.name, path)
+        denials = [line for line in lines if 'apparmor="DENIED"' in line]
+        detail = f"AppArmor denials detected: {len(denials)}"
+        for line in denials[:3]:
+            detail += "\n" + line[:512]
+        return _host_state("apparmor_denials", detail if denials else "")
+    except OSError as exc:
+        logger.warning("AppArmor cursor error: %s", exc)
+        return "unknown", []
+
+
+def _systemd_timeout_churn_probe_state():
+    output = _host_output(["systemctl", "show", "--property=Id,Result,NRestarts,ActiveState",
+                           "ai-*.service", "ouros-*.service"])
+    if not output or not output.strip():
+        return "unknown", []
+    affected = []
+    for block in output.strip().split("\n\n"):
+        props = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        restarts = props.get("NRestarts", "")
+        if props.get("Result") == "timeout" or (restarts.isdecimal() and int(restarts) >= 3):
+            unit = props.get("Id", "unknown")
+            affected.append(f"{unit} (Result={props.get('Result', 'unknown')}, NRestarts={restarts})")
+    return _host_state("systemd_unit_churn", "Systemd unit timeout/restart churn: " +
+                       ", ".join(affected) if affected else "")
 
 
 def _llm_speed_probe_state() -> Tuple[str, List[Dict[str, Any]]]:
@@ -1516,7 +1581,30 @@ class HealthSpider:
         if atype == "apparmor_denial":
             return await self._fix_apparmor(anomaly) != "covered"
 
-        elif atype == "service_down":
+        elif atype == "apparmor_denials":
+            title = "AppArmor denials detected"
+        elif atype == "systemd_unit_churn":
+            title = "Systemd unit timeout/restart churn"
+        else:
+            title = None
+
+        if title:
+            detail = anomaly.get("detail", title)
+            logger.warning("[%s] %s", zone, detail)
+            await asyncio.to_thread(
+                _push_alert,
+                source="health-spider",
+                severity="high",
+                autonomy_boundary="human_gate",
+                title=title,
+                detail=detail,
+                proposed_action="Review the affected services and their journal entries.",
+                payload=anomaly,
+                dedup_key=f"health-spider:{atype.replace('_', '-')}",
+            )
+            return True
+
+        if atype == "service_down":
             svc = anomaly.get("service", zone)
             in_grace, sys_age = _in_rebuild_grace_window()
             if in_grace:
@@ -2033,6 +2121,21 @@ class HealthSpider:
                     total += 1
         except Exception as e:
             logger.error(f"[llama-slot] error: {e}")
+        for probe, key in (
+            (_apparmor_denials_probe_state, "AppArmor denials detected"),
+            (_systemd_timeout_churn_probe_state, "Systemd unit timeout/restart churn"),
+        ):
+            try:
+                state, anomalies = await asyncio.to_thread(probe)
+                if state == "healthy":
+                    healthy_probe_keys.append(key)
+                elif state == "unhealthy":
+                    unhealthy_probe_keys.append(key)
+                for anomaly in anomalies:
+                    if await self.handle_anomaly(anomaly):
+                        total += 1
+            except Exception as exc:
+                logger.error("[%s] error: %s", key, exc)
         # Harness-level: C2 lease enforcement and C5 span-truth feature flags (observability gates).
         try:
             for a in await asyncio.to_thread(_capability_enforcement_check):

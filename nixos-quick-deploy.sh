@@ -102,24 +102,14 @@ if [[ "${1:-}" == "--run-privileged-batch" ]]; then
   while (( _pb_i < _pb_n )); do
     _pb_op="${_pb_args[_pb_i]}"
     case "$_pb_op" in
-      install-model)  _pb_ar=4 ;;
       facts-perms)    _pb_ar=3 ;;
       hwconf-copy)    _pb_ar=3 ;;
       nixos-rebuild)  _pb_ar=2 ;;
       *) echo "[clean-deploy] batch: op not allowed: ${_pb_op}" >&2; exit 2 ;;
     esac
     (( _pb_i + 1 + _pb_ar <= _pb_n )) || { echo "[clean-deploy] batch: truncated ${_pb_op}" >&2; exit 2; }
-    _pb_a1="${_pb_args[_pb_i+1]}"; _pb_a2="${_pb_args[_pb_i+2]:-}"; _pb_a3="${_pb_args[_pb_i+3]:-}"; _pb_a4="${_pb_args[_pb_i+4]:-}"
+    _pb_a1="${_pb_args[_pb_i+1]}"; _pb_a2="${_pb_args[_pb_i+2]:-}"; _pb_a3="${_pb_args[_pb_i+3]:-}"
     case "$_pb_op" in
-      install-model)
-        # src dst meta mode(move|copy)
-        _pb_path_ok "$_pb_a1" && [[ "$_pb_a1" =~ ^(/var/tmp/|/home/[^/]+/\.cache/|/root/\.cache/) && -f "$_pb_a1" ]] \
-          || { echo "[clean-deploy] batch: bad model source" >&2; exit 2; }
-        _pb_path_ok "$_pb_a2" && [[ "$_pb_a2" =~ ^/var/lib/llama-cpp/models/[A-Za-z0-9._+-]+$ ]] \
-          || { echo "[clean-deploy] batch: bad model destination" >&2; exit 2; }
-        [[ "${#_pb_a3}" -le 512 && "$_pb_a3" =~ ^[A-Za-z0-9._/:+@-]*$ ]] || { echo "[clean-deploy] batch: bad model meta" >&2; exit 2; }
-        case "$_pb_a4" in move) [[ ! -L "$_pb_a1" ]] || { echo "[clean-deploy] batch: refusing symlink move" >&2; exit 2; } ;; copy) ;; *) echo "[clean-deploy] batch: bad mode" >&2; exit 2 ;; esac
-        ;;
       facts-perms)
         _pb_path_ok "$_pb_a1" && [[ "$_pb_a1" =~ /nix/hosts/[A-Za-z0-9._-]+/facts\.nix$ && -f "$_pb_a1" ]] \
           && _pb_name_ok "$_pb_a2" && _pb_group_ok "$_pb_a3" || { echo "[clean-deploy] batch: bad facts-perms args" >&2; exit 2; }
@@ -140,16 +130,8 @@ if [[ "${1:-}" == "--run-privileged-batch" ]]; then
   done
   for _pb_i in "${_pb_ops[@]}"; do
     _pb_op="${_pb_args[_pb_i]}"
-    _pb_a1="${_pb_args[_pb_i+1]}"; _pb_a2="${_pb_args[_pb_i+2]:-}"; _pb_a3="${_pb_args[_pb_i+3]:-}"; _pb_a4="${_pb_args[_pb_i+4]:-}"
+    _pb_a1="${_pb_args[_pb_i+1]}"; _pb_a2="${_pb_args[_pb_i+2]:-}"; _pb_a3="${_pb_args[_pb_i+3]:-}"
     case "$_pb_op" in
-      install-model)
-        mkdir -p -- "$(dirname -- "$_pb_a2")"
-        if [[ "$_pb_a4" == move ]]; then mv -- "$_pb_a1" "$_pb_a2"; else cp -L -- "$_pb_a1" "$_pb_a2"; fi || exit 1
-        chmod 0644 -- "$_pb_a2" || exit 1
-        if [[ -n "$_pb_a3" ]]; then
-          printf '%s\n' "$_pb_a3" > "${_pb_a2}.source-meta" && chmod 0644 -- "${_pb_a2}.source-meta" || exit 1
-        fi
-        ;;
       facts-perms)
         chown -- "${_pb_a2}:${_pb_a3}" "$_pb_a1" && chmod 0644 -- "$_pb_a1" || exit 1
         ;;
@@ -178,9 +160,6 @@ RUN_FLATPAK_SYNC=true
 RUN_READINESS_ANALYSIS=true
 RUN_AI_SECRETS_BOOTSTRAP=true
 FORCE_AI_SECRETS_BOOTSTRAP=false
-SKIP_MODEL_SELECTION="${SKIP_MODEL_SELECTION:-false}"
-# Heavy GGUF downloads default to the post-install dashboard (AI Command Center -> Models).
-SKIP_MODEL_DOWNLOAD="${SKIP_MODEL_DOWNLOAD:-true}"
 ENFORCE_PRE_DEPLOY_DRY_RUN=true
 ENFORCE_PRE_DEPLOY_HOME_DRY_RUN=true
 PRE_DEPLOY_PREFLIGHT_ONLY=false
@@ -299,9 +278,9 @@ Options:
   --skip-discovery        Skip hardware facts discovery
   --skip-flatpak-sync     Skip declarative Flatpak profile sync
   --skip-readiness-check  Skip bootstrap/deploy readiness analysis preflight
-  --skip-model-selection  Keep current model selections; do not prompt in Phase 1
-  --skip-model-download   Skip Phase 1 and post-switch model downloads (default; use the dashboard)
-  --download-models       Download GGUF models during install (default: defer to dashboard Models panel)
+  --skip-model-selection  Compatibility flag
+  --skip-model-download   Compatibility flag
+  --download-models       Deprecated, use the Command Center Models panel
   --skip-ai-secrets-bootstrap
                           Skip interactive AI stack secrets bootstrap prompt
   --ai-secrets-bootstrap  Enable interactive AI stack secrets bootstrap prompt
@@ -359,10 +338,6 @@ Environment overrides:
                             Skip rediscovery when host/profile facts were refreshed recently
   PRECHECK_SHADOW_WITH_SUDO_PROMPT=false
                             Allow password prompt for /etc/shadow prechecks
-  SKIP_MODEL_SELECTION=false
-  SKIP_MODEL_DOWNLOAD=true
-                            Keep current model selections and skip the Phase 1
-                            interactive prompt when set to true.
   MIN_ACTIVATION_MEM_AVAILABLE_MB=1024
                             Warn in readiness analysis when available memory falls
                             below this threshold before live activation.
@@ -3275,15 +3250,13 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --skip-model-selection)
-      SKIP_MODEL_SELECTION=true
       shift
       ;;
     --skip-model-download)
-      SKIP_MODEL_DOWNLOAD=true
       shift
       ;;
     --download-models)
-      SKIP_MODEL_DOWNLOAD=false
+      log_warn "--download-models is deprecated. Open http://127.0.0.1:${DASHBOARD_PORT:-8889} and use the Command Center Models panel."
       shift
       ;;
     --skip-ai-secrets-bootstrap)
@@ -3445,738 +3418,6 @@ if [[ "${ANALYZE_ONLY}" == true ]]; then
   exit 0
 fi
 
-# ── Phase 1: Model Selection Prompt ────────────────────────────────────────
-# Presents available models, shows current state, lets user choose.
-# Downloads are triggered here (pre-rebuild) if models changed.
-# This ensures models exist on disk BEFORE nixos-rebuild builds the config.
-# ---------------------------------------------------------------------------
-
-# Model metadata SSOT: config/model-catalog.yaml (hf_repo/tier/size/specs/desc/sha256 fields).
-# Arrays keep the "repo|file|size|specs|desc" shape used by the menu code below.
-declare -A MODEL_CATALOG_CHAT=()
-declare -A MODEL_CATALOG_EMBED=()
-declare -A MODEL_CATALOG_SHA256=()   # key (chat or embed) -> sha256 when the catalog pins one
-declare -a MODEL_CATALOG_ORDER_CHAT=() MODEL_CATALOG_ORDER_EMBED=()
-declare -A MODEL_CATALOG_TIER=()
-
-load_model_catalog() {
-  local catalog="${MODEL_CATALOG_FILE:-${SCRIPT_DIR}/config/model-catalog.yaml}"
-  local exporter="${SCRIPT_DIR}/scripts/data/model-catalog-export.py"
-  local kind key tier repo file size specs desc sha rows
-  [[ -r "$catalog" && -r "$exporter" ]] || { log_warn "Model catalog unavailable ($catalog)"; return 1; }
-  rows="$(python3 "$exporter" "$catalog")" || { log_warn "Model catalog export failed"; return 1; }
-  MODEL_CATALOG_CHAT=(); MODEL_CATALOG_EMBED=(); MODEL_CATALOG_SHA256=(); MODEL_CATALOG_TIER=()
-  MODEL_CATALOG_ORDER_CHAT=(); MODEL_CATALOG_ORDER_EMBED=()
-  while IFS='|' read -r kind key tier repo file size specs desc sha; do
-    [[ -n "$key" ]] || continue
-    if [[ "$kind" == "embed" ]]; then
-      MODEL_CATALOG_EMBED["$key"]="${repo}|${file}|${size}|${specs}|${desc}"
-      MODEL_CATALOG_ORDER_EMBED+=("$key")
-    else
-      MODEL_CATALOG_CHAT["$key"]="${repo}|${file}|${size}|${specs}|${desc}"
-      MODEL_CATALOG_ORDER_CHAT+=("$key")
-    fi
-    MODEL_CATALOG_TIER["$kind:$key"]="$tier"
-    [[ -n "$sha" ]] && MODEL_CATALOG_SHA256["$kind:$key"]="$sha"
-  done <<<"$rows"
-  (( ${#MODEL_CATALOG_CHAT[@]} > 0 ))
-}
-
-# Print chat keys of one tier (nano|micro|small|medium|large), or embed keys for "embed".
-# Download one HuggingFace file with resume (-C -) into a stable partial path,
-# token via a 0600 curl config (never argv/logs), sha256 check when the catalog has one.
-# rc: 0 ok, 1 transfer failed (partial kept for resume), 2 sha256 mismatch (partial discarded).
-hf_fetch_model() {
-  local repo="$1" file="$2" part="$3" max_time="$4" expect_sha="$5" token="$6"
-  local cfg="" rc=0 actual_sha
-  local -a cfg_args=()
-  if [[ -n "$token" ]]; then
-    [[ "$token" =~ ^[A-Za-z0-9._-]+$ ]] || { log_warn "  HF token has unexpected characters; ignoring it"; token=""; }
-  fi
-  if [[ -n "$token" ]]; then
-    cfg="$(mktemp "${part}.curlcfg.XXXXXX")" || return 1
-    chmod 0600 "$cfg"
-    printf 'header = "Authorization: Bearer %s"\n' "$token" > "$cfg"
-    cfg_args=(-K "$cfg")
-  fi
-  curl -fL "${cfg_args[@]}" -C - --retry 5 --retry-delay 10 --connect-timeout 30 --max-time "$max_time" \
-      -o "$part" "https://huggingface.co/${repo}/resolve/main/${file}" 2>&1 || rc=$?
-  [[ -n "$cfg" ]] && rm -f "$cfg"
-  (( rc == 0 )) || return 1
-  if [[ -n "$expect_sha" ]]; then
-    actual_sha="$(sha256sum "$part" | awk '{print $1}')"
-    if [[ "$actual_sha" != "$expect_sha" ]]; then
-      log_warn "  sha256 mismatch for ${file} (expected ${expect_sha:0:16}..., got ${actual_sha:0:16}...); discarding download"
-      rm -f "$part"
-      return 2
-    fi
-    log "  sha256 verified against model catalog"
-  fi
-  return 0
-}
-
-catalog_keys_for_tier() {
-  local tier="$1" key
-  if [[ "$tier" == "embed" ]]; then
-    for key in "${MODEL_CATALOG_ORDER_EMBED[@]}"; do printf '%s\n' "$key"; done
-    return 0
-  fi
-  for key in "${MODEL_CATALOG_ORDER_CHAT[@]}"; do
-    [[ "${MODEL_CATALOG_TIER[chat:$key]:-}" == "$tier" ]] && printf '%s\n' "$key"
-  done
-  return 0
-}
-
-extract_attr_from_facts() {
-  local facts_file="$1"
-  local scope="$2"
-  local attr="$3"
-
-  python3 - "$facts_file" "$scope" "$attr" <<'PYEOF'
-import re
-import sys
-from pathlib import Path
-
-facts_path, scope, attr = sys.argv[1:4]
-content = Path(facts_path).read_text(encoding="utf-8")
-
-flat_match = re.search(rf'{re.escape(scope)}\.{re.escape(attr)}\s*=\s*"([^"]+)"', content)
-if flat_match:
-    print(flat_match.group(1))
-    raise SystemExit(0)
-
-nested_match = re.search(
-    rf'{re.escape(scope)}\s*=\s*\{{.*?{re.escape(attr)}\s*=\s*"([^"]+)"',
-    content,
-    re.DOTALL,
-)
-if nested_match:
-    print(nested_match.group(1))
-PYEOF
-}
-
-embed_model_store_path() {
-  local embed_file="$1"
-  printf '/var/lib/llama-cpp/models/embed-%s\n' "$embed_file"
-}
-
-prompt_model_selection() {
-  section "Phase 1: Model Selection"
-  log "Selecting AI models for this deployment..."
-
-  if ! load_model_catalog; then
-    log_warn "Model catalog (config/model-catalog.yaml) could not be loaded — skipping model selection"
-    return 0
-  fi
-
-  local facts_file="${REPO_ROOT}/nix/hosts/${HOST_NAME}/facts.nix"
-  [[ -f "$facts_file" ]] || return 0
-
-  # ── Detect current models from facts.nix ──────────────────────────────────
-  local current_chat_key=""
-  local current_embed_key=""
-
-  # Try activeModel first (Phase 20.2 catalog-style config)
-  local active_chat_model=""
-  local active_embed_model=""
-  active_chat_model="$(extract_attr_from_facts "$facts_file" "llamaCpp" "activeModel" 2>/dev/null || true)"
-  active_embed_model="$(extract_attr_from_facts "$facts_file" "embeddingServer" "activeModel" 2>/dev/null || true)"
-
-  if [[ -n "$active_chat_model" ]]; then
-    current_chat_key="$active_chat_model"
-  fi
-  if [[ -n "$active_embed_model" ]]; then
-    current_embed_key="$active_embed_model"
-  fi
-
-  # Fallback: detect from huggingFaceRepo
-  if [[ -z "$current_chat_key" ]]; then
-    local current_chat_repo
-    current_chat_repo="$(extract_attr_from_facts "$facts_file" "llamaCpp" "huggingFaceRepo" 2>/dev/null || true)"
-    if [[ -n "$current_chat_repo" ]]; then
-      for key in "${!MODEL_CATALOG_CHAT[@]}"; do
-        local repo="${MODEL_CATALOG_CHAT[$key]%%|*}"
-        if [[ "$repo" == "$current_chat_repo" ]]; then
-          current_chat_key="$key"
-          break
-        fi
-      done
-    fi
-  fi
-  if [[ -z "$current_embed_key" ]]; then
-    local current_embed_repo
-    current_embed_repo="$(extract_attr_from_facts "$facts_file" "embeddingServer" "huggingFaceRepo" 2>/dev/null || true)"
-    if [[ -n "$current_embed_repo" ]]; then
-      for key in "${!MODEL_CATALOG_EMBED[@]}"; do
-        local repo="${MODEL_CATALOG_EMBED[$key]%%|*}"
-        if [[ "$repo" == "$current_embed_repo" ]]; then
-          current_embed_key="$key"
-          break
-        fi
-      done
-    fi
-  fi
-
-  # Detect which models are actually on disk
-  local disk_chat=""
-  local disk_embed=""
-  if [[ -f "/var/lib/llama-cpp/models/model.gguf" ]]; then
-    disk_chat="model.gguf ($(du -h /var/lib/llama-cpp/models/model.gguf 2>/dev/null | cut -f1))"
-  fi
-  for f in /var/lib/llama-cpp/models/*.gguf; do
-    [[ -f "$f" ]] || continue
-    [[ "$f" == *"embed"* ]] && continue
-    [[ "$f" == *"model.gguf" ]] && continue
-    disk_chat="$(basename "$f") ($(du -h "$f" 2>/dev/null | cut -f1))"
-  done
-  for f in /var/lib/llama-cpp/models/*embed*.gguf /var/lib/llama-cpp/models/embed*.gguf; do
-    [[ -f "$f" ]] || continue
-    disk_embed="$(basename "$f") ($(du -h "$f" 2>/dev/null | cut -f1))"
-  done
-
-  # ── Show current state ────────────────────────────────────────────────────
-  echo ""
-  log "╔════════════════════════════════════════════════════════════════════════╗"
-  log "║                         CURRENT MODEL STATE                            ║"
-  log "╚════════════════════════════════════════════════════════════════════════╝"
-  log ""
-  log "  Chat Model:      ${current_chat_key:-none selected} ${disk_chat:+(on disk: $disk_chat)}"
-  log "  Embedding Model: ${current_embed_key:-none selected} ${disk_embed:+(on disk: $disk_embed)}"
-  echo ""
-
-  # ── Show available models ─────────────────────────────────────────────────
-  log "╔════════════════════════════════════════════════════════════════════════╗"
-  log "║                      AVAILABLE CHAT MODELS                             ║"
-  log "╚════════════════════════════════════════════════════════════════════════╝"
-  log ""
-  log "┌─ NANO tier (<1GB RAM) ────────────────────────────────────────────────┐"
-  log "│  For: Embedded devices, Raspberry Pi 4, routing, classification       │"
-  log "└────────────────────────────────────────────────────────────────────────┘"
-  for key in $(catalog_keys_for_tier nano); do
-    local info="${MODEL_CATALOG_CHAT[$key]}"
-    local repo="${info%%|*}"; info="${info#*|}"
-    local file="${info%%|*}"; info="${info#*|}"
-    local size="${info%%|*}"; info="${info#*|}"
-    local specs="${info%%|*}"; info="${info#*|}"
-    local desc="$info"
-    local marker=""
-    [[ "$key" == "$current_chat_key" ]] && marker=" ← CURRENT"
-    log "  [$key] $desc ($size, $specs)$marker"
-  done
-  log ""
-  log "┌─ MICRO tier (2-4GB RAM) ──────────────────────────────────────────────┐"
-  log "│  For: Raspberry Pi 5, SBC, budget systems                             │"
-  log "└────────────────────────────────────────────────────────────────────────┘"
-  for key in $(catalog_keys_for_tier micro); do
-    local info="${MODEL_CATALOG_CHAT[$key]}"
-    local repo="${info%%|*}"; info="${info#*|}"
-    local file="${info%%|*}"; info="${info#*|}"
-    local size="${info%%|*}"; info="${info#*|}"
-    local specs="${info%%|*}"; info="${info#*|}"
-    local desc="$info"
-    local marker=""
-    [[ "$key" == "$current_chat_key" ]] && marker=" ← CURRENT"
-    log "  [$key] $desc ($size, $specs)$marker"
-  done
-  log ""
-  log "┌─ SMALL tier (8-16GB RAM) ─────────────────────────────────────────────┐"
-  log "│  For: Laptops, desktops with 8-16GB RAM                               │"
-  log "└────────────────────────────────────────────────────────────────────────┘"
-  for key in $(catalog_keys_for_tier small); do
-    local info="${MODEL_CATALOG_CHAT[$key]}"
-    local repo="${info%%|*}"; info="${info#*|}"
-    local file="${info%%|*}"; info="${info#*|}"
-    local size="${info%%|*}"; info="${info#*|}"
-    local specs="${info%%|*}"; info="${info#*|}"
-    local desc="$info"
-    local marker=""
-    [[ "$key" == "$current_chat_key" ]] && marker=" ← CURRENT"
-    log "  [$key] $desc ($size, $specs)$marker"
-  done
-  log ""
-  log "┌─ MEDIUM tier (16-24GB RAM) ───────────────────────────────────────────┐"
-  log "│  For: Workstations, gaming PCs with 16-24GB RAM                       │"
-  log "└────────────────────────────────────────────────────────────────────────┘"
-  for key in $(catalog_keys_for_tier medium); do
-    local info="${MODEL_CATALOG_CHAT[$key]}"
-    local repo="${info%%|*}"; info="${info#*|}"
-    local file="${info%%|*}"; info="${info#*|}"
-    local size="${info%%|*}"; info="${info#*|}"
-    local specs="${info%%|*}"; info="${info#*|}"
-    local desc="$info"
-    local marker=""
-    [[ "$key" == "$current_chat_key" ]] && marker=" ← CURRENT"
-    log "  [$key] $desc ($size, $specs)$marker"
-  done
-  log ""
-  log "┌─ LARGE tier (32GB+ RAM) ──────────────────────────────────────────────┐"
-  log "│  For: High-end workstations, servers with 32GB+ RAM                   │"
-  log "└────────────────────────────────────────────────────────────────────────┘"
-  for key in $(catalog_keys_for_tier large); do
-    local info="${MODEL_CATALOG_CHAT[$key]}"
-    local repo="${info%%|*}"; info="${info#*|}"
-    local file="${info%%|*}"; info="${info#*|}"
-    local size="${info%%|*}"; info="${info#*|}"
-    local specs="${info%%|*}"; info="${info#*|}"
-    local desc="$info"
-    local marker=""
-    [[ "$key" == "$current_chat_key" ]] && marker=" ← CURRENT"
-    log "  [$key] $desc ($size, $specs)$marker"
-  done
-  echo ""
-
-  log "╔════════════════════════════════════════════════════════════════════════╗"
-  log "║                    AVAILABLE EMBEDDING MODELS                          ║"
-  log "╠════════════════════════════════════════════════════════════════════════╣"
-  log "║  For: RAG (Retrieval Augmented Generation), semantic search, vectors  ║"
-  log "╚════════════════════════════════════════════════════════════════════════╝"
-  log ""
-  for key in $(catalog_keys_for_tier embed); do
-    local info="${MODEL_CATALOG_EMBED[$key]}"
-    local repo="${info%%|*}"; info="${info#*|}"
-    local file="${info%%|*}"; info="${info#*|}"
-    local size="${info%%|*}"; info="${info#*|}"
-    local specs="${info%%|*}"; info="${info#*|}"
-    local desc="$info"
-    local marker=""
-    [[ "$key" == "$current_embed_key" ]] && marker=" ← CURRENT"
-    log "  [$key] $desc ($size, $specs)$marker"
-  done
-  echo ""
-
-  # ── Ask user for selection ───────────────────────────────────────────────
-  local new_chat_key=""
-  local new_embed_key=""
-
-  # Chat model selection
-  echo -n "Chat model key [${current_chat_key:-none}]: "
-  read -r new_chat_key || new_chat_key=""
-  new_chat_key="${new_chat_key:-$current_chat_key}"
-  if [[ -z "$new_chat_key" ]]; then
-    log "No chat model selected — keeping current (${current_chat_key:-none})"
-    new_chat_key="$current_chat_key"
-  elif [[ ! -v "MODEL_CATALOG_CHAT[$new_chat_key]" ]]; then
-    log_warn "Unknown chat model key '$new_chat_key' — keeping current (${current_chat_key:-none})"
-    new_chat_key="$current_chat_key"
-  fi
-
-  # Embedding model selection
-  echo -n "Embedding model key [${current_embed_key:-none}]: "
-  read -r new_embed_key || new_embed_key=""
-  new_embed_key="${new_embed_key:-$current_embed_key}"
-  if [[ -z "$new_embed_key" ]]; then
-    log "No embedding model selected — keeping current (${current_embed_key:-none})"
-    new_embed_key="$current_embed_key"
-  elif [[ ! -v "MODEL_CATALOG_EMBED[$new_embed_key]" ]]; then
-    log_warn "Unknown embedding model key '$new_embed_key' — keeping current (${current_embed_key:-none})"
-    new_embed_key="$current_embed_key"
-  fi
-
-  # ── Compare and decide what to download ──────────────────────────────────
-  local download_chat=false
-  local download_embed=false
-  local chat_file="" chat_dest="" embed_file="" embed_dest="" embed_alt=""
-
-  if [[ -n "$new_chat_key" && "$new_chat_key" != "none" && "$new_chat_key" != "null" ]]; then
-    local chat_info="${MODEL_CATALOG_CHAT[$new_chat_key]:-}"
-    if [[ -n "$chat_info" ]]; then
-      chat_file="${chat_info#*|}"; chat_file="${chat_file%%|*}"
-      chat_dest="/var/lib/llama-cpp/models/$chat_file"
-    else
-      log "  Chat model key unresolved — leaving current on-disk model unchanged"
-    fi
-  elif [[ "$new_chat_key" != "$current_chat_key" ]]; then
-    log "  Chat model removed from config"
-  fi
-
-  if [[ -n "$new_embed_key" && "$new_embed_key" != "none" && "$new_embed_key" != "null" ]]; then
-    local embed_info="${MODEL_CATALOG_EMBED[$new_embed_key]:-}"
-    if [[ -n "$embed_info" ]]; then
-      embed_file="${embed_info#*|}"; embed_file="${embed_file%%|*}"
-      embed_dest="$(embed_model_store_path "$embed_file")"
-      embed_alt="/var/lib/llama-cpp/models/$embed_file"
-    else
-      log "  Embedding model key unresolved — leaving current on-disk model unchanged"
-    fi
-  elif [[ "$new_embed_key" != "$current_embed_key" ]]; then
-    log "  Embedding model removed from config"
-  fi
-
-  # Check on-disk model presence with at most ONE sudo invocation (timestamp_timeout=0 friendly;
-  # never redirect stderr so any sudo password prompt stays visible).
-  local chat_on_disk=false embed_on_disk=false
-  [[ -n "$chat_dest" && -s "$chat_dest" ]] && chat_on_disk=true
-  [[ -n "$embed_dest" && ( -s "$embed_dest" || -s "$embed_alt" ) ]] && embed_on_disk=true
-  if [[ ( -n "$chat_dest" && "$chat_on_disk" == false ) || ( -n "$embed_dest" && "$embed_on_disk" == false ) ]]; then
-    local probe_out=""
-    probe_out="$(run_privileged sh -c '
-      c=0; e=0
-      [ -n "$1" ] && [ -s "$1" ] && c=1
-      if [ -n "$2" ] && { [ -s "$2" ] || { [ -n "$3" ] && [ -s "$3" ]; }; }; then e=1; fi
-      printf "%s %s\n" "$c" "$e"
-    ' _ "$chat_dest" "$embed_dest" "$embed_alt" || true)"
-    local p_chat p_embed
-    read -r p_chat p_embed <<< "$probe_out"
-    [[ "${p_chat:-0}" == "1" ]] && chat_on_disk=true
-    [[ "${p_embed:-0}" == "1" ]] && embed_on_disk=true
-  fi
-
-  if [[ -n "$chat_dest" ]]; then
-    if [[ "$chat_on_disk" == true ]]; then
-      log "  Chat model already on disk at $chat_file — skipping download"
-    else
-      download_chat=true
-      if [[ "$new_chat_key" != "$current_chat_key" ]]; then
-        log "→ Chat model changed: ${current_chat_key:-none} → $new_chat_key — will download"
-      else
-        log "  Chat model file missing — will download"
-      fi
-    fi
-  fi
-
-  if [[ -n "$embed_dest" ]]; then
-    if [[ "$embed_on_disk" == true ]]; then
-      log "  Embedding model already on disk at $(basename "$embed_dest") — skipping download"
-    else
-      download_embed=true
-      if [[ "$new_embed_key" != "$current_embed_key" ]]; then
-        log "→ Embedding model changed: ${current_embed_key:-none} → $new_embed_key — will download"
-      else
-        log "  Embedding model file missing — will download"
-      fi
-    fi
-  fi
-
-  echo ""
-  log "=== SELECTION SUMMARY ==="
-  log "  Chat model:      $new_chat_key (download: $download_chat)"
-  log "  Embedding model: $new_embed_key (download: $download_embed)"
-
-  # ── HuggingFace authentication check ─────────────────────────────────────
-  # If downloads are required, ensure we have a HuggingFace token.
-  # Some models (e.g., Gemma 4) are gated and require authentication.
-  if [[ "${SKIP_MODEL_DOWNLOAD}" == true ]]; then
-    log "Skipping Phase 1 model download (default; pass --download-models to enable)"
-  elif [[ "$download_chat" == true || "$download_embed" == true ]]; then
-    local hf_token="${HF_TOKEN:-}"
-    local hf_token_file="${HOME}/.cache/huggingface/token"
-
-    # Check for existing token
-    if [[ -z "$hf_token" && -f "$hf_token_file" ]]; then
-      hf_token="$(tr -d '[:space:]' < "$hf_token_file" 2>/dev/null)"
-    fi
-
-    if [[ -z "$hf_token" ]]; then
-      echo ""
-      log "=== HUGGINGFACE AUTHENTICATION ==="
-      log "Some models require HuggingFace authentication to download."
-      log "To get a token:"
-      log "  1. Create account at https://huggingface.co/join"
-      log "  2. Accept model license (e.g., visit model page and agree to terms)"
-      log "  3. Create token at https://huggingface.co/settings/tokens"
-      echo ""
-      echo -n "Enter your HuggingFace token (or press Enter to skip; input hidden): "
-      read -rs hf_token_input
-      echo ""
-      if [[ -n "$hf_token_input" ]]; then
-        # Validate token format (should start with hf_)
-        if [[ "$hf_token_input" =~ ^hf_ ]]; then
-          # Save token for future use
-          mkdir -p "${HOME}/.cache/huggingface"
-          echo "$hf_token_input" > "$hf_token_file"
-          chmod 600 "$hf_token_file"
-          export HF_TOKEN="$hf_token_input"
-          log "  Token saved to $hf_token_file"
-        else
-          log_warn "Token doesn't appear to be a HuggingFace token (should start with 'hf_')"
-          log_warn "Proceeding anyway — downloads may fail if models require authentication"
-          export HF_TOKEN="$hf_token_input"
-        fi
-      else
-        log_warn "No token provided — downloads may fail for gated models"
-        log_warn "You can set HF_TOKEN env var or run 'huggingface-cli login' later"
-      fi
-    else
-      log "  HuggingFace token detected — authenticated downloads enabled"
-    fi
-  fi
-
-  # ── Write the selections to facts.nix ─────────────────────────────────────
-  if [[ "$new_chat_key" != "$current_chat_key" || "$new_embed_key" != "$current_embed_key" ]]; then
-    log "Updating facts.nix with new model selections..."
-    local tmp_facts
-    tmp_facts="$(mktemp)"
-
-    # Use Python to safely update facts.nix while preserving host-specific
-    # overrides such as llamaCpp.extraArgs.
-    python3 - "$facts_file" "$tmp_facts" "$new_chat_key" "$new_embed_key" <<'PYEOF'
-import sys, re
-
-facts_path = sys.argv[1]
-tmp_path = sys.argv[2]
-chat_key = sys.argv[3]
-embed_key = sys.argv[4]
-
-with open(facts_path) as f:
-    content = f.read()
-
-def update_flat_attr(block: str, scope: str, attr: str, value: str) -> str:
-    pattern = re.compile(rf'({re.escape(scope)}\.{re.escape(attr)}\s*=\s*")[^"]*(";)')
-    if pattern.search(block):
-        return pattern.sub(rf'\1{value}\2', block, count=1)
-    return block
-
-def update_nested_attr(block: str, scope: str, attr: str, value: str) -> str:
-    pattern = re.compile(
-        rf'({re.escape(scope)}\s*=\s*\{{.*?{re.escape(attr)}\s*=\s*")[^"]*(")',
-        re.DOTALL,
-    )
-    if pattern.search(block):
-        return pattern.sub(rf'\1{value}\2', block, count=1)
-    return block
-
-def extract_block(text: str, marker: str) -> tuple[int, int] | tuple[None, None]:
-    start = text.find(marker)
-    if start == -1:
-        return None, None
-    depth = 0
-    started = False
-    for idx in range(start, len(text)):
-        ch = text[idx]
-        if ch == "{":
-            depth += 1
-            started = True
-        elif ch == "}":
-            depth -= 1
-            if started and depth == 0:
-                semi = text.find(";", idx)
-                if semi != -1:
-                    return start, semi + 1
-                break
-    return None, None
-
-start, end = extract_block(content, "aiStack = {")
-if start is not None and end is not None:
-    ai_block = content[start:end]
-    if chat_key and chat_key != "none":
-        updated_block = update_flat_attr(ai_block, "llamaCpp", "activeModel", chat_key)
-        if updated_block == ai_block:
-            updated_block = update_nested_attr(ai_block, "llamaCpp", "activeModel", chat_key)
-        ai_block = updated_block
-    if embed_key and embed_key != "none":
-        updated_block = update_flat_attr(ai_block, "embeddingServer", "activeModel", embed_key)
-        if updated_block == ai_block:
-            updated_block = update_nested_attr(ai_block, "embeddingServer", "activeModel", embed_key)
-        ai_block = updated_block
-    content = content[:start] + ai_block + content[end:]
-else:
-    aiblock = '    # ── AI Stack model configuration (Phase 20.2) ──────────────────────\n'
-    aiblock += '    # Switch models by changing activeModel to any key from the catalog.\n'
-    aiblock += '    aiStack = {\n'
-    aiblock += '      llamaCpp = {\n'
-    if chat_key and chat_key != "none":
-        aiblock += f'        activeModel = "{chat_key}";\n'
-        aiblock += '        trackLatest = true;\n'
-    aiblock += '      };\n'
-    aiblock += '      embeddingServer = {\n'
-    if embed_key and embed_key != "none":
-        aiblock += f'        activeModel = "{embed_key}";\n'
-    aiblock += '      };\n'
-    aiblock += '    };\n'
-
-    end_pattern = r'(\s*\};\s*\n\}\s*)$'
-    match = re.search(end_pattern, content)
-    if match:
-        insert_pos = match.start()
-        content = content[:insert_pos] + '\n' + aiblock + content[insert_pos:]
-    else:
-        content = content.rstrip()
-        if content.endswith('}'):
-            content = content[:-1] + aiblock + '}\n'
-
-with open(tmp_path, 'w') as f:
-    f.write(content)
-PYEOF
-
-    if [[ -f "$tmp_facts" ]]; then
-      mv "$tmp_facts" "$facts_file"
-      log "facts.nix updated with new model selections"
-    else
-      log_warn "Failed to update facts.nix — keeping previous model config"
-    fi
-  fi
-
-  # ── HuggingFace Cache Detection Functions ────────────────────────────────
-  # Check if model exists in HuggingFace cache to avoid re-downloading
-  check_hf_cache() {
-    local repo="$1"
-    local file="$2"
-    local cache_dir="${HOME}/.cache/huggingface/hub"
-
-    # Real HuggingFace hub cache uses models--{owner}--{repo}/snapshots/{hash}/{file}
-    # where snapshot entries are symlinks into ../../blobs/<sha256>. Support legacy
-    # underscore layout too and follow symlinks with `find -L`.
-    local candidate_dir cached_file
-    for candidate_dir in "models--${repo//\//--}" "models--${repo//\//_}"; do
-      if [[ -d "$cache_dir/$candidate_dir/snapshots" ]]; then
-        cached_file="$(find -L "$cache_dir/$candidate_dir/snapshots" -name "$file" -type f -size +0c 2>/dev/null | head -1 || true)"
-        if [[ -n "$cached_file" && -s "$cached_file" ]]; then
-          echo "$cached_file"
-          return 0
-        fi
-      fi
-    done
-
-    # Fallback: search anywhere under ~/.cache/huggingface for exact filename.
-    if [[ -d "${HOME}/.cache/huggingface" ]]; then
-      cached_file="$(find -L "${HOME}/.cache/huggingface" -name "$file" -type f -size +0c 2>/dev/null | head -1 || true)"
-      if [[ -n "$cached_file" && -s "$cached_file" ]]; then
-        echo "$cached_file"
-        return 0
-      fi
-    fi
-
-    return 1
-  }
-
-  copy_from_hf_cache() {
-    local cached_file="$1"
-    local dest="$2"
-    local meta_ref="${3:-}"
-    local human_sz
-    human_sz="$(du -hL "$cached_file" 2>/dev/null | cut -f1 || echo unknown)"
-
-    log "  Found in HuggingFace cache ($human_sz), copying instead of re-downloading..."
-    if priv_queue install-model "$cached_file" "$dest" "$meta_ref" copy; then
-      log "  Model queued for install from cache: ${human_sz}"
-      return 0
-    fi
-    log_warn "  Failed to queue cache copy, will download instead"
-    return 1
-  }
-
-  # ── Download models BEFORE rebuild (Phase 1) ─────────────────────────────
-  # Models are downloaded immediately after user selection so they're available
-  # for the rebuild. This is the PRIMARY download point - post-switch only
-  # verifies models are present, it does not re-download.
-  # NOTE: /var/lib/llama-cpp/models is root-owned, so we download to /tmp first
-  # then use run_privileged to move files into place.
-  if [[ "${SKIP_MODEL_DOWNLOAD}" == true ]]; then
-    log "Skipping Phase 1 model download (default; pass --download-models to enable)"
-  elif [[ "$download_chat" == true || "$download_embed" == true ]]; then
-    log "Model download: preparing selected models before rebuild..."
-    local dl_tmp_dir="/var/tmp"
-    [[ -d "$dl_tmp_dir" && -w "$dl_tmp_dir" ]] || dl_tmp_dir="${HOME}/.cache/nixos-quick-deploy-tmp"
-    mkdir -p "$dl_tmp_dir"
-
-    # HuggingFace authentication: check for token in standard locations
-    # Priority: HF_TOKEN env > ~/.cache/huggingface/token file
-    local hf_token="${HF_TOKEN:-}"
-    local hf_token_file="${HOME}/.cache/huggingface/token"
-    if [[ -z "$hf_token" && -f "$hf_token_file" ]]; then
-      hf_token="$(cat "$hf_token_file" 2>/dev/null | tr -d '[:space:]')"
-    fi
-    if [[ -n "$hf_token" ]]; then
-      log "  HuggingFace token detected — using authenticated downloads"
-    fi
-
-    if [[ "$download_chat" == true && -n "$new_chat_key" ]]; then
-      local chat_info="${MODEL_CATALOG_CHAT[$new_chat_key]}"
-      local chat_repo="${chat_info%%|*}"; chat_info="${chat_info#*|}"
-      local chat_file="${chat_info%%|*}"
-      local chat_dest="/var/lib/llama-cpp/models/$chat_file"
-
-      # Check HuggingFace cache first
-      local cached_model
-      if cached_model=$(check_hf_cache "$chat_repo" "$chat_file"); then
-        log "Chat model $chat_file found in HuggingFace cache"
-        copy_from_hf_cache "$cached_model" "$chat_dest" "${chat_repo}:${chat_file}:cached" || true
-      else
-        # Model not in cache, download to disk-backed /var/tmp (never RAM-capped /tmp tmpfs)
-        log "Downloading chat model: $chat_repo / $chat_file"
-        local tmp_model
-        tmp_model="${dl_tmp_dir}/.dl-$(printf '%s' "${chat_repo}/${chat_file}" | sha256sum | cut -c1-16).part"
-        if hf_fetch_model "${chat_repo}" "${chat_file}" "$tmp_model" 7200 "${MODEL_CATALOG_SHA256[chat:${new_chat_key}]:-}" "$hf_token"; then
-          local sz
-          sz="$(stat -c%s "$tmp_model" 2>/dev/null || echo 0)"
-          if [[ "$sz" -gt 10485760 ]]; then
-            local actual_sha human_sz
-            actual_sha="$(sha256sum "$tmp_model" | awk '{print $1}')"
-            human_sz="$(du -h "$tmp_model" | cut -f1)"
-            priv_queue install-model "$tmp_model" "$chat_dest" "${chat_repo}:${chat_file}:${actual_sha}" move
-            log "  Chat model downloaded: ${human_sz} (sha256: ${actual_sha:0:16}...)"
-          else
-            rm -f "$tmp_model"
-            log_warn "  Chat model download produced a small file ($sz bytes) — likely corrupt"
-          fi
-        else
-          : # keep partial so the next run resumes (curl -C -)
-          if [[ -z "$hf_token" ]]; then
-            log_warn "  Chat model download failed — may require HuggingFace authentication"
-            log_warn "  To authenticate: huggingface-cli login  OR  export HF_TOKEN=hf_..."
-          else
-            log_warn "  Chat model download failed (network error or invalid token)"
-          fi
-        fi
-      fi
-    fi
-
-    if [[ "$download_embed" == true && -n "$new_embed_key" ]]; then
-      local embed_info="${MODEL_CATALOG_EMBED[$new_embed_key]}"
-      local embed_repo="${embed_info%%|*}"; embed_info="${embed_info#*|}"
-      local embed_file="${embed_info%%|*}"
-      local embed_dest=""
-      embed_dest="$(embed_model_store_path "$embed_file")"
-
-      # Check HuggingFace cache first
-      local cached_model
-      if cached_model=$(check_hf_cache "$embed_repo" "$embed_file"); then
-        log "Embedding model $embed_file found in HuggingFace cache"
-        copy_from_hf_cache "$cached_model" "$embed_dest" "${embed_repo}:${embed_file}:cached" || true
-      else
-        # Model not in cache, download to disk-backed /var/tmp
-        log "Downloading embedding model: $embed_repo / $embed_file"
-        local tmp_model
-        tmp_model="${dl_tmp_dir}/.dl-$(printf '%s' "${embed_repo}/${embed_file}" | sha256sum | cut -c1-16).part"
-        if hf_fetch_model "${embed_repo}" "${embed_file}" "$tmp_model" 3600 "${MODEL_CATALOG_SHA256[embed:${new_embed_key}]:-}" "$hf_token"; then
-          local sz
-          sz="$(stat -c%s "$tmp_model" 2>/dev/null || echo 0)"
-          if [[ "$sz" -gt 1048576 ]]; then
-            local actual_sha human_sz
-            actual_sha="$(sha256sum "$tmp_model" | awk '{print $1}')"
-            human_sz="$(du -h "$tmp_model" | cut -f1)"
-            priv_queue install-model "$tmp_model" "$embed_dest" "${embed_repo}:${embed_file}:${actual_sha}" move
-            log "  Embedding model downloaded: ${human_sz} (sha256: ${actual_sha:0:16}...)"
-          else
-            rm -f "$tmp_model"
-            log_warn "  Embedding model download produced a small file ($sz bytes)"
-          fi
-        else
-          : # keep partial so the next run resumes (curl -C -)
-          if [[ -z "$hf_token" ]]; then
-            log_warn "  Embedding model download failed — may require HuggingFace authentication"
-            log_warn "  To authenticate: huggingface-cli login  OR  export HF_TOKEN=hf_..."
-          else
-            log_warn "  Embedding model download failed (network error or invalid token)"
-          fi
-        fi
-      fi
-    fi
-    # Single root invocation installs every queued model (S5: one sudo prompt, not one per file)
-    priv_flush || log_warn "  Model install step failed (privileged batch); models may be missing"
-  else
-    log "Model download: no downloads needed (selected models already on disk or unchanged)"
-  fi
-}
-
-run_phase1_model_selection() {
-  ensure_host_facts_access
-  if [[ "${SKIP_MODEL_SELECTION}" == true ]]; then
-    log "Skipping model selection; keeping current facts.nix model choices"
-    return 0
-  fi
-  prompt_model_selection
-}
 
 resolve_deploy_targets() {
   NIXOS_TARGET="${NIXOS_TARGET_OVERRIDE:-${HOST_NAME}-${PROFILE}}"
@@ -4200,7 +3441,7 @@ run_ai_secrets_bootstrap_phase() {
   log "AI secrets bootstrap status: ${AI_SECRETS_BOOTSTRAP_STATUS}"
 }
 
-# Must precede model selection: a fresh host has no facts.nix until discovery runs.
+
 run_host_discovery_phase() {
   if [[ "${RUN_DISCOVERY}" == true ]]; then
     run_timed_step "Hardware Discovery" run_discovery_step
@@ -4300,9 +3541,7 @@ run_build_mode_workflow() {
 # ---- Pre-rebuild model SHA256 recording -------------------------------------
 # Records SHA256 hashes of models ALREADY ON DISK into facts.nix before
 # nixos-rebuild, ensuring declarative integrity checks. This function does
-# NOT perform network operations or download models - downloads are handled
-# by Phase 1 (prompt_model_selection) or fallback systemd services post-switch.
-#
+# Only existing files are inspected.
 # facts.nix (generated by discover-system-facts.sh) always writes sha256 = null.
 # This function:
 #   1. Reads model paths + HuggingFace info from facts.nix
@@ -4310,7 +3549,7 @@ run_build_mode_workflow() {
 #   3. Computes sha256sum of each file already on disk
 #   4. Patches facts.nix with the actual sha256 values
 #   5. Re-validates facts.nix with nix-instantiate
-pre_rebuild_model_download() {
+record_existing_model_hashes() {
   [[ "${SKIP_SYSTEM_SWITCH}" == false ]] || return 0
   local facts_file="${REPO_ROOT}/nix/hosts/${HOST_NAME}/facts.nix"
   [[ -f "$facts_file" ]] || return 0
@@ -4373,7 +3612,7 @@ pre_rebuild_model_download() {
       return 0
     fi
 
-    log "  Model file missing; skipping pre-rebuild download for ${model_path}"
+    log "  Model file missing; skipping hash recording for ${model_path}"
     log "  Runtime fetch unit will download on switch if required."
     return 0
   }
@@ -4420,302 +3659,6 @@ pre_rebuild_model_download() {
     fi
   fi
   log "Pre-rebuild: model check complete."
-}
-
-# ── Post-switch model verification (fallback download if Phase 1 failed) ──
-# Models should already be downloaded during Phase 1 (prompt_model_selection).
-# This function verifies models are present and falls back to systemd services
-# only if Phase 1 download failed or was skipped.
-#
-# Primary download: Phase 1 (prompt_model_selection) - before rebuild
-# Fallback download: systemd services (llama-cpp-model-fetch) - post-switch
-verify_or_download_ai_models() {
-  if [[ "${SKIP_MODEL_DOWNLOAD}" == true ]]; then
-    log "Skipping post-switch model verification/download (--skip-model-download)"
-    return 0
-  fi
-  section "Model Verification"
-
-  # Extract actual model paths from the Nix-generated systemd units.
-  # These are the definitive paths — not hardcoded defaults.
-  local chat_model_path=""
-  local chat_meta_path=""
-  local embed_model_path=""
-  local embed_meta_path=""
-
-  # Prefer the actual runtime units after switch, then fall back to fetch
-  # units, then finally to the legacy default paths.
-  if systemctl show llama-cpp.service -p ExecStart 2>/dev/null | grep -qo '/var/lib/llama-cpp'; then
-    chat_model_path="$(systemctl show llama-cpp.service -p ExecStart 2>/dev/null | grep -oP '/var/lib/llama-cpp/models/\S+\.gguf' | head -1 || true)"
-  fi
-  if [[ -z "$chat_model_path" ]] && systemctl show llama-cpp-model-fetch.service -p ExecStart 2>/dev/null | grep -qo '/var/lib/llama-cpp'; then
-    chat_model_path="$(systemctl show llama-cpp-model-fetch.service -p ExecStart 2>/dev/null | grep -oP '/var/lib/llama-cpp/models/\S+\.gguf' | head -1 || true)"
-  fi
-
-  if systemctl show llama-cpp-embed.service -p ExecStart 2>/dev/null | grep -qo '/var/lib/llama-cpp'; then
-    embed_model_path="$(systemctl show llama-cpp-embed.service -p ExecStart 2>/dev/null | grep -oP '/var/lib/llama-cpp/models/\S+\.gguf' | head -1 || true)"
-  fi
-  if [[ -z "$embed_model_path" ]] && systemctl show llama-cpp-embed-model-fetch.service -p ExecStart 2>/dev/null | grep -qo '/var/lib/llama-cpp'; then
-    embed_model_path="$(systemctl show llama-cpp-embed-model-fetch.service -p ExecStart 2>/dev/null | grep -oP '/var/lib/llama-cpp/models/\S+\.gguf' | head -1 || true)"
-  fi
-
-  # Fallback to default paths only if extraction failed everywhere.
-  [[ -z "$chat_model_path" ]] && chat_model_path="/var/lib/llama-cpp/models/model.gguf"
-  [[ -z "$embed_model_path" ]] && embed_model_path="/var/lib/llama-cpp/models/embed.gguf"
-  chat_meta_path="${chat_model_path}.source-meta"
-  embed_meta_path="${embed_model_path}.source-meta"
-
-  log "Model verification: chat model target = $chat_model_path"
-  log "Model verification: embedding model target = $embed_model_path"
-
-  # Preserve valid .source-meta stamps written by Phase 1 or llama-cpp-model-fetch
-  # so subsequent switches never re-download already-converged models.
-
-  # Also remove old model files at default paths that may be from a different config
-  # (e.g. old Qwen3 model.gguf when new config uses gemma4-e4b at a different path)
-  local old_default_model="/var/lib/llama-cpp/models/model.gguf"
-  if [[ -f "$old_default_model" && "$chat_model_path" != "$old_default_model" ]]; then
-    log "Model verification: removing old model at $old_default_model (config changed to $chat_model_path)"
-    run_privileged rm -f "$old_default_model" "${old_default_model}.source-meta"
-  fi
-  local old_default_embed="/var/lib/llama-cpp/models/embed.gguf"
-  if [[ -f "$old_default_embed" && "$embed_model_path" != "$old_default_embed" ]]; then
-    log "Model verification: removing old embedding model at $old_default_embed (config changed to $embed_model_path)"
-    run_privileged rm -f "$old_default_embed" "${old_default_embed}.source-meta"
-  fi
-
-  local chat_model_present=false
-  local embed_model_present=false
-
-  # Check if models are already present at the TARGET paths (valid size > 10MB).
-  # The llama-cpp state dir is owned by a DynamicUser so direct access may be
-  # permission-denied; fall back to sudo -n stat, and if that also fails, infer
-  # presence from the service being active (it won't start without the model).
-  _model_sz() {
-    local path="$1"
-    local sz
-    sz="$(stat -Lc%s "$path" 2>/dev/null)" && { echo "$sz"; return; }
-    sz="$(sudo -n stat -Lc%s "$path" 2>/dev/null)" && { echo "$sz"; return; }
-    echo 0
-  }
-  _model_du() {
-    local path="$1"
-    du -hL "$path" 2>/dev/null | cut -f1 \
-      || sudo -n du -hL "$path" 2>/dev/null | cut -f1 \
-      || echo "?"
-  }
-
-  if [[ -f "$chat_model_path" ]] || sudo -n test -f "$chat_model_path" 2>/dev/null; then
-    local chat_sz
-    chat_sz="$(_model_sz "$chat_model_path")"
-    if [[ "$chat_sz" -gt 10485760 ]]; then
-      chat_model_present=true
-      log "Model verification: chat model present ($(_model_du "$chat_model_path"))"
-    fi
-  elif systemctl is-active --quiet llama-cpp.service 2>/dev/null; then
-    chat_model_present=true
-    log "Model verification: chat model inferred present (llama-cpp.service is active)"
-  fi
-
-  if [[ -f "$embed_model_path" ]] || sudo -n test -f "$embed_model_path" 2>/dev/null; then
-    local embed_sz
-    embed_sz="$(_model_sz "$embed_model_path")"
-    if [[ "$embed_sz" -gt 10485760 ]]; then
-      embed_model_present=true
-      log "Model verification: embedding model present ($(_model_du "$embed_model_path"))"
-    fi
-  elif systemctl is-active --quiet llama-cpp-embed.service 2>/dev/null; then
-    embed_model_present=true
-    log "Model verification: embedding model inferred present (llama-cpp-embed.service is active)"
-  fi
-
-  if [[ "$chat_model_present" == true && "$embed_model_present" == true ]]; then
-    log "Model verification: both models present (Phase 1 download successful)"
-    return 0
-  fi
-
-  # Only proceed if at least one fetch service exists
-  if ! systemctl list-unit-files llama-cpp-model-fetch.service >/dev/null 2>&1 && \
-     ! systemctl list-unit-files llama-cpp-embed-model-fetch.service >/dev/null 2>&1; then
-    log "Model verification: no model fetch services configured (fallback unavailable)"
-    if [[ "$chat_model_present" != true ]]; then
-      log_warn "Model download: chat model missing and no fetch service to download it"
-    fi
-    if [[ "$embed_model_present" != true ]]; then
-      log_warn "Model download: embedding model missing and no fetch service to download it"
-    fi
-    return 0
-  fi
-
-  log "Model verification: Phase 1 download incomplete — triggering fallback via systemd..."
-
-  # Trigger chat model fetch (requires privilege; prefer sudo -n, else plain systemctl)
-  if [[ "$chat_model_present" != true ]]; then
-    sudo -n systemctl reset-failed llama-cpp-model-fetch.service 2>/dev/null \
-      || systemctl reset-failed llama-cpp-model-fetch.service 2>/dev/null || true
-    log "Model download: starting llama-cpp-model-fetch..."
-    if ! sudo -n systemctl start llama-cpp-model-fetch 2>/dev/null \
-       && ! systemctl start llama-cpp-model-fetch 2>/dev/null; then
-      log_warn "Model download: failed to trigger chat model fetch"
-    fi
-  fi
-
-  # Trigger embedding model fetch (requires privilege; prefer sudo -n, else plain systemctl)
-  if [[ "$embed_model_present" != true ]]; then
-    sudo -n systemctl reset-failed llama-cpp-embed-model-fetch.service 2>/dev/null \
-      || systemctl reset-failed llama-cpp-embed-model-fetch.service 2>/dev/null || true
-    log "Model download: starting llama-cpp-embed-model-fetch..."
-    if ! sudo -n systemctl start llama-cpp-embed-model-fetch 2>/dev/null \
-       && ! systemctl start llama-cpp-embed-model-fetch 2>/dev/null; then
-      log_warn "Model download: failed to trigger embedding model fetch"
-    fi
-  fi
-
-  # Wait for downloads to complete (timeout: 30 min for large models)
-  local timeout=1800
-  local elapsed=0
-  local interval=10
-  local waiting_chat="$([[ "$chat_model_present" != true ]] && echo true || echo false)"
-  local waiting_embed="$([[ "$embed_model_present" != true ]] && echo true || echo false)"
-
-  # Track previous sizes for speed calculation
-  local prev_chat_size=0
-  local prev_embed_size=0
-  local progress_interval=10  # Log progress every 10 seconds
-  local last_progress_log=0
-
-  while [[ $elapsed -lt $timeout ]]; do
-    local all_done=true
-
-    if [[ "$waiting_chat" == true ]]; then
-      local chat_state
-      chat_state="$(systemctl is-active llama-cpp-model-fetch.service 2>/dev/null || echo "unknown")"
-      if [[ "$chat_state" == "activating" || "$chat_state" == "active" ]]; then
-        all_done=false
-        # Show progress with file size and speed
-        if (( elapsed - last_progress_log >= progress_interval )); then
-          local current_size=0
-          local speed_mb=""
-          if [[ -f "$chat_model_path" ]]; then
-            current_size=$(stat -Lc%s "$chat_model_path" 2>/dev/null || echo 0)
-            local size_mb=$((current_size / 1048576))
-            if [[ $prev_chat_size -gt 0 ]]; then
-              local delta=$((current_size - prev_chat_size))
-              local speed=$((delta / progress_interval / 1048576))
-              speed_mb=" @ ~${speed} MB/s"
-            fi
-            log "Model download: chat model downloading... ${size_mb} MB downloaded (${elapsed}s)${speed_mb}"
-            prev_chat_size=$current_size
-          else
-            log "Model download: chat model starting download... (${elapsed}s)"
-          fi
-          last_progress_log=$elapsed
-        fi
-      elif [[ "$chat_state" == "failed" ]]; then
-        log_warn "Model download: chat model fetch failed"
-        journalctl -u llama-cpp-model-fetch --no-pager -n 5 2>/dev/null || true
-        waiting_chat=false
-      elif [[ "$chat_state" == "inactive" || "$chat_state" == "dead" ]]; then
-        # Service completed — verify model file appeared
-        if [[ -f "$chat_model_path" ]]; then
-          local sz
-          sz="$(stat -Lc%s "$chat_model_path" 2>/dev/null || echo 0)"
-          if [[ "$sz" -gt 10485760 ]]; then
-            waiting_chat=false
-            log "Model download: chat model downloaded successfully ($(du -hL "$chat_model_path" 2>/dev/null | cut -f1))"
-          else
-            log_warn "Model download: chat model file too small ($sz bytes) — download may have failed"
-            waiting_chat=false
-          fi
-        else
-          log_warn "Model download: chat model fetch completed but file not found"
-          waiting_chat=false
-        fi
-      fi
-    fi
-
-    if [[ "$waiting_embed" == true ]]; then
-      local embed_state
-      embed_state="$(systemctl is-active llama-cpp-embed-model-fetch.service 2>/dev/null || echo "unknown")"
-      if [[ "$embed_state" == "activating" || "$embed_state" == "active" ]]; then
-        all_done=false
-        # Show progress with file size and speed
-        if (( elapsed - last_progress_log >= progress_interval )) || [[ "$waiting_chat" != true ]]; then
-          local current_size=0
-          local speed_mb=""
-          if [[ -f "$embed_model_path" ]]; then
-            current_size=$(stat -Lc%s "$embed_model_path" 2>/dev/null || echo 0)
-            local size_mb=$((current_size / 1048576))
-            if [[ $prev_embed_size -gt 0 ]]; then
-              local delta=$((current_size - prev_embed_size))
-              local speed=$((delta / progress_interval / 1048576))
-              speed_mb=" @ ~${speed} MB/s"
-            fi
-            log "Model download: embedding model downloading... ${size_mb} MB (${elapsed}s)${speed_mb}"
-            prev_embed_size=$current_size
-          else
-            log "Model download: embedding model starting download... (${elapsed}s)"
-          fi
-          # Only update last_progress_log if chat wasn't just logged
-          [[ "$waiting_chat" != true ]] && last_progress_log=$elapsed
-        fi
-      elif [[ "$embed_state" == "failed" ]]; then
-        log_warn "Model download: embedding model fetch failed"
-        journalctl -u llama-cpp-embed-model-fetch --no-pager -n 5 2>/dev/null || true
-        waiting_embed=false
-      elif [[ "$embed_state" == "inactive" || "$embed_state" == "dead" ]]; then
-        if [[ -f "$embed_model_path" ]]; then
-          local sz
-          sz="$(stat -Lc%s "$embed_model_path" 2>/dev/null || echo 0)"
-          if [[ "$sz" -gt 10485760 ]]; then
-            waiting_embed=false
-            log "Model download: embedding model downloaded successfully ($(du -hL "$embed_model_path" 2>/dev/null | cut -f1))"
-          else
-            log_warn "Model download: embedding model file too small ($sz bytes)"
-            waiting_embed=false
-          fi
-        else
-          log_warn "Model download: embedding model fetch completed but file not found"
-          waiting_embed=false
-        fi
-      fi
-    fi
-
-    if [[ "$all_done" == true ]]; then
-      break
-    fi
-
-    sleep "$interval"
-    elapsed=$((elapsed + interval))
-  done
-
-  if [[ $elapsed -ge $timeout ]]; then
-    log_warn "Model download: timed out after ${timeout}s — downloads may still be in progress"
-    log "  Monitor: journalctl -u llama-cpp-model-fetch -f"
-    log "  Monitor: journalctl -u llama-cpp-embed-model-fetch -f"
-  else
-    log "Model download: complete (${elapsed}s)"
-  fi
-
-  # Final verification
-  if [[ -f "$chat_model_path" ]]; then
-    log "Model download: chat model ready at $chat_model_path ($(du -hL "$chat_model_path" 2>/dev/null | cut -f1))"
-    if ! systemctl is-active --quiet llama-cpp.service 2>/dev/null; then
-      log "Starting llama-cpp.service now that chat model is present"
-      run_privileged systemctl start --no-block llama-cpp.service || true
-    fi
-  elif [[ "$chat_model_present" != true ]]; then
-    log_warn "Model download: chat model file still missing after download attempt"
-  fi
-  if [[ -f "$embed_model_path" ]]; then
-    log "Model download: embedding model ready at $embed_model_path ($(du -hL "$embed_model_path" 2>/dev/null | cut -f1))"
-    if ! systemctl is-active --quiet llama-cpp-embed.service 2>/dev/null; then
-      log "Starting llama-cpp-embed.service now that embedding model is present"
-      run_privileged systemctl start --no-block llama-cpp-embed.service || true
-    fi
-  elif [[ "$embed_model_present" != true ]]; then
-    log_warn "Model download: embedding model file still missing after download attempt"
-  fi
 }
 
 run_boot_mode_workflow() {
@@ -5020,10 +3963,6 @@ run_dashboard_runtime_postflight() {
 }
 
 run_switch_postflight() {
-  if [[ "${SKIP_SYSTEM_SWITCH}" == false ]]; then
-    verify_or_download_ai_models
-  fi
-
   run_flatpak_sync_if_enabled "system scope"
   run_general_postflight_checks
   run_ai_postflight_checks
@@ -5036,16 +3975,11 @@ print_completion_summary() {
   print_completion_test_results
   section "Completion Summary"
   print_deploy_completion_summary
-  if [[ "${SKIP_MODEL_DOWNLOAD}" == true ]]; then
-    log "Models: GGUF downloads were deferred. Open http://127.0.0.1:${DASHBOARD_PORT:-8889} (AI Command Center -> Models)"
-    log "        for a RAM-matched recommendation, 1-click download, hot-swap and rollback."
-  fi
   log "Clean deployment complete"
 }
 
 main() {
   run_host_discovery_phase
-  run_phase1_model_selection
   run_preflight_phase
 
   if [[ "${PRE_DEPLOY_PREFLIGHT_ONLY}" == true ]]; then
@@ -5064,7 +3998,7 @@ main() {
       return 0
       ;;
     boot|switch)
-      pre_rebuild_model_download
+      record_existing_model_hashes
       ;;
     *)
       die "Unsupported deploy mode '${MODE}'. Expected build|boot|switch."
