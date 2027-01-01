@@ -28,6 +28,7 @@ import fcntl
 import hashlib
 import re
 import stat
+import subprocess
 from contextlib import contextmanager
 from http.client import HTTPException as HTTPError, HTTPSConnection
 from urllib.parse import urljoin, urlsplit
@@ -590,6 +591,32 @@ async def download_progress_stream(model_id: str, request: Request):
     )
 
 
+def _verify_promotion(entry: dict) -> bool:
+    def audit(*args: str) -> dict:
+        result = subprocess.run(
+            ["ouros-model-verify", *args, "--json"], capture_output=True, check=True
+        )
+        report = json.loads(result.stdout)
+        if not isinstance(report, dict) or report.get("status") not in ("clean", "trusted"):
+            raise ValueError("Model audit rejected")
+        return report
+
+    path = entry.get("local_path")
+    if not isinstance(path, str) or not path:
+        return False
+    try:
+        digest = audit("audit-gguf", "--file", path)["sha256"]
+        pin = entry.get("sha256")
+        if pin is not None and (not isinstance(pin, str) or pin.lower() != digest):
+            return False
+        repo = entry.get("repo")
+        if repo and repo != "local":
+            audit("audit-source", "--repo", repo, "--sha256", digest)
+        return True
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+        return False
+
+
 @router.post("/models/{model_id}/promote")
 async def promote_model(model_id: str, request: Request):
     """Promote a VERIFIED model to ACTIVE via hot-swap."""
@@ -607,6 +634,8 @@ async def promote_model(model_id: str, request: Request):
             status_code=409,
             detail=f"Model must be VERIFIED to promote (current: {entry['state']})"
         )
+    if not await asyncio.to_thread(_verify_promotion, entry):
+        raise HTTPException(status_code=422, detail="Model verification failed")
     try:
         result = await manager.promote_model(model_id)
     except Exception as exc:
@@ -638,6 +667,9 @@ async def promote_progress_stream(model_id: str, request: Request):
             yield _sse_event("error", {"message": f"must be VERIFIED (current: {entry['state']})"})
             return
 
+        if not await asyncio.to_thread(_verify_promotion, entry):
+            yield _sse_event("error", {"message": "Model verification failed"})
+            return
         yield _sse_event("phase", {"phase": "symlink_update"})
         try:
             result = await manager.promote_model(model_id)
