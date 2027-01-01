@@ -1337,7 +1337,7 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                 failed = result == "rsi_failed"
                 refunded = failed and (_is_lane_unavailable(receipt) or _is_infra_failure(receipt))
                 tokens = receipt.get("tokens_used", 0 if refunded else int(row.get("estimated_token_cost") or 0))
-                outcome = rsi_circuit_breaker.delegate_outcome(result, refunded)
+                outcome = "attempt" if refunded else rsi_circuit_breaker.delegate_outcome(result)
                 circuit = _circuit(incident_id, max_attempts, tokens, outcome)
                 receipt["circuit"] = circuit
                 if result == "rsi_failed" and _is_lane_unavailable(receipt):
