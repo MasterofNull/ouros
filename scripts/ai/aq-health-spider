@@ -1107,8 +1107,11 @@ def _apparmor_denials_probe_state(cursor_file=None):
                 with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
                     tmp.write(cursor)
                 os.replace(tmp.name, path)
-        count = sum('apparmor="DENIED"' in line for line in lines)
-        return _host_state("apparmor_denials", f"AppArmor denials detected: {count}" if count else "")
+        denials = [line for line in lines if 'apparmor="DENIED"' in line]
+        detail = f"AppArmor denials detected: {len(denials)}"
+        for line in denials[:3]:
+            detail += "\n" + line[:512]
+        return _host_state("apparmor_denials", detail if denials else "")
     except OSError as exc:
         logger.warning("AppArmor cursor error: %s", exc)
         return "unknown", []
@@ -1124,7 +1127,8 @@ def _systemd_timeout_churn_probe_state():
         props = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
         restarts = props.get("NRestarts", "")
         if props.get("Result") == "timeout" or (restarts.isdecimal() and int(restarts) >= 3):
-            affected.append(props.get("Id", "unknown"))
+            unit = props.get("Id", "unknown")
+            affected.append(f"{unit} (Result={props.get('Result', 'unknown')}, NRestarts={restarts})")
     return _host_state("systemd_unit_churn", "Systemd unit timeout/restart churn: " +
                        ", ".join(affected) if affected else "")
 
@@ -1577,7 +1581,30 @@ class HealthSpider:
         if atype == "apparmor_denial":
             return await self._fix_apparmor(anomaly) != "covered"
 
-        elif atype == "service_down":
+        elif atype == "apparmor_denials":
+            title = "AppArmor denials detected"
+        elif atype == "systemd_unit_churn":
+            title = "Systemd unit timeout/restart churn"
+        else:
+            title = None
+
+        if title:
+            detail = anomaly.get("detail", title)
+            logger.warning("[%s] %s", zone, detail)
+            await asyncio.to_thread(
+                _push_alert,
+                source="health-spider",
+                severity="high",
+                autonomy_boundary="human_gate",
+                title=title,
+                detail=detail,
+                proposed_action="Review the affected services and their journal entries.",
+                payload=anomaly,
+                dedup_key=f"health-spider:{atype.replace('_', '-')}",
+            )
+            return True
+
+        if atype == "service_down":
             svc = anomaly.get("service", zone)
             in_grace, sys_age = _in_rebuild_grace_window()
             if in_grace:

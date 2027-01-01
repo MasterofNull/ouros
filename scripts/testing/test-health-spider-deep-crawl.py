@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise health spider host probes and RSI diagnostics without live services."""
 
+import asyncio
 import importlib.machinery
 import logging
 import tempfile
@@ -14,6 +15,30 @@ spider = importlib.machinery.SourceFileLoader("spider", str(root / "scripts/ai/a
 
 
 class Crawl(unittest.TestCase):
+    def test_host_alerts(self):
+        handler = spider.HealthSpider.__new__(spider.HealthSpider)
+        with tempfile.TemporaryDirectory() as directory, patch.object(spider, "_emit_event"), patch.object(
+            spider, "push", return_value=False
+        ) as push:
+            cases = [
+                (lambda: spider._apparmor_denials_probe_state(Path(directory) / "cursor"),
+                 'apparmor="DENIED" profile=test\napparmor="DENIED" profile=other', "AppArmor denials detected",
+                 "health-spider:apparmor-denials", '2\napparmor="DENIED" profile=test'),
+                (spider._systemd_timeout_churn_probe_state,
+                 "Id=ai-test.service\nResult=timeout\nNRestarts=4", "Systemd unit timeout/restart churn",
+                 "health-spider:systemd-unit-churn", "ai-test.service (Result=timeout, NRestarts=4)"),
+            ]
+            for probe, output, title, key, detail in cases:
+                with self.subTest(title=title), patch.object(spider, "_host_output", return_value=output):
+                    push.reset_mock()
+                    _, alerts = probe()
+                    with self.assertLogs(spider.logger, logging.WARNING):
+                        self.assertTrue(asyncio.run(handler.handle_anomaly(alerts[0])))
+                    push.assert_called_once()
+                    sent = push.call_args.kwargs
+                    self.assertEqual((sent["title"], sent["dedup_key"], sent["severity"]), (title, key, "high"))
+                    self.assertIn(detail, sent["detail"])
+
     def test_cursor(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "cursor"
