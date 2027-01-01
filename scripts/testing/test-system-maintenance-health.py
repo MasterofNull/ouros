@@ -16,7 +16,7 @@ from typing import cast
 from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT_PATH = REPO_ROOT / "scripts" / "system" / "aq-maint-brief"
+SCRIPT_PATH = REPO_ROOT / "scripts" / "system" / "ouros-maint-brief"
 NIX_MODULE_PATH = REPO_ROOT / "nix" / "modules" / "hardware" / "system-maintenance-health.nix"
 
 
@@ -311,7 +311,7 @@ class TestMaintenanceCoverage(unittest.IsolatedAsyncioTestCase):
         self.assertIn("loadMaintenanceHealth()", js)
         self.assertIn('passed(4, "87.4.1"', qa)
         self.assertIn('[*command, "--json", "--offline"]', qa)
-        self.assertIn("scripts/system/aq-maint-brief", qa)
+        self.assertIn("scripts/system/ouros-maint-brief", qa)
         route_src = (REPO_ROOT / "dashboard/backend/api/routes/maintenance.py").read_text()
         nix_src = (REPO_ROOT / "nix/modules/hardware/system-maintenance-health.nix").read_text()
         self.assertIn("/var/lib/ai-stack/maintenance/latest-brief.json", route_src)
