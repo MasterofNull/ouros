@@ -323,6 +323,8 @@ def _render_section(name: str, info: dict, nodes: list, graph_meta: dict) -> str
         "",
     ]
 
+    if name == "governance":
+        out.extend(["", _atlas_links(governance=True)])
     return "\n".join(out)
 
 
@@ -391,7 +393,7 @@ def _write_index(wiki_meta: dict, graph_meta: dict):
     (_WIKI_DIR / "README.md").write_text("\n".join(lines))
 
 
-def _atlas_links():
+def _atlas_links(*, governance=False):
     return """## System Atlas & Core Surfaces
 
 ### System Atlas & 2027-01-01 Architecture
@@ -418,7 +420,7 @@ def cmd_init(force: bool = False):
         if out_path.exists() and not force:
             rec = wiki_meta.get(name, {})
             if rec.get("graph_generated") == graph_meta.get("generated") and (
-                name != "governance" or out_path.read_text().endswith(_atlas_links())
+            name != "governance" or out_path.read_text().endswith(_atlas_links(governance=True))
             ):
                 print(f"  skip  {name:<25}  (up to date)")
                 continue
@@ -429,8 +431,6 @@ def cmd_init(force: bool = False):
             continue
 
         content = _render_section(name, info, sub_nodes, graph_meta)
-        if name == "governance":
-            content = content.rstrip() + "\n\n" + _atlas_links()
         out_path.write_text(content)
         wiki_meta[name] = {
             "graph_generated": graph_meta.get("generated", "?"),

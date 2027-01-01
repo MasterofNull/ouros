@@ -23,6 +23,7 @@ python3 scripts/governance/ouros-preflight --json
 All three commands exited 0. The test used a temporary output directory and a single governance node.
 
 ```text
+Updated: governance
 Atlas bridge OK
 {"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
 ```

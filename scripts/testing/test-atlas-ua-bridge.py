@@ -15,15 +15,16 @@ if isinstance(prefix, (list, tuple)):
 node = {"id": "file:probe", "type": "file", "name": "probe.py",
         "filePath": prefix.rstrip("/") + "/probe.py", "summary": "Probe"}
 state["_load_graph"] = lambda: {"nodes": [node], "metadata": {"generated": "fixture"}}
-state["_load_meta"] = dict
-state["_save_meta"] = lambda meta: None
+metadata = {}
+state["_load_meta"] = lambda: metadata
+state["_save_meta"] = metadata.update
+state["_git_changed_paths_since"] = lambda _: [node["filePath"]]
 state["_record_body_hashes"] = lambda meta, nodes: None
 with tempfile.TemporaryDirectory() as temp:
     output = Path(temp) / ".understand-anything/wiki"
     state["_WIKI_DIR"] = output
-    init(force=True)
-    for page in ("README.md", "governance.md"):
-        section = (output / page).read_text().split("## System Atlas & Core Surfaces")[1]
+    def check(page):
+        _, section = (output / page).read_text().split("## System Atlas & Core Surfaces")
         assert "System Atlas & 2027-01-01 Architecture" in section
         assert "Ouros architecture" in section
         links = set(re.findall(r"\]\(../../([^)]+)\)", section))
@@ -35,4 +36,11 @@ with tempfile.TemporaryDirectory() as temp:
         }
         for link in links:
             assert (root / link).exists(), link
+    init(force=True)
+    check("README.md")
+    check("governance.md")
+    node["summary"] = "Updated probe"
+    state["cmd_update"]()
+    assert "Updated probe" in (output / "governance.md").read_text()
+    check("governance.md")
 print("Atlas bridge OK")
