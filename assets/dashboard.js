@@ -170,8 +170,17 @@ function updateSpark(svgId, arr) {
 }
 
 // ─── LENS MANAGEMENT ─────────────────────────────────────────────────────────
+const lenses = { topology: "overview", security: "security", tools: "intelligence", queue: "operations" };
+
+function syncMissionTabs(id) {
+  document.querySelectorAll("[data-ouros-tab]").forEach(tab => {
+    tab.setAttribute("aria-pressed", String(lenses[tab.dataset.ourosTab] === id));
+  });
+}
+
 function setLens(id, options = {}) {
   activeLens = id;
+  syncMissionTabs(id);
   document.querySelectorAll(".panel").forEach((p) => {
     p.classList.remove("on");
     p.hidden = true;
@@ -13642,7 +13651,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const drawer = get("forensics-drawer");
   if (!drawer) return;
   const tabs = [...document.querySelectorAll("[data-ouros-tab]")];
-  const lenses = { topology: "overview", security: "security", tools: "intelligence", queue: "operations" };
+  syncMissionTabs(activeLens);
   function select(tab) {
     setLens(lenses[tab.dataset.ourosTab]);
   }
@@ -13655,7 +13664,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let latest;
   function eventTime(value) {
     const time = value?.timestamp ?? value?.ts;
-    return typeof time === "number" ? time : Date.parse(time);
+    if (typeof time !== "number") return Date.parse(time);
+    return time < 1e12 ? time * 1000 : time;
   }
   function freshness() {
     const age = Date.now() - eventTime(latest);

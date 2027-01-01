@@ -2722,6 +2722,28 @@
       <span style="color:var(--fg3);font-size:.6rem">Nominal</span>
     </span>
   </div>
+    <nav class="card full" aria-label="Mission Control" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center">
+      <button data-ouros-tab="topology" aria-pressed="true">Mission Control</button>
+      <button data-ouros-tab="security">Security &amp; Privacy</button>
+      <button data-ouros-tab="tools">Tools &amp; Telemetry</button>
+      <button data-ouros-tab="queue">Queue &amp; Approvals</button>
+      <span id="ouros-freshness" class="card-badge">Event time unknown</span>
+      <button id="ouros-open" disabled>Inspect latest event</button>
+    </nav>
+    <dialog id="ouros-forensics-drawer" aria-label="Forensics" style="margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(36rem,90vw);background:#101925;color:#edf4ff">
+      <button id="ouros-close">Close</button>
+      <h2>Process ancestry</h2><pre id="ouros-ancestry"></pre>
+      <button id="ouros-copy">Copy Event JSON</button>
+      <button id="ouros-export">Export Forensic Bundle</button>
+      <output id="ouros-result"></output>
+      <h2>Raw event JSON</h2><pre id="ouros-json" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+    </dialog>
+    <style>
+      [data-ouros-tab][aria-pressed=true] { border-bottom:2px solid #53c9ef; }
+      #ouros-forensics-drawer[open] { animation:ouros-slide .18s ease-out; }
+      @keyframes ouros-slide { from { transform:translateX(100%); } }
+      @media (prefers-reduced-motion:reduce) { #ouros-forensics-drawer[open] { animation:none; } }
+    </style>
   <!-- ── OVERVIEW ── -->
   <div class="panel on" id="panel-overview">
 
@@ -2779,28 +2801,6 @@
       </div>
     </div>
 
-    <nav class="card full" aria-label="Mission Control" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center">
-      <button data-ouros-tab="topology" aria-pressed="true">Mission Control</button>
-      <button data-ouros-tab="security">Security &amp; Privacy</button>
-      <button data-ouros-tab="tools">Tools &amp; Telemetry</button>
-      <button data-ouros-tab="queue">Queue &amp; Approvals</button>
-      <span id="ouros-freshness" class="card-badge">Event time unknown</span>
-      <button id="ouros-open" disabled>Inspect latest event</button>
-    </nav>
-    <dialog id="ouros-forensics-drawer" aria-label="Forensics" style="margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(36rem,90vw);background:#101925;color:#edf4ff">
-      <button id="ouros-close">Close</button>
-      <h2>Process ancestry</h2><pre id="ouros-ancestry"></pre>
-      <button id="ouros-copy">Copy CLI Repro</button>
-      <button id="ouros-export">Export Forensic Bundle</button>
-      <output id="ouros-result"></output>
-      <h2>Raw event JSON</h2><pre id="ouros-json" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
-    </dialog>
-    <style>
-      [data-ouros-tab][aria-pressed=true] { border-bottom:2px solid #53c9ef; }
-      #ouros-forensics-drawer[open] { animation:ouros-slide .18s ease-out; }
-      @keyframes ouros-slide { from { transform:translateX(100%); } }
-      @media (prefers-reduced-motion:reduce) { #ouros-forensics-drawer[open] { animation:none; } }
-    </style>
     <!-- ── TIER 1B: POSITIVE MOMENTUM & GOLDEN PATTERNS STRIP ── -->
     <div class="card full" id="section-positive-momentum" style="margin-bottom:1rem;padding:0.75rem 1rem;background:linear-gradient(135deg, rgba(10,22,28,0.92), rgba(8,12,20,0.96));border:1px solid rgba(56,239,125,0.22);border-radius:6px;">
       <div class="card-hd" style="margin-bottom:0.55rem;">
