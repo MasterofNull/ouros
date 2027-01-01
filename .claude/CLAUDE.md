@@ -165,7 +165,7 @@ Enforcement, injection variants and the `FABLE_PARITY=0` kill switch: `.agent/FA
 - After switches run installed `ouros-live-flush --json` from /tmp. Require real HTTP checks, zero failed units and passing ouros-boot-verify.service receipt. Feed REQUEST_CHANGES through ouros-review-escape into flush guards.
 - `tier0-validation-gate.sh --pre-commit && git commit`. Never bypass hooks or push main directly. Land 15–30 file PRs via aq-land after lane validation, Tier-0 and CI. Include docs, evidence, Details, What, How, Why.
 - Independent wrapper-hashed receipts only. High/Medium or false evidence → REQUEST_CHANGES. Low → PASS_WITH_FOLLOWUPS.
-- Outside DB jobs require owner grant, enablement, aq-deploy-current rebuild, live validation and peer review. Never rebuild during DB jobs.
+- All slices require owner grant, enablement, aq-deploy-current rebuild, live validation and peer review. Never rebuild during DB jobs.
 - Restrict new agents/models/lanes until synthetic probes justify widening (probe-reviewer-lane).
 - Resume via RESUME.json, PULSE.log and HANDOFF.md. See canon/blocks/delivery-workflow.md.
 <!-- canon:end delivery-workflow -->
