@@ -148,7 +148,14 @@ let
   mutableLogDir = cfg.deployment.mutableSpaces.aiStackLogDir;
   singleLineValue = value:
     lib.replaceStrings ["\r" "\n"] [" " " "] value;
-  mcpIntegrityBaseline = "${mutableStateDir}/mcp-source-baseline.sha256";
+  mcpServerDir = "${repoSource}/ai-stack/mcp-servers";
+  mcpIntegrityBaseline = pkgs.runCommand "ai-mcp-source-baseline.sha256" {
+    nativeBuildInputs = [pkgs.findutils];
+  } ''
+    set -o pipefail
+    find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
+    test -s "$out"
+  '';
   migrationsIni = "${toString repoSource}/ai-stack/migrations/alembic.ini";
   aidbConfig = pkgs.writeText "aidb-config.yaml" ''
     server:
@@ -2644,7 +2651,7 @@ in {
             ExecStart = "${pkgs.bash}/bin/bash ${toString repoSource}/scripts/testing/check-mcp-integrity.sh";
             SuccessExitStatus = [0];
             Environment = [
-              "MCP_SERVER_DIR=${toString repoSource}/ai-stack/mcp-servers"
+              "MCP_SERVER_DIR=${mcpServerDir}"
               "MCP_INTEGRITY_BASELINE=${mcpIntegrityBaseline}"
               "MCP_INTEGRITY_ALERT_DIR=/var/lib/ai-mcp-integrity/alerts"
             ];
