@@ -17,7 +17,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         brief = root / "brief.md"
-        brief.write_text("x" * 1000)
+        brief.write_text("Objective: inspect wrapper\nFiles: scripts/ai/delegate-to-codex\nAcceptance: report findings\nConstraints: read only\n" + "x" * 1000)
         for directory in (".agents/delegation/outputs", ".agents/plans/x"):
             (root / directory).mkdir(parents=True)
         delegation = root
