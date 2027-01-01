@@ -33,3 +33,7 @@ Restore the prior entry points, package declarations, dispatcher and tests toget
 ## Residual Risk
 
 Battery evaluation requires a writable Nix cache. Installed dispatch remains unverified.
+
+## Hint Feedback
+
+Include canonical ouros-* paths in ci-checks.json triggers, remove superseded ourosParityAliases entries, and patchShebangs on newly packaged ouros-* scripts.
