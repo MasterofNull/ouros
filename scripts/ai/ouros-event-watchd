@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Publish unit incidents and security check results and route events."""
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import fcntl
+from datetime import datetime, timezone
+from pathlib import Path
+
+STATE = Path(os.getenv("OUROS_WATCHD_STATE", "/var/lib/ouros-watchd"))
+PENDING = STATE / "pending-alerts.jsonl"
+ROUTES = {
+    "CRITICAL": ["hud", "gate", "audit"],
+    "HIGH": ["alert", "rsi"],
+    "MEDIUM": ["digest"],
+    "LOW": ["digest"],
+}
+CHECKS = {
+    "active-defense": [sys.executable, "security/aq-active-defense-monitor.py", "--dry-run"],
+    "mcp-integrity": ["bash", "testing/check-mcp-integrity.sh"],
+    "mcp-process": ["bash", "testing/check-mcp-processes.sh"],
+    "npm-security": ["bash", "security/npm-security-monitor.sh", "--repo-root", os.getenv("OUROS_REPO_ROOT", ""), "--output-dir", str(STATE / "npm")],
+}
+
+
+def route(event):
+    severity = event["severity"].upper()
+    return {"severity": severity, "routes": ROUTES[severity]}
+
+
+def envelope(subject, severity, **fields):
+    return dict(subject=subject, severity=severity, host=socket.gethostname(),
+                timestamp=datetime.now(timezone.utc).isoformat(), **fields)
+
+
+def emit(event):
+    data = json.dumps(event, sort_keys=True)
+    print(data, flush=True)
+    try:
+        subprocess.run(["nats", "pub", event["subject"], data], timeout=5,
+                       stdout=subprocess.DEVNULL, check=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"NATS: {error}", file=sys.stderr)
+
+
+def incident(unit, publish=emit, push=None):
+    event = envelope("ouros.health.unit_failed", "high", unit=unit)
+    publish(event)
+    alert(event, unit, push)
+
+
+def alert(event, unit, push):
+    if push is None:
+        with PENDING.open("a") as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX)
+            stream.write(json.dumps([event, unit]) + "\n")
+        return
+    push(source="ouros-event-watchd", severity="high", autonomy_boundary="human_gate",
+         title=f"Watchdog alert {unit}"[:80], detail=unit, payload=event,
+         dedup_key=f"watchd:{event['host']}:{unit}", proposed_action="Inspect unit journal")
+
+
+def forward():
+    sys.path.insert(0, os.environ["AQ_LIB_DIR"])
+    from attention_queue import push
+    cursor = Path(os.environ["STATE_DIRECTORY"]) / "offset"
+    if not PENDING.exists():
+        return
+    with PENDING.open("rb") as stream:
+        stream.seek(int(cursor.read_text()) if cursor.exists() else 0)
+        while line := stream.readline():
+            if not line.endswith(b"\n"):
+                break
+            event, unit = json.loads(line)
+            alert(event, unit, push)
+            temp = cursor.with_suffix(".tmp")
+            temp.write_text(str(stream.tell()))
+            temp.replace(cursor)
+
+
+def alert_files(name):
+    directories = {
+        "mcp-process": ("ALERT_DIR", "/var/log/ai-mcp-process-watch/alerts"),
+        "mcp-integrity": ("MCP_INTEGRITY_ALERT_DIR", "/var/lib/nixos-ai-stack/alerts"),
+    }
+    if name not in directories:
+        return set()
+    directory = Path(os.getenv(*directories[name]))
+    return {path for path in directory.glob("*.json*") if path.is_file()}
+
+
+def anomalous(name, output):
+    if name == "npm-security":
+        report = STATE / "npm/latest-npm-security.json"
+        counts = json.loads(report.read_text())["severity_counts"]
+        return counts["critical"] > 0 or counts["high"] > 0
+    if name != "active-defense":
+        return False
+    data = json.loads(output)
+    snapshot = STATE / "shadow-state.json"
+    previous = json.loads(snapshot.read_text()) if snapshot.exists() else {}
+    current = {key: data[group][key] for group, key in
+               (("canary_vault", "trips_total"), ("crowdsec", "active_bans"))
+               if key in data.get(group, {})}
+    totals = previous | current
+    temp = snapshot.with_suffix(".tmp")
+    temp.write_text(json.dumps(totals))
+    temp.replace(snapshot)
+    return any(value > previous.get(key, 0) for key, value in current.items())
+
+
+def run(command):
+    result = subprocess.run(command, cwd=Path(__file__).resolve().parents[1],
+                            stdout=subprocess.PIPE, text=True, errors="replace",
+                            timeout=20 if command == CHECKS["active-defense"] else 300)
+    print(result.stdout, file=sys.stderr)
+    return result.returncode, result.stdout
+
+
+def sweep(runner=run, publish=emit, push=None, active=None):
+    for name, command in CHECKS.items():
+        if active is not None and active != (name == "active-defense"):
+            continue
+        found = False
+        try:
+            before = alert_files(name)
+            code, output = runner(command)
+            found = bool(alert_files(name) - before) or (not code and anomalous(name, output))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as error:
+            print(error, file=sys.stderr)
+            code = 1
+        problem = bool(code or found)
+        event = envelope("ouros.security." + name, "high" if problem else "low",
+                         check=name, exit_code=code, anomaly=found)
+        publish(event)
+        if problem:
+            alert(event, name, push)
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--self-test", action="store_true")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("forward")
+    commands.add_parser("incident").add_argument("unit")
+    commands.add_parser("route-event").add_argument("--event-json")
+    security = commands.add_parser("security-sweep")
+    group = security.add_mutually_exclusive_group()
+    group.add_argument("--active-defense", dest="active", action="store_true", default=None)
+    group.add_argument("--hourly", dest="active", action="store_false")
+    security.add_argument("--once", action="store_true", required=True)
+    args = parser.parse_args()
+    if args.self_test:
+        events = []
+        incident("test.service", events.append, lambda **alert: None)
+        assert route(events[0])["routes"] == ["alert", "rsi"]
+        assert sweep(lambda command: (1, ""), events.append, lambda **kw: None, active=False) == 0
+        assert len(events) == 4
+        print("self-test passed")
+    elif args.command == "forward":
+        forward()
+    elif args.command == "incident":
+        incident(args.unit)
+    elif args.command == "route-event":
+        try:
+            event = json.loads(args.event_json) if args.event_json is not None else json.load(sys.stdin)
+            print(json.dumps(route(event), sort_keys=True))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            parser.error("expected JSON with a supported severity")
+    elif args.command == "security-sweep":
+        return sweep(active=args.active)
+    else:
+        parser.error("expected a subcommand")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
