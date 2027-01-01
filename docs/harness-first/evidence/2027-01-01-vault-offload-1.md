@@ -8,10 +8,13 @@ codex-20270101-143533-sdbhsf
 Bounded implementation and local regression checks.
 
 ## Commands Executed
-Run the Python regression script and repository static gates.
+Ran the Python regression and preflight commands below.
 
 ## Validation Evidence
-The regression script checks compressed output, nested Git refusal and worktree retention.
+Session codex-20270101-150249-wg5bng checked direct redaction and decompressed archives, including truncated PEM, URL userinfo, provider tokens, Authorization and secret assignments. GC retained nested untracked files and the selected detached checkout.
+
+- `python3 scripts/testing/test-ouros-vault-offload.py` exited 0 with `PASS vault offload`.
+- `python3 scripts/governance/ouros-preflight --json` exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
 
 ## Rollback Plan
 Revert the slice and retain the private vault.
@@ -21,10 +24,3 @@ Pattern matching cannot identify every credential. Timer integration awaits VAUL
 
 ## Hint Feedback
 Check PEM blocks before matching individual keys.
-
-## VAULT-OFFLOAD-1 R7
-
-Session codex-20270101-145427-p46f5c verified redaction of prefixed keys, JSON Authorization, GitHub tokens, URL userinfo and punctuation in unquoted values.
-
-- `python3 scripts/testing/test-ouros-vault-offload.py` exited 0 with `PASS vault offload`.
-- `python3 scripts/governance/ouros-preflight --json` exited 0 with `"ok": true`.

@@ -12,16 +12,20 @@ import subprocess
 import sys
 
 MARK = "OUROS_VAULT_SCRUBBED"
+USERINFO = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s]+@(?=[^\s/@]+(?:/|\s|$))")
+KEY = r"[\w-]*(?:password|passwd|secret|token|api[-_]?key|private_key)[\w-]*"
+VALUE = r"""(?:\\"(?:\\\\.|(?!\\").)*\\"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+)"""
 PATTERNS = [
-    r"[a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@]+:[^/\s@]+@",
-    r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 _-]*PRIVATE KEY-----",
-    r"""["']?Authorization["']?\s*:\s*["']?(?:Bearer|Basic|Token)\s+[^\s"'\\]+""",
-    r"""(?i:\b\w*(?:password|secret|api_?key|token|private_key|github_token|access_token|client_secret|db_password|aws_secret_access_key)\b)(?:\\?["'])?\s*[:=]\s*(?:\\"(?:\\\\.|(?!\\").)*\\"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s}\]"']+)""",
-    r"\b(?:github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_]+|ghp_[\w-]+|sk-[\w-]+|AKIA[A-Z0-9]{16})\b",
+    r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 _-]*PRIVATE KEY-----|\Z)",
+    r'"Authorization"\s*:\s*"(?:[^"\\]|\\.)*"',
+    r"""["']?Authorization["']?[ \t]*:[^\r\n]+""",
+    rf"""(?<![\w-])(?:--{KEY}[ \t]+|["']?{KEY}(?:\\?["'])?[ \t]*[:=][ \t]*){VALUE}""",
+    r"\b(?:github_pat_[\w-]+|gh[pousr]_[\w-]+|sk-[\w-]+|(?:AKIA|ASIA)[A-Z0-9]{16})\b",
 ]
 
 
 def scrub(text):
+    text = USERINFO.sub(r"\1" + MARK + "@", text)
     for pattern in PATTERNS:
         text = re.sub(pattern, MARK, text, flags=re.I)
     return text
@@ -55,9 +59,11 @@ def main():
             if "detached" not in fields or any(f.startswith(("locked", "prunable")) for f in fields):
                 continue
             path = Path(fields[0][9:])
+            if path.resolve() == args.repo.resolve():
+                continue
             if (path / ".keep").exists() or "keep" in path.name.lower():
                 continue
-            if git(path, "status", "--porcelain", "--ignored"):
+            if git(path, "status", "--porcelain", "--untracked-files=all", "--ignored"):
                 continue
             if subprocess.call(["git", "-C", args.repo, "merge-base", "--is-ancestor", git(path, "rev-parse", "HEAD"), "HEAD"]):
                 continue

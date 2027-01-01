@@ -4,6 +4,7 @@
 # Security: Synthetic credentials only.
 
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 
@@ -42,6 +43,28 @@ authorization: Token TOKEN_VALUE
         "AWS_SECRET_ACCESS_KEY=synthetic", "Authorization: Bearer synthetic",
         "ghp_synthetic", "sk-synthetic", "AKIA1234567890123456",
     ]
+    secrets.extend([
+        "SECRET_KEY=SYNTH", "STRIPE_SECRET_KEY=SYNTH", "X-API-Key: SYNTH",
+        "api-key: SYNTH", "PGPASSWD=SYNTH", "passwd: SYNTH",
+        '{"tokens": "SYNTH"}', '--password value', '--token SYNTH',
+        '--api-key "SYNTH value"', 'password="SYNTH value"',
+        'Authorization: rawvalue', 'Authorization: Other SYNTH value',
+        r'{"Authorization": "SYNTH \"value\"", "ok": true}',
+        "password=ab}cdSYNTH", "ASIA1234567890123456",
+        *[f"gh{kind}_SYNTH" for kind in "ousr"],
+        "redis://:synthpw@localhost:6379/0", "https://synthtoken@github.com/o/r",
+        "postgres://u:pa/ss@host/db", "postgres://u:p@ssSYNTH@host/db",
+        "-----BEGIN EC PRIVATE KEY-----\nSYNTH",
+    ])
+    scrub = runpy.run_path(str(CLI))["scrub"]
+    mark = "OUROS_VAULT_SCRUBBED"
+    for secret in secrets:
+        expected = mark
+        if "://" in secret:
+            expected = secret.split("://")[0] + "://" + mark + "@" + secret.rsplit("@", 1)[1]
+        elif secret.startswith("{"):
+            expected = "{" + mark + (', "ok": true}' if '"ok"' in secret else "}")
+        assert scrub(secret) == expected, secret
     source.write_text(source.read_text() + "\n" + "\n".join(secrets))
     cmd = [CLI, "offload", "--vault-dir", vault, "--source", source]
     assert "Secret detected" in run(*cmd, "--apply", fail=True)
@@ -58,7 +81,7 @@ authorization: Token TOKEN_VALUE
     run(*cmd, "--redact", "--apply")
     result = run("zstd", "-dc", next(vault.glob("*.zst")))
     assert result.count("OUROS_VAULT_SCRUBBED") == 5 + len(secrets), result
-    assert [line.strip('{}"').removesuffix("host/db") for line in result.splitlines()[-len(secrets):]] == ["OUROS_VAULT_SCRUBBED"] * len(secrets), result
+    assert result == scrub(source.read_text())
     for value in ("PEM_BODY", "BASIC_VALUE", "TOKEN_VALUE", "ESCAPED", "MULTI WORD"):
         assert value not in result
     run("git", "-C", vault, "remote", "set-url", "origin", root / "missing")
@@ -75,7 +98,12 @@ authorization: Token TOKEN_VALUE
     run("git", "-C", vault, "worktree", "add", "--detach", root / "merged", "ancestor")
     for name in ("clean", "dirty", "kept"):
         run("git", "-C", vault, "worktree", "add", "--detach", root / name)
-    (root / "dirty/file").touch()
+    (root / "dirty/nested").mkdir()
+    (root / "dirty/nested/file").touch()
+    run("git", "-C", vault, "worktree", "add", "--detach", root / "selected")
+    selected = [CLI, "gc-worktrees", "--repo", root / "selected/../selected"]
+    assert str(root / "selected") not in run(*selected)
+
     (root / "kept/.keep").touch()
     gc = [CLI, "gc-worktrees", "--repo", vault]
     run(CLI, "gc-worktrees", "--repo", root, "--apply", fail=True)
@@ -86,4 +114,7 @@ authorization: Token TOKEN_VALUE
     assert (root / "ahead").exists()
     assert not (root / "clean").exists()
     assert (root / "dirty").exists() and (root / "kept").exists()
+    run("git", "-C", vault, "worktree", "add", "--detach", root / "selected")
+    run(*selected, "--apply")
+    assert (root / "selected").exists()
 print("PASS vault offload")
