@@ -9,9 +9,8 @@
     aq-context-packet --task "<task>" [--files a.py,b.py] [--max-tokens 2000] [--json|--markdown]
 """
 try:  # aq-usage-hook
-    import importlib.util as _aqu, os as _aqo
-    _aqs = _aqu.spec_from_file_location("aq_usage", _aqo.path.join(_aqo.path.dirname(_aqo.path.realpath(__file__)), "lib", "aq_usage.py"))
-    _aqm = _aqu.module_from_spec(_aqs); _aqs.loader.exec_module(_aqm); _aqm.record(__file__, __name__)
+    from lib import aq_usage
+    aq_usage.record(__file__, __name__)
 except Exception:
     pass
 import argparse
@@ -82,8 +81,8 @@ def _graph(symbols):
     for sym in sorted(set(symbols)):
         name = sym.rsplit(".", 1)[-1]
         try:
-            p = subprocess.run(["python3", "aq-graph-query", "--root", str(ROOT), "--json", "symbol", name],
-                               cwd=HERE, capture_output=True, text=True, timeout=GRAPH_TIMEOUT_S)
+            p = subprocess.run([sys.executable, str(tool), "--root", str(ROOT), "--json", "symbol", name],
+                               capture_output=True, text=True, timeout=GRAPH_TIMEOUT_S)
             data = json.loads(p.stdout) if p.returncode == 0 else {}
         except (subprocess.TimeoutExpired, OSError, ValueError):
             return "skipped: graph query slow or failed", {}

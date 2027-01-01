@@ -1,3 +1,13 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # aq-shim
-exec "$(dirname "$0")/ouros-temporal-run" "$@"
+"""Compatibility entry point for ouros-temporal-run."""
+import runpy
+from pathlib import Path
+
+TARGET = Path(__file__).resolve().with_name("ouros-temporal-run")
+
+if __name__ == "__main__":
+    runpy.run_path(str(TARGET), run_name="__main__")
+else:
+    globals().update({key: value for key, value in runpy.run_path(str(TARGET)).items()
+                      if not key.startswith("__")})

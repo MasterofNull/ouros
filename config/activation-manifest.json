@@ -545,7 +545,7 @@
     {
       "feature": "Attribution-gated verified trajectory collector (ouros-trajectory-collect / ai-trajectory-collect.timer)",
       "entrypoint": "scripts/ai/ouros-trajectory-collect",
-      "live_caller": "nix/modules/roles/ai-stack.nix",
+      "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": "mySystem.roles.aiStack.enable",
       "health_signal": "scripts/ai/lib/trajectory_collector.py:collect_verified_trajectories",
       "state": "live: packaged in ouros-cli.nix and scheduled weekly at idle priority via ai-trajectory-collect.timer; enforces evaluate_learning_sink_gate() and 0600 secret-scrubbed ShareGPT JSONL export.",
