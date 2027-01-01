@@ -958,6 +958,10 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/testing/test-service-sprawl-guard.py",
+        "scripts/governance/ouros-service-audit",
+        "config/service-topology-budget.json",
+        "scripts/governance/tier0.d/check-service-sprawl-guard.sh",
         "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
@@ -1213,6 +1217,7 @@
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
         "scripts/testing/test-supply-chain-hardening.py",
+        "scripts/testing/test-service-sprawl-guard.py",
         "scripts/testing/test-aq-help-center-sota.py",
         "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",

@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Audit literal systemd unit declarations across NixOS modules."""
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+BUDGET = Path("config/service-topology-budget.json")
+TARGETS = {
+    "ai-audit-sidecar": "ai-audit-sidecar",
+    "ai-health-spider": "ouros-healthd",
+    "ai-oncalld": "ouros-healthd",
+    "ai-active-defense-monitor": "ouros-security-watch",
+    "ai-active-defense-alert-forwarder": "ouros-security-watch",
+    "ai-mcp-integrity-check": "ouros-security-watch",
+    "ai-mcp-process-watch": "ouros-security-watch",
+    "ai-npm-security-monitor": "ouros-security-watch",
+}
+TOKEN = re.compile(r"""#[^\n]*|/\*.*?\*/|''(?:'''|''\$|''\\.|(?!'').)*''|"(?:\\.|[^"\\])*"|[\w@'-]+|[.={};]""", re.S)
+KINDS = {"services": "service", "timers": "timer", "paths": "path"}
+
+
+def frequent(key, value):
+    if key == "OnCalendar":
+        return bool(re.fullmatch(r"minutely|(?:\*-\*-\* )?\*:\*(?::00?)?", value))
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(s|sec|seconds?|m|min|minutes?)?", value)
+    return bool(match and float(match[1]) * (60 if (match[2] or "").startswith("m") else 1) <= 300)
+
+
+def scan(source):
+    tokens = [t for t in TOKEN.findall(source) if not t.startswith(("#", "/*"))]
+    for i in range(len(tokens) - 5):
+        root, dot, kind, separator, name, following = tokens[i:i+6]
+        if root != "systemd" or dot != "." or kind not in KINDS or separator != ".":
+            continue
+        if following not in (".", "=") or not re.fullmatch(r'[\w@-]+|"[^"$]+"', name):
+            continue
+        unit = name.strip('"') + "." + KINDS[kind]
+        settings = {}
+        if kind != "services":
+            depth = 0
+            for j in range(i+5, len(tokens)-2):
+                token = tokens[j]
+                if token == ";" and depth == 0:
+                    break
+                depth += (token == "{") - (token == "}")
+                if token in ("OnCalendar", "OnUnitActiveSec", "Unit") and tokens[j+1] == "=":
+                    settings[token] = tokens[j+2].strip('"')
+        yield unit, settings
+
+
+def inventory():
+    units = {}
+    for path in sorted(Path("nix/modules").rglob("*.nix")):
+        for unit, settings in scan(path.read_text()):
+            entry = units.setdefault(unit, {"sources": [], "settings": {}})
+            if str(path) not in entry["sources"]:
+                entry["sources"].append(str(path))
+            entry["settings"].update(settings)
+    return units
+
+
+def metadata(unit):
+    name = unit.rsplit(".", 1)[0]
+    target = TARGETS.get(name)
+    domain = re.sub(r"^(ai|aq|aqos|ouros)-", "", name).split("-")[0]
+    return {
+        "domain": "monitoring" if target else domain,
+        "trust_boundary": target,
+        "consolidation_target": target + ".service" if target else None,
+        "grandfathered": True,
+    }
+
+
+def report(units, budget):
+    findings = defaultdict(list)
+    domains = defaultdict(list)
+    for unit, entry in units.items():
+        if unit not in budget:
+            findings["unbudgeted"].append(unit)
+        info = budget.get(unit, metadata(unit))
+        name, kind = unit.rsplit(".", 1)
+        settings = entry["settings"]
+        if kind == "service":
+            domains[info["domain"], info["trust_boundary"]].append(unit)
+        elif kind == "timer" and any(frequent(k, v) for k, v in settings.items() if k != "Unit"):
+            findings["polling"].append(unit)
+        elif kind == "path" and settings.get("Unit", name + ".service") in units:
+            findings["relay"].append(unit)
+    candidates = []
+    for (domain, boundary), members in domains.items():
+        if len(members) > 1:
+            findings["overlap"].extend(members)
+            candidates.append({"domain": domain, "trust_boundary": boundary, "units": sorted(members)})
+    candidates.sort(key=lambda c: (c["trust_boundary"] is None, -len(c["units"]), c["units"]))
+    for signal in ("overlap", "polling", "relay", "unbudgeted"):
+        findings[signal].sort()
+    for unit, entry in units.items():
+        entry.update(budget.get(unit, metadata(unit)))
+        if unit not in budget:
+            entry["grandfathered"] = False
+    return {"inventory": units, "findings": dict(findings), "candidates": candidates}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    for mode in ("report", "check", "write-baseline", "self-test"):
+        modes.add_argument("--" + mode, action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        assert frequent("OnUnitActiveSec", "300s") and not frequent("OnUnitActiveSec", "301s")
+        assert frequent("OnCalendar", "*:*")
+        assert list(scan('# systemd.paths.fake = {}; systemd.services.x = {};')) == []
+        assert dict(scan('systemd.services."x@" = {};')) == {"x@.service": {}}
+        print("self-test passed")
+        return 0
+    units = inventory()
+    if args.check and not BUDGET.is_file():
+        print("missing budget", BUDGET)
+        return 1
+    budget = json.loads(BUDGET.read_text()) if BUDGET.exists() else {"units": {}, "max_units": len(units)}
+    if not units:
+        parser.error("no units discovered under nix/modules")
+    old = budget["units"]
+    if args.write_baseline:
+        if BUDGET.exists() and len(units) > budget["max_units"]:
+            parser.error("budget growth requires an explicit max_units change and trust boundaries")
+        entries = {u: old.get(u, metadata(u)) for u in units}
+        if BUDGET.exists():
+            for unit in units.keys() - old.keys():
+                entries[unit]["grandfathered"] = False
+        data = {"schema_version": 1, "max_units": len(units), "units": entries}
+        BUDGET.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        return 0
+    missing = sorted(units.keys() - old.keys())
+    if args.check:
+        for unit in missing:
+            print("unbudgeted", unit)
+        if len(units) > budget["max_units"]:
+            print("max_units exceeded", len(units), budget["max_units"])
+            return 1
+        if missing:
+            return 1
+        for unit in sorted(units):
+            info = old[unit]
+            if not info.get("domain") or not (info.get("grandfathered") is True or info.get("trust_boundary")):
+                print("missing domain or trust boundary", unit)
+                return 1
+        for candidate in report(units, old)["candidates"]:
+            if any(not old[u].get("grandfathered") for u in candidate["units"]):
+                print("overlapping trust boundary", *candidate["units"])
+                return 1
+        print("budgeted units", len(units))
+        return 0
+    result = report(units, old)
+    if args.json:
+        print(json.dumps(result, sort_keys=True))
+    else:
+        for unit, entry in sorted(units.items()):
+            print(unit, *entry["sources"])
+        for signal, members in result["findings"].items():
+            print(signal, *sorted(members))
+        for candidate in result["candidates"]:
+            print("consolidate", candidate["domain"], candidate["trust_boundary"] or "unassigned",
+                  *candidate["units"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
