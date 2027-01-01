@@ -213,7 +213,10 @@ in {
         # directives (including final -e) when rendering audit.rules.
         # Appending our own -e 2 here conflicts with the generated tail and can
         # produce auditctl load errors during boot.
-        rules = auditWatchRules;
+        rules = auditWatchRules ++ [
+          "-w /sys/devices/virtual/dmi/id -p ra -k aq_fingerprint_probe"
+          "-w /etc/machine-id -p ra -k aq_fingerprint_probe"
+        ];
         backlogLimit = 8192;
       };
       security.auditd.enable = true;

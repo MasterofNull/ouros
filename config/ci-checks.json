@@ -958,6 +958,12 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "config/privacy/ai-telemetry-blocklist.txt",
+        "nix/home/base.nix",
+        "nix/modules/core/logging.nix",
+        "scripts/security/ouros-ai-jail",
+        "scripts/governance/tier0.d/check-no-covert-telemetry.sh",
+        "scripts/testing/test-ai-client-privacy-shield.py",
         "scripts/testing/test-codex-review-prompt-lint.py",
         "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
@@ -1216,6 +1222,7 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ai-client-privacy-shield.py",
         "scripts/testing/test-codex-review-prompt-lint.py",
         "scripts/testing/test-supply-chain-hardening.py",
         "scripts/testing/test-aq-help-center-sota.py",
