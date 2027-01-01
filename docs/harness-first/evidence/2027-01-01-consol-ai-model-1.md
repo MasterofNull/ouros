@@ -4,6 +4,14 @@
 
 Promote the benchmark, adoption, cache warmup and package upgrade commands to the ouros namespace.
 
+## Workflow/Session IDs
+
+CONSOL-AI-MODEL-1 / codex-20270101-050303-zjrjsh
+
+## Delegation Decision
+
+Codex handled the review fixes in an isolated worktree. The orchestrator owns integration.
+
 ## Scope
 
 Four Python entrypoints, compatibility shims, Nix installation, activation references and CI coverage.
@@ -22,7 +30,11 @@ Run the following checks against the candidate commit.
 - bash scripts/governance/tier0.d/check-activation-manifest.sh
 - bash scripts/governance/tier0.d/check-contracts.sh --ci
 
-## Results
+## Commands Executed
+
+The five test commands appear below with their captured output.
+
+## Validation Evidence
 
 ### python3 scripts/testing/test-aq-model-adopt-weight-gate.py
 
@@ -84,10 +96,14 @@ Ran 1 test in 1.041s
 OK
 ```
 
-## Limitations
+## Residual Risk
 
 Help checks cover argument parsing. Host activation requires deployment.
 
-## Rollback
+## Rollback Plan
 
 Revert the migration commit as a unit.
+
+## Hint Feedback
+
+Use the policy headings when recording test results.
