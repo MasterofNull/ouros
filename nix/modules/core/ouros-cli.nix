@@ -9,9 +9,13 @@
   ourosCliPkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "ouros-cli-suite";
     version = "1.0.0";
+    nativeBuildInputs = [pkgs.makeWrapper];
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      makeWrapper ${pkgs.python3}/bin/python3 "$out/bin/ouros-vault-offload" \
+        --add-flags "${../../../scripts/ai/ouros-vault-offload}" \
+        --prefix PATH : ${lib.makeBinPath [pkgs.git pkgs.zstd pkgs.python3]}
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"

@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+# Purpose: Archive memory snapshots in an isolated Git vault.
+# Usage: ouros-vault-offload init --vault-dir PATH --apply
+# Security: Reject detected secrets unless explicitly redacting.
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+MARK = "OUROS_VAULT_SCRUBBED"
+PATTERNS = [
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+    r"""Authorization:\s*(?:Bearer|Basic|Token)\s+[^\s"'\\]+""",
+    r"""(?i:\b(?:password|secret|api_key|token|private_key)\b)(?:\\?["'])?\s*[:=]\s*(?:\\"(?:\\\\.|(?!\\").)*\\"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]"']+)""",
+]
+
+
+def scrub(text):
+    for pattern in PATTERNS:
+        text = re.sub(pattern, MARK, text, flags=re.I)
+    return text
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
+
+
+def isolate(root):
+    if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
+        sys.exit("Vault must be its own Git toplevel, not a subdirectory")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["init", "offload", "publish", "gc-worktrees"])
+    parser.add_argument("--vault-dir", type=Path)
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--redact", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if args.command == "gc-worktrees":
+        records = git(args.repo, "worktree", "list", "--porcelain", "-z").split("\0\0")
+        for record in records[1:]:
+            fields = record.split("\0")
+            if "detached" not in fields or any(f.startswith(("locked", "prunable")) for f in fields):
+                continue
+            path = Path(fields[0][9:])
+            if (path / ".keep").exists() or "keep" in path.name.lower():
+                continue
+            if git(path, "status", "--porcelain", "--ignored"):
+                continue
+            if subprocess.call(["git", "-C", args.repo, "merge-base", "--is-ancestor", "HEAD", git(path, "rev-parse", "HEAD")]):
+                continue
+            print("remove", path)
+            if args.apply:
+                git(args.repo, "worktree", "remove", "--", path)
+        return
+    if not args.vault_dir:
+        parser.error("--vault-dir required")
+    root = args.vault_dir.resolve()
+    if args.command == "init":
+        if args.apply:
+            root.mkdir(parents=True, exist_ok=True)
+            if not (root / ".git").exists():
+                if any(root.iterdir()):
+                    sys.exit("Expected empty directory")
+                git(root, "init")
+            isolate(root)
+            for name, content in [("INDEX.jsonl", ""), (".gitignore", "*.tmp\n"), ("README.md", "# Private memory vault\n")]:
+                target = root / name
+                if not target.exists():
+                    target.write_text(content)
+        return
+    isolate(root)
+    if args.command == "publish":
+        if args.apply:
+            git(root, "push")
+        return
+    if not args.source:
+        parser.error("--source required")
+    source = args.source.read_text()
+    clean = scrub(source)
+    if clean != source and not args.redact:
+        sys.exit("Secret detected. Use --redact to scrub.")
+    digest = hashlib.sha256(clean.encode()).hexdigest()
+    archive = root / (digest + ".zst")
+    index = root / "INDEX.jsonl"
+    print(archive.name)
+    if not args.apply or archive.exists():
+        return
+    if index.is_symlink() or not index.is_file():
+        sys.exit("Initialize vault first")
+    if git(root, "diff", "--cached", "--name-only") or git(root, "diff", "--name-only", "--", index.name):
+        sys.exit("Commit pending vault changes first")
+    data = subprocess.check_output(["zstd", "-q", "-c"], input=clean.encode())
+    with archive.open("xb") as output:
+        output.write(data)
+    with index.open("a") as output:
+        print(json.dumps({"archive": archive.name, "sha256": digest}), file=output)
+    git(root, "add", "--", index.name, archive.name)
+    git(root, "commit", "-m", "Archive memory snapshot", "--", index.name, archive.name)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError, UnicodeError) as error:
+        sys.exit(str(error))
