@@ -1,1 +1,1 @@
-{"append_checks": {"tests-aq": {"tests": ["scripts/testing/test-slim-deploy-source.py"], "paths": ["flake.nix", "nix/lib/slim-source.nix", "scripts/testing/test-slim-deploy-source.py"]}}}
+{"append_checks": {"tests-aq": {"tests": ["scripts/testing/test-slim-deploy-source.py"], "paths": ["nix/iso/aqos-cosmic-iso.nix", "nix/lib/slim-source.nix", "scripts/testing/test-slim-deploy-source.py"]}}}

@@ -1,5 +1,8 @@
 # Match repository-relative paths so similarly named runtime files survive.
-{lib}: root: let
+{lib}: {
+  root,
+  excludedTop,
+}: let
   excluded = [
     "archive"
     "docs/archive"
@@ -12,7 +15,11 @@
 in
   lib.cleanSourceWith {
     src = root;
-    filter = path: _type:
-      baseNameOf path != ".git"
-      && !(builtins.elem (lib.removePrefix "${toString root}/" (toString path)) excluded);
+    name = "aqos-repo-snapshot";
+    filter = path: _type: let
+      rel = lib.removePrefix (toString root + "/") (toString path);
+    in
+      !(builtins.elem (builtins.head (lib.splitString "/" rel)) excludedTop)
+      && !(builtins.elem rel excluded)
+      && !(lib.hasSuffix "__pycache__" rel);
   }
