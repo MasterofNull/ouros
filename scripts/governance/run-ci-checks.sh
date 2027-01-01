@@ -14,6 +14,7 @@ python3 - "$@" << 'PY'
 import fnmatch, json, os, re, shutil, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.getcwd(), "scripts/governance/lib"))
+from ci_checks_loader import load_merged_ci_checks
 from clean_git_env import clean_git_env
 
 TIMING_RE = re.compile(r"\btimeout=\d+s wall=[\d.]+s\b")
@@ -54,7 +55,7 @@ def main(argv):
         i += 1
     if mode is None and not list_only: print(__doc__ or "usage: --all|--changed|--maintenance", file=sys.stderr); return 2
     mode = mode or "all"
-    manifest = json.load(open(os.environ.get("CI_CHECKS_MANIFEST", "config/ci-checks.json")))
+    manifest = load_merged_ci_checks(os.environ.get("CI_CHECKS_MANIFEST", "config/ci-checks.json"))
     checks = manifest["checks"]
     if only:
         unknown = set(only) - {c["id"] for c in checks}
