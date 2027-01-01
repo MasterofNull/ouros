@@ -423,10 +423,10 @@ ignore:
     package:
       name: ffmpeg
       version: "9.0.2"
-    reason: "Dependency Hygiene Ladder Step 2 pending nixpkgs FFmpeg 9.1. No deband with sendcmd or zmq found in scoped search. WR-SEC-8 expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"
+    reason: "Dependency Hygiene Ladder Step 2 pending nixpkgs FFmpeg 9.1. No deband with sendcmd or zmq found in scoped search. WR-SEC-13 expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"
 
   - vulnerability: CVE-2026-135743
     package:
       name: ffmpeg
       version: "9.0.2"
-    reason: "Dependency Hygiene Ladder Step 2 pending nixpkgs FFmpeg 9.1. No dynaudnorm with asendcmd or azmq found in scoped search. WR-SEC-8 expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"
+    reason: "Dependency Hygiene Ladder Step 2 pending nixpkgs FFmpeg 9.1. No dynaudnorm with asendcmd or azmq found in scoped search. WR-SEC-13 expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"
