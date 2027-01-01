@@ -10555,3 +10555,16 @@ from .aistack_actions import (
 )
 
 router.include_router(actions_router)
+
+
+@router.get("/security/privacy-scorecard")
+@router.get("/security/forensic-report")
+async def privacy_console(request: Request):
+    import runpy
+
+    def read():
+        console = runpy.run_path(str(_repo_root() / "scripts/security/ouros-sec"))
+        payload = console["collect"](24)
+        return console["report"](payload) if request.url.path.endswith("/forensic-report") else payload
+
+    return await asyncio.to_thread(read)
