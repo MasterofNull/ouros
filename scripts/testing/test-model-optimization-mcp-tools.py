@@ -5,9 +5,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MCP_HANDLERS = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "mcp_handlers.py"
+MCP_HANDLERS = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "extensions" / "mcp_handlers.py"
 SERVER = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "server.py"
-MODEL_OPTIMIZATION = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "model_optimization.py"
+MODEL_OPTIMIZATION = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "extensions" / "model_optimization.py"
 
 
 def assert_true(condition: bool, message: str) -> None:
