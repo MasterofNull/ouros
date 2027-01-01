@@ -1,5 +1,1 @@
-{
-  "append_checks": {
-    "tests-aq": ["scripts/testing/test-slim-deploy-source.py"]
-  }
-}
+{"append_checks": {"tests-aq": {"tests": ["scripts/testing/test-slim-deploy-source.py"], "paths": ["nix/lib/slim-source.nix", "nix/modules/core/ouros-cli.nix", "scripts/testing/test-slim-deploy-source.py"]}}}
