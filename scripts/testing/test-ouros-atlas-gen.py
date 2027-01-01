@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Regression tests for deterministic SYSTEM-ATLAS generation and freshness gate."""
 import shutil
 import subprocess
 import sys
