@@ -58,6 +58,7 @@ _WORKFLOW_DEVIATIONS = Path(os.getenv(
 # RSI failures are recorded locally by rsi_lifecycle.  This reader deliberately
 # projects only a small, inert candidate into PRSI; it never forwards the raw
 # error text to an optimizer or an agent task.
+import rsi_circuit_breaker  # noqa: E402
 import rsi_paths  # noqa: E402
 import rsi_convene  # noqa: E402
 
@@ -1297,6 +1298,13 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                     break
             try:
                 observed_status = row.get("status")
+                incident_id = row["raw_action"]["incident_id"]
+                circuit = rsi_circuit_breaker.check_and_record(incident_id)
+                if circuit["circuit_open"]:
+                    row["status"] = "rsi_stalled"
+                    row["execution"] = {"last_run_at": _now(), "result": "stalled", "reason": circuit["reason"]}
+                    _merge_save(queue, [row], _RSI_OWNED_FIELDS, {row.get("id"): observed_status})
+                    continue
                 row["status"] = "rsi_running"
                 row["rsi_attempts"] = int(row.get("rsi_attempts", 0) or 0) + 1
                 receipt_meta = {"lane": lane}
@@ -1309,6 +1317,12 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                 result, receipt = _run_rsi_delegate(row, timeout_seconds, bool(args.apply), lane)
                 if substituted:
                     receipt["substituted_from"] = candidate_lanes[0]
+                failed = result == "rsi_failed"
+                refunded = failed and (_is_lane_unavailable(receipt) or _is_infra_failure(receipt))
+                tokens = receipt.get("tokens_used", 0 if refunded else int(row.get("estimated_token_cost") or 0))
+                outcome = rsi_circuit_breaker.delegate_outcome(result, refunded)
+                circuit = rsi_circuit_breaker.check_and_record(incident_id, tokens, outcome)
+                receipt["circuit"] = circuit
                 if result == "rsi_failed" and _is_lane_unavailable(receipt):
                     # Lane out of quota: the repair was never attempted; refund and wait for reset.
                     row["rsi_attempts"] = max(0, int(row["rsi_attempts"]) - 1)
@@ -1333,7 +1347,7 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                     _merge_save(queue, [row], _RSI_OWNED_FIELDS, {row.get("id"): "rsi_running"})
                     continue
                 row["rsi_infra_failures"] = 0
-                if result == "rsi_failed" and int(row["rsi_attempts"]) >= max_attempts:
+                if failed and (circuit["circuit_open"] or int(row["rsi_attempts"]) >= max_attempts):
                     result = "rsi_stalled"
                 row["status"] = result
                 row["execution"] = {"last_run_at": _now(), "result": result.removeprefix("rsi_"), "receipt": receipt}
