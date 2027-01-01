@@ -2969,8 +2969,8 @@ in {
     # Boot-time step-journal & coordinator-state reconciliation + weekly idle-priority zstd retention.
     (lib.mkIf roleEnabled {
       systemd.services.ai-boot-reconcile = {
-        unitConfig.ConditionPathExists = "${cfg.mcpServers.repoPath}/scripts/ai/aq-boot-reconcile";
-        description = "Reconcile durable agent step journals and coordinator state after boot (aq-boot-reconcile)";
+        unitConfig.ConditionPathExists = "${cfg.mcpServers.repoPath}/scripts/ai/ouros-boot-reconcile";
+        description = "Reconcile durable agent step journals and coordinator state after boot (ouros-boot-reconcile)";
         after = ["local-fs.target"];
         wantedBy = ["multi-user.target"];
         path = [pkgs.python3];
@@ -2980,7 +2980,7 @@ in {
           User = cfg.primaryUser;
           Group = "users";
           WorkingDirectory = cfg.mcpServers.repoPath;
-          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.mcpServers.repoPath}/scripts/ai/aq-boot-reconcile --reconcile --coordinator-state-check --json";
+          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.mcpServers.repoPath}/scripts/ai/ouros-boot-reconcile --reconcile --coordinator-state-check --json";
           StandardOutput = "journal";
           StandardError = "journal";
           NoNewPrivileges = true;
@@ -2990,7 +2990,7 @@ in {
       };
 
       systemd.services.ai-journal-retention = {
-        description = "Archive aged completed agent step journals with verified zstd (aq-boot-reconcile --retention)";
+        description = "Archive aged completed agent step journals with verified zstd (ouros-boot-reconcile --retention)";
         after = ["local-fs.target"];
         path = [pkgs.python3 pkgs.zstd];
         serviceConfig = {
@@ -2999,7 +2999,7 @@ in {
           User = cfg.primaryUser;
           Group = "users";
           WorkingDirectory = cfg.mcpServers.repoPath;
-          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.mcpServers.repoPath}/scripts/ai/aq-boot-reconcile --retention --max-age-days 7 --json";
+          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.mcpServers.repoPath}/scripts/ai/ouros-boot-reconcile --retention --max-age-days 7 --json";
           CPUSchedulingPolicy = "idle";
           IOSchedulingClass = "idle";
           Nice = 19;
