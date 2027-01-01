@@ -33,6 +33,10 @@ authorization: Token TOKEN_VALUE
 "password": "MULTI WORD VALUE"''')
     secrets = [
         "-----BEGIN RSA PRIVATE KEY-----\nBODY\n-----END RSA PRIVATE KEY-----",
+        "POSTGRES_PASSWORD=hunter2", "MY_API_KEY=abc123",
+        "AWS_SESSION_TOKEN=abc123", "apiKey: abc123",
+        '{"Authorization": "Bearer abc123"}', "github_pat_11ABCDEF_xyz",
+        "postgres://u:hunter2@host/db", "password=abc,def;ghi",
         "GITHUB_TOKEN=synthetic", '"access_token": "synthetic"',
         "client_secret=synthetic", "DB_PASSWORD=synthetic",
         "AWS_SECRET_ACCESS_KEY=synthetic", "Authorization: Bearer synthetic",
@@ -54,7 +58,7 @@ authorization: Token TOKEN_VALUE
     run(*cmd, "--redact", "--apply")
     result = run("zstd", "-dc", next(vault.glob("*.zst")))
     assert result.count("OUROS_VAULT_SCRUBBED") == 5 + len(secrets), result
-    assert [line.lstrip('"') for line in result.splitlines()[-len(secrets):]] == ["OUROS_VAULT_SCRUBBED"] * len(secrets), result
+    assert [line.strip('{}"').removesuffix("host/db") for line in result.splitlines()[-len(secrets):]] == ["OUROS_VAULT_SCRUBBED"] * len(secrets), result
     for value in ("PEM_BODY", "BASIC_VALUE", "TOKEN_VALUE", "ESCAPED", "MULTI WORD"):
         assert value not in result
     run("git", "-C", vault, "remote", "set-url", "origin", root / "missing")
