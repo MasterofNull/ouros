@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Regression tests for the consolidated developer commands."""
 from pathlib import Path
 import os
 import re
