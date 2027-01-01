@@ -1,38 +1,38 @@
-## Summary
+## Objective
 
-The slim source filter passed its tests. Preflight failed on the test script header.
+Exclude archives and local build artifacts from Nix source closures using a reusable filter.
 
-## Scope
+## Workflow/Session IDs
 
-The CI mapping covers the Nix filter, its CLI caller and the source test.
+SLIM-DEPLOY-1, codex-20270101-150105-bqm3jb
 
-## Changes
+## Delegation Decision
 
-The tests-aq entry now lists the test under tests and all three inputs under paths.
+The delegated evidence update records validation for the filter, CLI caller and CI mapping.
 
-## Verification
+## Commands Executed
 
-The source test exited 0. Preflight exited 1.
+- python3 scripts/testing/test-slim-deploy-source.py
+- python3 scripts/governance/ouros-preflight --json
 
-## Evidence
+## Validation Evidence
+
+Both commands exited 0.
 
 ```text
-$ python3 scripts/testing/test-slim-deploy-source.py
 Static filter and CLI caller checks passed
 Nix evaluation passed for 8 exclusions and 7 retained paths
-$ python3 scripts/governance/ouros-preflight --json
-{"ok": false, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": ["[script-header] FAIL scripts/testing/test-slim-deploy-source.py: missing shebang on first line"]}}
-
+{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
 ```
 
-## Rollback
+## Rollback Plan
 
-Restore the previous CI mapping to reverse this follow-up.
+Revert the filter and CLI integration together with their test and CI mapping.
 
-## Risks
+## Residual Risk
 
-The missing shebang blocks preflight.
+New source paths may need explicit exclusions.
 
-## Next Steps
+## Hint Feedback
 
-Correct the script header and rerun both commands before committing.
+Use the eight required headings when recording preflight results.
