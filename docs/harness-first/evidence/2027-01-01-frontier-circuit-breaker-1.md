@@ -20,6 +20,8 @@ Both dispatch tests skipped execution on the host lane cooldown. They shared a b
 
 ## Validation Evidence
 
+The dispatch regression checks that the state flock is available during the single queue merge and reloads the stalled row from disk. Admission collects rejected rows under the state lock. Dispatch merges them after release to avoid reversing queue and state lock order. Circuit checks and requeue resets handle StateDirError as a runtime failure.
+
 Pre-commit outputs
 
 ```text

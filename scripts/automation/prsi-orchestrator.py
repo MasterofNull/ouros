@@ -1159,7 +1159,7 @@ def _circuit(incident_id, max_attempts, tokens=0, outcome="attempt"):
     try:
         return rsi_circuit_breaker.check_and_record(
             incident_id, tokens, outcome, max_attempts=max_attempts)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError, RecursionError) as exc:
         print(f"Warning: RSI circuit unavailable ({type(exc).__name__})", file=sys.stderr)
         return {"allowed": True, "circuit_open": False, "reason": "breaker_unavailable"}
 
@@ -1262,22 +1262,27 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
              "execution": {k: v for k, v in (row.get("execution") or {}).items() if k != "result"}}
             for row in eligible
         ]
+        rejected = []
+        expected_status = {}
+
         def admit(row):
             circuit = _circuit(row["raw_action"]["incident_id"], max_attempts)
             if not circuit["circuit_open"]:
                 return True
             original = originals[row["id"]]
-            observed_status = original["status"]
+            expected_status[row["id"]] = original["status"]
             original["status"] = "rsi_stalled"
             original["execution"] = {
                 **(original.get("execution") or {}),
                 "last_run_at": _now(), "result": "stalled", "reason": circuit["reason"],
             }
-            _merge_save(queue, [original], _RSI_OWNED_FIELDS, {row["id"]: observed_status})
+            rejected.append(original)
             return False
 
         originals = {row.get("id"): row for row in eligible}
         selected, _sampled, _cost, _state = _reserve_actions_for_execution(selection, policy, limit, admit=admit)
+        if rejected:
+            _merge_save(queue, rejected, _RSI_OWNED_FIELDS, expected_status)
 
         # Copy gate results back onto queue rows so skip reasons persist and are
         # reported; clear a stale skip reason once a row passes the gate.
@@ -1751,7 +1756,7 @@ def cmd_rsi_requeue(args: argparse.Namespace) -> int:
                 continue
             try:
                 rsi_circuit_breaker.reset_circuit(row["raw_action"]["incident_id"])
-            except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+            except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError, RecursionError) as exc:
                 print(f"Warning: RSI circuit reset failed ({type(exc).__name__})", file=sys.stderr)
                 requeued.pop()
                 skipped[str(rid)] = "circuit_reset_failed"

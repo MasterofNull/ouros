@@ -85,6 +85,28 @@ class Breaker(unittest.TestCase):
                 self.assertEqual(mkdir.call_args.args, (ledger.parent,))
                 self.assertEqual(mkdir.call_count, 1)
 
+    def test_stall_after_reservation(self):
+        import fcntl
+
+        case = self.fixture["Dispatch"]("runTest")
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        prsi = self.prsi
+        prsi._save_queue({"actions": [self.fixture["row"]()]})
+        merge = prsi._merge_save
+        state = prsi.PRSI_STATE_PATH
+
+        def checked_merge(*args):
+            with state.with_name(state.name + ".lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return merge(*args)
+
+        with patch.object(prsi, "_merge_save", side_effect=checked_merge) as saved, patch.object(
+                prsi, "_circuit", return_value={"circuit_open": True, "reason": "limit"}):
+            case.dispatch({})
+        saved.assert_called_once()
+        self.assertEqual(case.rows()["r1"]["status"], "rsi_stalled")
+
     def test_dispatch(self):
         tree = ast.parse((ROOT / "scripts/automation/prsi-orchestrator.py").read_text())
         self.assertTrue(any(isinstance(n, ast.Import) and n.names[0].name == "rsi_circuit_breaker"
