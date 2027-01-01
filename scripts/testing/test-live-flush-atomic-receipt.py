@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Verify atomic receipt replacement, tmpfiles ownership, and dashboard AppArmor rules."""
 import json
 import os
 import runpy
