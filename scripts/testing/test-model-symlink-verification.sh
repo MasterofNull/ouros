@@ -25,10 +25,14 @@ target_size="$(stat -Lc%s "${tmpdir}/active.gguf")"
 [[ "${link_size}" != "${target_size}" ]] || die "test fixture did not create a distinguishable symlink"
 [[ "${target_size}" -eq 16 ]] || die "stat -L did not report target size"
 
-grep -F 'stat -Lc%s "$path"' nixos-quick-deploy.sh >/dev/null \
-  || die "deploy model size helper must dereference symlinks"
-grep -F 'du -hL "$path"' nixos-quick-deploy.sh >/dev/null \
-  || die "deploy model disk-usage helper must dereference symlinks"
+grep -F -- '--download-models is deprecated.' nixos-quick-deploy.sh |
+  grep -F 'Command Center Models panel' >/dev/null \
+  || die "deploy must direct model downloads to the Models panel"
+if grep -Ei 'huggingface[.]co|huggingface_hub|hf_hub_download|huggingface-cli|hf[[:space:]]+download' nixos-quick-deploy.sh >/dev/null; then
+  die "deploy must delegate HuggingFace downloads"
+fi
+grep -F 'systemd.services.ai-model-import-publish = {' nix/modules/roles/ai-stack.nix >/dev/null \
+  || die "AI stack must declare the model import publisher"
 grep -F 'model="$model_dir/${hfFile}"' nix/modules/roles/ai-stack.nix >/dev/null \
   || die "chat model fetch must validate the concrete catalog file when active.gguf is configured"
 grep -F 'model filename matches requested source; metadata recorded' nix/modules/roles/ai-stack.nix >/dev/null \
