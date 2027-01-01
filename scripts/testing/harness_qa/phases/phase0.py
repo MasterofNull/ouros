@@ -879,18 +879,10 @@ def _check_uag_replay(ctx: RunContext) -> list[CheckResult]:
 
 
 def _check_dag_executor(ctx: RunContext) -> list[CheckResult]:
-    import urllib.request
-    req = urllib.request.Request(
+    code, _ = http_get(
         f"{ctx.hybrid_url}/workflow/run/healthcheck-probe/execute/status",
-        headers={"X-API-Key": ctx.api_key},
+        timeout=20, headers={"X-API-Key": ctx.api_key},
     )
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            code = resp.status
-    except urllib.request.HTTPError as e:
-        code = e.code
-    except Exception:
-        code = -1
     if code in (404, 200):
         return [passed(4, "0.9.3", "DAG executor execute/status endpoint wired")]
     if code == 405:
@@ -2817,10 +2809,18 @@ def _check_maintenance_brief(ctx: RunContext) -> list[CheckResult]:
             if not cli:
                 raise ValueError("aq-maint-brief missing")
             command = [cli]
-        output = _subprocess.check_output(
-            [*command, "--json", "--offline"], timeout=15, text=True, stderr=_subprocess.DEVNULL
+        import tempfile
+
+        env = os.environ.copy()
+        home = env.get("HOME", "")
+        if not os.path.isdir(home) or not os.access(home, os.W_OK):
+            env["HOME"] = tempfile.gettempdir()
+        proc = _subprocess.run(
+            [*command, "--json", "--offline"], timeout=15, capture_output=True, text=True, env=env
         )
-        brief = json.loads(output)
+        if proc.returncode:
+            raise ValueError(f"Exit {proc.returncode}: {proc.stderr.strip()}")
+        brief = json.loads(proc.stdout)
         if (not isinstance(brief, dict) or not brief.get("schema_version")
                 or type(brief.get("maintenance_score")) not in (int, float)
                 or not 0 <= brief["maintenance_score"] <= 100
@@ -4382,8 +4382,13 @@ def _check_s2_tool_auth_policy(ctx: RunContext) -> list[CheckResult]:
             results.append(passed(4, "S2.3", "GET /admin/v1/policy/tool-deny-stats registered in control_service.py"))
 
     # S2.4 — unit: check_tool_access logic is correct
+    import importlib.util as _ilu, sys as _sys
+
+    path = str(coord_root.parent)
+    added = path not in _sys.path
+    if added:
+        _sys.path.insert(0, path)
     try:
-        import importlib.util as _ilu, sys as _sys
         _spec = _ilu.spec_from_file_location("_auth_s2_test", str(auth_py))
         _mod = _ilu.module_from_spec(_spec)  # type: ignore[arg-type]
         # Provide stub Config dependency to avoid import errors in test env
@@ -4407,6 +4412,9 @@ def _check_s2_tool_auth_policy(ctx: RunContext) -> list[CheckResult]:
             results.append(passed(4, "S2.4", "check_tool_access: readonly-strict blocks mutating tools, execute-guarded allows all"))
     except Exception as exc:
         results.append(skipped(4, "S2.4", "check_tool_access unit test", f"import error in test env: {exc}"))
+    finally:
+        if added and path in _sys.path:
+            _sys.path.remove(path)
 
     # S2.5 — live: GET /admin/v1/policy/tool-deny-stats returns 200 with expected fields
     data = http_json(f"{ctx.hybrid_coordinator_url}/admin/v1/policy/tool-deny-stats",
