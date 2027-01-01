@@ -555,6 +555,14 @@ Codex lane absent).
 - fix-path: re-check at expiry; drop once NVD CPE bounds reflect the upstream fixed versions.
 - class: T5 · severity: low · owner hyperd.
 
+## WR-SEC-13 — FFmpeg 9.0.2 CVE-2026-135736 and CVE-2026-135743 ignored in .grype.yaml — OPEN (MAINT-DUE 2027-03-31)
+- symptom: Grype flags heap corruption in deband and out-of-bounds heap access in dynaudnorm.
+- band-aid in place? yes: two `.grype.yaml` ignores tagged `WR-SEC-13 expires=2027-03-31` scoped to FFmpeg 9.0.2.
+- root cause: runtime filter commands can trigger unsafe memory access in FFmpeg 9.0.2.
+- producer to fix: nixpkgs FFmpeg package.
+- fix-path: upgrade nixpkgs to FFmpeg 9.1+ and retire both ignores after verifying the closure.
+- class: T5 · severity: critical · owner hyperd.
+
 ## WR-20261126-PR-CONTRACT-RECOVERY — OPEN
 - Symptom: hosted contract failures escaped local preflight; review evidence publication can lag worker completion.
 - Band-aid: rerun existing contract tests explicitly and require genuine persisted independent output. No gate bypass.

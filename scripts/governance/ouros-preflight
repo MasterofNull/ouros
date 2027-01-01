@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Check changed files and workflow concurrency before landing a branch."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def workflow_groups(repo):
+    groups = {}
+    errors = []
+    for path in sorted(Path(repo).glob(".github/workflows/*.yml")):
+        relative = str(path.relative_to(repo))
+        source = path.read_text()
+        name = re.search(r"^name:\s*(.+)$", source, re.M)
+        label = name[1].strip().strip("'\"") if name else relative
+        for match in re.finditer(r"^ *group: *(.+)$", source, re.M):
+            group = re.sub(r"\$\{\{\s*github\.workflow\s*\}\}",
+                           lambda _: label, match[1].strip().strip("'\""), flags=re.I).casefold()
+            previous = groups.setdefault(group, relative)
+            if previous != relative:
+                errors.append(f"{previous} and {relative} share {group}")
+    return errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--base", default="origin/main")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    root = args.repo.resolve()
+
+    def run(*command):
+        try:
+            result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+        except FileNotFoundError as exc:
+            return [f"missing binary: {exc.filename}"]
+        return [] if not result.returncode else [result.stderr.strip() or result.stdout.strip() or "failed"]
+
+    mb = subprocess.run(["git", "merge-base", "--end-of-options", args.base, "HEAD"],
+                        cwd=root, capture_output=True, text=True)
+    base_ref = mb.stdout.strip() if mb.returncode == 0 and mb.stdout.strip() else args.base
+    diff = subprocess.run(["git", "diff", "--name-only", "--diff-filter=ACMR", "-z",
+                           "--end-of-options", args.base + "...HEAD", "--"],
+                          cwd=root, capture_output=True, text=True)
+    if diff.returncode:
+        parser.error(diff.stderr.strip())
+    paths = diff.stdout.split("\0")[:-1]
+    checks = {}
+    act_py = root / "scripts/governance/check-activation-manifest.py"
+    if act_py.exists():
+        checks["activation-manifest"] = run(sys.executable, str(act_py), "--base", base_ref, "--repo-root", str(root))
+    else:
+        checks["activation-manifest"] = run("bash", "scripts/governance/tier0.d/check-activation-manifest.sh")
+    checks["ci-coverage"] = run("bash", "scripts/governance/tier0.d/check-ci-test-coverage.sh")
+    nix = [p for p in paths if p.endswith(".nix")]
+    checks["nix-format"] = run("alejandra", "--check", "--", *nix) if nix else []
+    order = checks["install-order"] = []
+    ready = False
+    for number, line in enumerate((root / "nix/modules/core/ouros-cli.nix").read_text().splitlines(), 1):
+        if 'mkdir -p "$out/bin"' in line:
+            ready = True
+        if not ready and re.search(r'\binstall\b.*\$out/bin/', line):
+            order.append(f"line {number} installs before mkdir")
+    checks["workflow-groups"] = workflow_groups(root)
+    evidence = checks["evidence"] = []
+    sections = json.loads((root / "config/harness-first-policy.json").read_text())["required_evidence_sections"]
+    for path in paths:
+        if path.startswith("docs/harness-first/evidence/") and path.endswith(".md"):
+            body = (root / path).read_text()
+            if any(section not in body.splitlines() for section in sections):
+                evidence.append(f"{path} missing headings")
+            if re.search(r"/(?:home|Users|run/secrets)/|(?:token|password|api_key)\s*=", body, re.I):
+                evidence.append(f"{path} contains sensitive references")
+    checks["script-headers"] = run("bash", "scripts/governance/check-script-header-standards.sh",
+                                   "--changed", "--base", base_ref, "--head", "HEAD")
+    passed = not any(checks.values())
+    if args.json:
+        print(json.dumps({"ok": passed, "checks": checks}))
+    else:
+        for key, errors in checks.items():
+            print(key, "FAIL" if errors else "PASS", *errors)
+    return int(not passed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
