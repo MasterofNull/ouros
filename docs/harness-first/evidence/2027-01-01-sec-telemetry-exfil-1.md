@@ -4,7 +4,7 @@ Disable Claude telemetry and flag excessive uploads or disproportionate outbound
 
 ## Workflow/Session IDs
 
-SEC-HARDEN-TELEMETRY-EXFIL-1 · codex-20270101-152426-iql8u2
+SEC-HARDEN-TELEMETRY-EXFIL-1 · Codex session 2027-01-01 15:26:38
 
 ## Delegation Decision
 
@@ -13,7 +13,7 @@ The delegated slice covers session settings, the launcher, volume evaluation and
 ## Commands Executed
 
 ```sh
-alejandra -c nix/home/base.nix
+alejandra -c nix/*/base.nix
 bash -n scripts/ai/delegate-to-claude
 python3 -m py_compile scripts/ai/lib/remote_lane_egress.py scripts/testing/test-sec-telemetry-exfil.py
 python3 scripts/testing/test-remote-lane-egress.py
@@ -26,13 +26,15 @@ python3 scripts/governance/ouros-preflight --json
 Alejandra reported “Your code complies with the Alejandra style.” Bash syntax and Python compilation exited 0.
 
 ```text
-Ran 18 tests in 0.019s
+ Ran 18 tests in 0.005s
+
 OK
-Ran 3 tests in 0.017s
+Ran 4 tests in 0.185s
+
 OK
 ```
 
-Preflight exited 1 with `"ok": false`. The ci-coverage check reported `ValueError: config/ci-checks.d/sec-telemetry-exfil.json: invalid append fields` (path shortened).
+Preflight exited 0 with `"ok": true`.
 
 ## Rollback Plan
 
@@ -40,8 +42,8 @@ Restore the four edited files from the baseline and archive the new test, regist
 
 ## Residual Risk
 
-The volume evaluator requires a caller supplying transfer counters. Live enforcement and session activation remain unverified.
+The check-volume CLI accepts transfer counters and exits 2 on hold. Live enforcement and session activation remain unverified.
 
 ## Hint Feedback
 
-The CI loader rejected the requested append fields. Verify its accepted schema before registration.
+The tests-aq entry groups tests and paths under append_checks.

@@ -229,6 +229,17 @@ def check_egress_cli(lane: str, host: str, port: int = 443) -> int:
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:2] == ["check-volume"]:
+        import argparse
+
+        parser = argparse.ArgumentParser(prog=f"{sys.argv[0]} check-volume")
+        parser.add_argument("--lane", required=True)
+        parser.add_argument("--tx-bytes", required=True, type=int)
+        parser.add_argument("--rx-bytes", required=True, type=int)
+        args = parser.parse_args(sys.argv[2:])
+        verdict = check_egress_volume_anomaly(args.lane, args.tx_bytes, args.rx_bytes)
+        print(json.dumps(verdict))
+        sys.exit(2 if verdict["outcome"] == "hold" else 0)
     if len(sys.argv) < 2:
         print(f"Usage: {sys.argv[0]} <lane> [dest_host] [dest_port]", file=sys.stderr)
         sys.exit(3)

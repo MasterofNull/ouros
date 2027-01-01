@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Verify Claude telemetry settings and outbound transfer limits."""
+import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -30,6 +32,17 @@ class TelemetryExfilTests(unittest.TestCase):
                 result = check_egress_volume_anomaly("grok", tx, rx)
                 self.assertEqual(result["outcome"], "hold" if hold else "allow")
                 self.assertIs(result["alert"], hold)
+
+    def test_check_volume_cli(self):
+        for tx, code, outcome in [(1048575, 0, "allow"), (1048576, 2, "hold")]:
+            with self.subTest(tx=tx):
+                result = subprocess.run(
+                    [sys.executable, ROOT / "scripts/ai/lib/remote_lane_egress.py", "check-volume",
+                     "--lane", "grok", "--tx-bytes", str(tx), "--rx-bytes", "0"],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["outcome"], outcome)
 
     def test_missing_limits(self):
         self.assertEqual(check_egress_volume_anomaly("grok", 1, 1, {})["action"], "hold")
