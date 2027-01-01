@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Verify Claude telemetry settings and outbound transfer limits."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/ai/lib"))
+from remote_lane_egress import check_egress_volume_anomaly
+
+
+class TelemetryExfilTests(unittest.TestCase):
+    def test_telemetry(self):
+        nix = (ROOT / "nix/home/base.nix").read_text()
+        launcher = (ROOT / "scripts/ai/delegate-to-claude").read_text()
+        for name in ['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', 'DISABLE_TELEMETRY', 'DISABLE_ERROR_REPORTING', 'DO_NOT_TRACK']:
+            for scope in ("home", "systemd.user"):
+                block = nix.split(scope + ".sessionVariables = {", 1)[1].split("\n  };", 1)[0]
+                self.assertIn(f'    {name} = "1";', block.splitlines())
+            self.assertIn(f"export {name}=1", launcher.split('local cmd=("$CLAUDE_BIN"', 1)[0].splitlines())
+
+    def test_volume(self):
+        mib = 1024 ** 2
+        for tx, rx, hold in [
+            (mib - 1, 0, False), (mib, 0, True), (10 * mib, mib // 2, False),
+            (10 * mib + 1, 10 * mib, True), (5 * mib, 100_000, True),
+            (5_000_000_000, 192_000, True), (-1, 0, True),
+        ]:
+            with self.subTest(tx=tx, rx=rx):
+                result = check_egress_volume_anomaly("grok", tx, rx)
+                self.assertEqual(result["outcome"], "hold" if hold else "allow")
+                self.assertIs(result["alert"], hold)
+
+    def test_missing_limits(self):
+        self.assertEqual(check_egress_volume_anomaly("grok", 1, 1, {})["action"], "hold")
+
+
+if __name__ == "__main__":
+    unittest.main()
