@@ -2,11 +2,11 @@
 
 ## Objective
 
-Reduce duplicate PM projections and shorten failed health cache lifetime.
+Reduce duplicate PM projections and retain expired failures during refresh with a 120-second failure TTL.
 
 ## Workflow/Session IDs
 
-FIX-DASHBOARD-WARMUP-CACHE-1 / codex-20270101-110538-63q5u1
+FIX-DASHBOARD-WARMUP-CACHE-1 / codex-20270101-110538-63q5u1 / codex-20270101-111750-hieg7t
 
 ## Delegation Decision
 
@@ -34,7 +34,7 @@ Exit 0
 ```text
 ...
 ----------------------------------------------------------------------
-Ran 3 tests in 0.024s
+Ran 3 tests in 0.040s
 
 OK
 ```
@@ -46,7 +46,7 @@ Exit 0
 ```text
 ....
 ----------------------------------------------------------------------
-Ran 4 tests in 0.868s
+Ran 4 tests in 1.104s
 
 OK
 ```
@@ -58,7 +58,7 @@ Exit 0
 ```text
 .
 ----------------------------------------------------------------------
-Ran 1 test in 0.001s
+Ran 1 test in 0.002s
 
 OK
 ```
@@ -70,7 +70,7 @@ Exit 0
 ```text
 .........
 ----------------------------------------------------------------------
-Ran 9 tests in 1.289s
+Ran 9 tests in 2.165s
 
 OK
 ```

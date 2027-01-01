@@ -16,14 +16,21 @@ class Warmup(unittest.IsolatedAsyncioTestCase):
     async def test_health(self):
         with patch.object(health, "_load_persisted_qa_results", return_value=None), \
                 patch.object(health, "_run_aq_qa_layered", new_callable=AsyncMock) as run:
-            for failed, ttl in [(1, 20), (0, health._LAYERED_CACHE_TTL)]:
-                run.return_value = {"failed": failed}
+            self.assertEqual(health._LAYERED_FAILURE_CACHE_TTL, 120.0)
+            for failed, ttl in [(0, health._LAYERED_CACHE_TTL), (1, 120.0)]:
+                run.return_value = {"failed": failed, "layers": {"1": [{"status": "FAIL"}]}}
                 await health._run_aq_qa_layered_background()
                 self.assertAlmostEqual(health._layered_cache["expires_at"] - health.time.monotonic(), ttl, delta=1)
-            result = await health.get_layered_health(refresh=True)
-            self.assertEqual(result["failed"], 0)
-            await asyncio.sleep(0)
-            self.assertEqual(run.await_count, 3)
+            health._layered_cache["expires_at"] = health.time.monotonic()
+            for enabled in (False, True):
+                with patch.object(health, "_LAYERED_BACKGROUND_ENABLED", enabled):
+                    result = await health.get_layered_health()
+                    self.assertEqual(result["failed"], 1)
+                    self.assertEqual(result["layers"], run.return_value["layers"])
+                    self.assertFalse(result["pending"])
+                    self.assertEqual(result["refreshing"], enabled)
+                    await asyncio.sleep(0)
+                    self.assertEqual(run.await_count, 2 + enabled)
 
     async def test_progress(self):
         pm._invalidate_progress_cache()
