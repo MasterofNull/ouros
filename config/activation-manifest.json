@@ -708,7 +708,7 @@
       "feature": "Dashboard model promotion verification",
       "entrypoint": "scripts/security/ouros-model-verify",
       "live_caller": "dashboard/backend/api/routes/models.py",
-      "enable": "mySystem.branding.enable",
+      "enable": "mySystem.roles.aiStack.enable",
       "health_signal": "dashboard/backend/api/routes/models.py:_verify_promotion",
       "state": "on: both promotion routes require a successful audit",
       "observed_by": "scripts/testing/test-ouros-model-verify.py",
