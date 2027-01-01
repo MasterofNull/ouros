@@ -742,7 +742,7 @@
         {
           "path": "scripts/testing/test-pkg-upgrade-and-flake-hygiene.py",
           "kind": "test-only",
-          "ref": "ouros-pkg-upgrade"
+          "ref": "aq-pkg-upgrade"
         }
       ]
     },

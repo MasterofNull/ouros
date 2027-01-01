@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Check compatibility and installed alias direction."""
 from pathlib import Path
 import subprocess
