@@ -23,6 +23,8 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - "scripts/security/**"
+      - "nix/modules/security/**"
       - 'scripts/ai/lib/confine.py'
       - 'scripts/ai/aq-confine'
       - 'config/confine-profiles/**'

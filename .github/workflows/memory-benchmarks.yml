@@ -10,6 +10,8 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - "ai-stack/**"
+      - "scripts/ai/**"
       - "ai-stack/aidb/**"
       - "scripts/testing/memory-regression-tests.py"
       - ".github/workflows/memory-benchmarks.yml"
