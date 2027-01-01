@@ -14,7 +14,12 @@ with tempfile.TemporaryDirectory(dir=root) as directory:
     subprocess.run(["python3", root / "scripts/security/ouros-sanitize", "rpz",
                     "--input", root / "config/privacy/ai-telemetry-blocklist.txt",
                     "--output", work / "zone"], check=True)
-    assert "statsig.anthropic.com" in (work / "zone").read_text()
+    zone_hosts = {
+        line.split()[0]
+        for line in (work / "zone").read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith(";")
+    }
+    assert "statsig.anthropic.com" in zone_hosts
     print("PASS RPZ")
     argv = json.loads(subprocess.check_output([root / "scripts/security/ouros-ai-jail",
                                                "--dry-run", "--workdir", work, "--", "true"]))
