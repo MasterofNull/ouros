@@ -2056,7 +2056,7 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
-        path = with pkgs; [bash coreutils curl gnugrep python3];
+        path = with pkgs; [bash coreutils curl gnugrep procps python3];
         serviceConfig =
           commonServiceConfig
           // {
