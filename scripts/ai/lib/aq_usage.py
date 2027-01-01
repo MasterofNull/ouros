@@ -30,6 +30,8 @@ def record(path, modname="__main__"):
             return
         real = os.path.realpath(path)
         self_name = os.path.basename(path)
+        if self_name in {"ouros-hints", "ouros-prime", "ouros-resume"}:
+            self_name = "aq-" + self_name[6:]
         name = re.sub(r"(\.py|\.sh)$", "", self_name)
         name = name[3:] if name.startswith("aq-") else name
         repo = os.path.dirname(os.path.dirname(os.path.dirname(real)))
