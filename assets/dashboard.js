@@ -13633,6 +13633,7 @@ if (typeof window !== "undefined") {
 
 // Global hotkeys for operator cockpit
 document.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open], [role=dialog]:not([hidden]):not([aria-hidden=true]), .ouros-cmd-palette[open]")) return;
   // Ignore hotkeys when typing in inputs or textareas
   if (document.getElementById("ouros-forensics-drawer")?.open ||
       document.activeElement.closest("input,textarea,select,[contenteditable=true]")) return;
