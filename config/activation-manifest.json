@@ -517,18 +517,18 @@
       ]
     },
     {
-      "feature": "Live Temporal durable agent runner (aq-temporal-run / temporal_runner.py)",
-      "entrypoint": "scripts/ai/aq-temporal-run",
+      "feature": "Live Temporal durable agent runner (ouros-temporal-run / temporal_runner.py)",
+      "entrypoint": "scripts/ai/ouros-temporal-run",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": "mySystem.aiStack.temporal.enable",
       "health_signal": "scripts/ai/lib/temporal_runner.py:TemporalAgentRunner",
       "state": "live: packaged in ouros-cli.nix and connects to ai-temporal.service (TEMPORAL_ADDRESS / nix/modules/services/temporal.nix) with explicit durable_step_journal_fallback when offline.",
-      "observed_by": "aq-temporal-run status --json; aq-temporal-run list --json; scripts/testing/test-temporal-and-trajectories.py",
+      "observed_by": "ouros-temporal-run status --json; ouros-temporal-run list --json; scripts/testing/test-temporal-and-trajectories.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-temporal-run"
+          "ref": "ouros-temporal-run"
         },
         {
           "path": "nix/modules/services/temporal.nix",
@@ -543,13 +543,13 @@
       ]
     },
     {
-      "feature": "Attribution-gated verified trajectory collector (aq-trajectory-collect / ai-trajectory-collect.timer)",
-      "entrypoint": "scripts/ai/aq-trajectory-collect",
-      "live_caller": "nix/modules/roles/ai-stack.nix",
+      "feature": "Attribution-gated verified trajectory collector (ouros-trajectory-collect / ai-trajectory-collect.timer)",
+      "entrypoint": "scripts/ai/ouros-trajectory-collect",
+      "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": "mySystem.roles.aiStack.enable",
       "health_signal": "scripts/ai/lib/trajectory_collector.py:collect_verified_trajectories",
       "state": "live: packaged in ouros-cli.nix and scheduled weekly at idle priority via ai-trajectory-collect.timer; enforces evaluate_learning_sink_gate() and 0600 secret-scrubbed ShareGPT JSONL export.",
-      "observed_by": "systemctl status ai-trajectory-collect.timer; aq-trajectory-collect --dry-run --json; scripts/testing/test-temporal-and-trajectories.py",
+      "observed_by": "systemctl status ai-trajectory-collect.timer; ouros-trajectory-collect --dry-run --json; scripts/testing/test-temporal-and-trajectories.py",
       "consumers": [
         {
           "path": "nix/modules/roles/ai-stack.nix",
@@ -559,7 +559,7 @@
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-trajectory-collect"
+          "ref": "ouros-trajectory-collect"
         },
         {
           "path": "scripts/testing/test-temporal-and-trajectories.py",
@@ -1080,18 +1080,18 @@
       ]
     },
     {
-      "feature": "Deterministic Agent I/O Tape Recorder, Offline Replay Engine, and Replay-to-Eval Compiler (aq-replay-run + tape_recorder.py)",
-      "entrypoint": "scripts/ai/aq-replay-run",
+      "feature": "Deterministic Agent I/O Tape Recorder, Offline Replay Engine, and Replay-to-Eval Compiler (ouros-replay-run + tape_recorder.py)",
+      "entrypoint": "scripts/ai/ouros-replay-run",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
       "health_signal": "scripts/ai/lib/tape_recorder.py:replay_tape",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true); records secret-scrubbed canonical JSONL agent tapes, verifies SHA-256 input commitments and sequence continuity offline at $0 API cost, and compiles verified tapes into deterministic aq-eval regression fixtures.",
-      "observed_by": "aq-replay-run record-demo --out /tmp/demo.jsonl --json; aq-replay-run replay /tmp/demo.jsonl --json; scripts/testing/test-aq-replay-run.py",
+      "observed_by": "ouros-replay-run record-demo --out /tmp/demo.jsonl --json; ouros-replay-run replay /tmp/demo.jsonl --json; scripts/testing/test-aq-replay-run.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-replay-run"
+          "ref": "ouros-replay-run"
         },
         {
           "path": "scripts/testing/test-aq-replay-run.py",
