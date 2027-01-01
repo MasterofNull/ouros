@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRIPT = REPO / "scripts" / "security" / "aq-advisory-sync"
+SCRIPT = REPO / "scripts" / "security" / "ouros-advisory-sync"
 
 
 def _load_module():
