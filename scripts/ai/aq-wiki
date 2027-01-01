@@ -387,7 +387,19 @@ def _write_index(wiki_meta: dict, graph_meta: dict):
         "",
     ]
 
+    lines.append(_atlas_links())
     (_WIKI_DIR / "README.md").write_text("\n".join(lines))
+
+
+def _atlas_links():
+    return """## System Atlas & Core Surfaces
+
+### System Atlas & 2027-01-01 Architecture
+
+- [Ouros architecture](../../docs/architecture/) and [System Atlas guide](../../.agent/skills/understand-anything/SKILL.md)
+- [ROI priority SOP](../../docs/operations/compounding-roi-priority-sop.md)
+- [Ouros preflight](../../scripts/governance/ouros-preflight) and [CI checks loader](../../scripts/governance/lib/ci_checks_loader.py) for [CI drop-ins](../../config/ci-checks.d/)
+"""
 
 
 # ── commands ──────────────────────────────────────────────────────────────────
@@ -405,7 +417,9 @@ def cmd_init(force: bool = False):
         out_path = _WIKI_DIR / f"{name}.md"
         if out_path.exists() and not force:
             rec = wiki_meta.get(name, {})
-            if rec.get("graph_generated") == graph_meta.get("generated"):
+            if rec.get("graph_generated") == graph_meta.get("generated") and (
+                name != "governance" or out_path.read_text().endswith(_atlas_links())
+            ):
                 print(f"  skip  {name:<25}  (up to date)")
                 continue
 
@@ -415,6 +429,8 @@ def cmd_init(force: bool = False):
             continue
 
         content = _render_section(name, info, sub_nodes, graph_meta)
+        if name == "governance":
+            content = content.rstrip() + "\n\n" + _atlas_links()
         out_path.write_text(content)
         wiki_meta[name] = {
             "graph_generated": graph_meta.get("generated", "?"),
