@@ -3811,6 +3811,8 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target"];
         wants = ["network-online.target"];
+        serviceConfig.MemoryHigh = lib.mkDefault "1536M";
+        serviceConfig.MemoryMax = lib.mkDefault "2G";
         serviceConfig.ManagedOOMPreference = "omit";
       };
     })

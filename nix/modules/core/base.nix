@@ -263,8 +263,8 @@ in {
       connect-timeout = lib.mkDefault 30;
       # Automatic store GC guardrails during builds: trigger below 10 GiB free
       # and reclaim until at least 30 GiB is available.
-      min-free = lib.mkDefault 10737418240;
-      max-free = lib.mkDefault 32212254720;
+      min-free = lib.mkDefault 32212254720;
+      max-free = lib.mkDefault 64424509440;
       substituters = lib.mkDefault cfg.deployment.nixBinaryCaches;
       # Phase 11.2.1 — audited cache keys (verified in-repo on 2026-02-26)
       # cache.nixos.org: official NixOS binary cache
@@ -295,8 +295,8 @@ in {
     };
     nix.gc = {
       automatic = lib.mkDefault true;
-      dates = lib.mkDefault "weekly";
-      options = lib.mkDefault "--delete-older-than 7d";
+      dates = lib.mkDefault "daily";
+      options = lib.mkDefault "--delete-older-than 5d";
     };
     nix.optimise = {
       automatic = lib.mkDefault true;
