@@ -111,6 +111,27 @@ class Promotion(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(error.exception.status_code, 422)
         self.manager.promote_model.assert_not_awaited()
 
+    async def test_rollback_refusal(self):
+        self.path.write_bytes(b"GGUF corrupt")
+        self.entry.update(state="archived", repo="Qwen/model", sha256=hashlib.sha256(self.path.read_bytes()).hexdigest())
+        with self.assertRaises(self.routes.HTTPException) as error:
+            await self.routes.rollback_model("model", None)
+        self.assertEqual(error.exception.status_code, 422)
+        self.manager.rollback_to.assert_not_awaited()
+
+    def test_timeout(self):
+        with patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("audit", 60)) as run:
+            self.assertFalse(self.routes._verify_promotion(self.entry))
+            self.assertEqual(run.call_args.kwargs["timeout"], 60)
+
+    def test_dashboard_wiring(self):
+        services = Path(__file__).resolve().parents[2] / "nix/modules/services"
+        path = (services / "command-center-dashboard.nix").read_text().split("dashboardPathPackages = [", 1)[1].split("];", 1)[0]
+        self.assertIn('writeShellScriptBin "ouros-model-verify"', path)
+        profile = (services / "mcp-servers.nix").read_text().split("profile command-center-dashboard-api", 1)[1].split("}", 1)[0]
+        self.assertIn("/bin/ouros-model-verify ix,", profile)
+        self.assertIn("/bin/.ouros-model-verify-wrapped ix,", profile)
+
     async def test_verified(self):
         data = struct.pack("<4sIQQ", b"GGUF", 3, 0, 0)
         self.path.write_bytes(data)

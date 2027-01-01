@@ -16,17 +16,30 @@ One bounded Codex implementation with orchestrator review.
 
 ```sh
 python3 scripts/testing/test-ouros-model-verify.py
-python3 -m py_compile scripts/security/ouros-model-verify dashboard/backend/api/routes/models.py scripts/testing/test-ouros-model-verify.py
+python3 -m py_compile dashboard/backend/api/routes/models.py scripts/security/ouros-model-verify scripts/testing/test-ouros-model-verify.py
+nix eval --no-write-lock-file .#nixosConfigurations.hyperd-ai-dev.config.systemd.services.command-center-dashboard-api.path --apply 'p: builtins.length p'
+bash scripts/governance/tier0.d/check-activation-manifest.sh
+bash scripts/governance/tier0.d/check-ci-test-coverage.sh
 bash scripts/testing/check-harness-first-static-gates.sh
 bash scripts/governance/check-script-header-standards.sh --changed --base origin/main --head HEAD
-bash scripts/governance/tier0.d/check-ci-test-coverage.sh
-bash scripts/governance/tier0.d/check-activation-manifest.sh
-nix-instantiate --parse nix/modules/core/ouros-cli.nix
+bash scripts/governance/tier0.d/check-contracts.sh --ci
 ```
 
 ## Validation Evidence
 
-Seven tests passed with real verifier subprocesses and mocked lifecycle calls. Python compilation and Nix parsing passed. CI coverage counted 1071 tests. Activation reported 58 entries, zero failures and zero warnings. Static checks passed with an empty committed diff.
+```text
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 3.434s
+
+OK
+22
+[activation-manifest] unfinished (no production consumer): 6
+[activation-manifest] 59 entries, 0 fail, 0 warn
+[tier0.d/check-ci-test-coverage] PASS (1071 tests: 988 declared, 83 exempt)
+```
+
+Python compilation exited zero. Nix reported a dirty tree. Host activation awaits the next switch.
 
 ## Rollback Plan
 

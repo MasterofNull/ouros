@@ -594,7 +594,7 @@ async def download_progress_stream(model_id: str, request: Request):
 def _verify_promotion(entry: dict) -> bool:
     def audit(*args: str) -> dict:
         result = subprocess.run(
-            ["ouros-model-verify", *args, "--json"], capture_output=True, check=True
+            ["ouros-model-verify", *args, "--json"], capture_output=True, check=True, timeout=60
         )
         report = json.loads(result.stdout)
         if not isinstance(report, dict) or report.get("status") not in ("clean", "trusted"):
@@ -693,6 +693,13 @@ async def rollback_model(model_id: str, request: Request):
     _check_auth(request)
     if not _LIFECYCLE_AVAILABLE:
         raise HTTPException(status_code=503, detail="lifecycle modules unavailable")
+    registry = get_registry()
+    await registry.list_models()
+    entry = await registry.get_model(model_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"Model {model_id!r} not found")
+    if not await asyncio.to_thread(_verify_promotion, entry):
+        raise HTTPException(status_code=422, detail="Model verification failed")
     manager = get_lifecycle_manager()
     try:
         result = await manager.rollback_to(model_id)
