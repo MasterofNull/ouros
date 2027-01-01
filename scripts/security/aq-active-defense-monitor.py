@@ -274,7 +274,8 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
 
     previous_ids = prev.get("canary_seen_ids", [])
     seen_ids = set(previous_ids)
-    new_ids = [eid for eid in canary.get("event_ids", []) if eid not in seen_ids]
+    event_ids = canary.pop("event_ids", [])
+    new_ids = [eid for eid in event_ids if eid not in seen_ids]
     delta = len(new_ids)
     canary_total = int(prev.get("canary_trips", 0)) + delta
     if delta:
@@ -360,7 +361,7 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
             "external_ips": tarpit["external_ips"] if tarpit["reachable"] else prev_ips,
             "tarpit_connections": tarpit["total_connections"],
             "canary_trips": canary_total,
-            "canary_seen_ids": (previous_ids + new_ids)[-500:],
+            "canary_seen_ids": list(event_ids) if event_ids else previous_ids,
             "crowdsec_bans": crowdsec["active_bans"],
             "recent_events": events,
         }

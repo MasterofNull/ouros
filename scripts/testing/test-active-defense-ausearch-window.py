@@ -12,7 +12,13 @@ from unittest.mock import Mock, patch
 
 
 class CanaryWindowTest(unittest.TestCase):
+    def test_large_window_replay(self):
+        self.check_sweeps(600, [(600, 600, 1), (600, 0, 0)])
+
     def test_window_rollover(self):
+        self.check_sweeps(1, [(1, 1, 1), (2, 1, 1), (2, 0, 0)])
+
+    def check_sweeps(self, count, sweeps):
         monitor = Path(__file__).resolve().parents[1] / "security" / "aq-active-defense-monitor.py"
         run_once = runpy.run_path(str(monitor))["run_once"]
         alert = Mock(return_value="alert")
@@ -26,16 +32,23 @@ class CanaryWindowTest(unittest.TestCase):
                 _push_alert=alert,
             )
             with patch.dict(sys.modules, nats_events=Mock()):
-                for eid, total, alerts in [("100:1", 1, 1), ("700:2", 2, 1), ("700:2", 2, 0)]:
-                    output = f"type=SYSCALL msg=audit({eid}): uid=1000"
+                previous = 0
+                for total, new, alerts in sweeps:
+                    output = "\n".join(
+                        f"type=SYSCALL msg=audit({total * 100}:{index}): uid=1000"
+                        for index in range(count)
+                    )
                     with patch("subprocess.run", return_value=CompletedProcess([], 0, output)):
                         result = run_once()
                     published = json.loads((root / "status.json").read_text())["canary_vault"]
                     self.assertEqual(published["trips_total"], total)
-                    self.assertEqual(published["window_trips"], 1)
+                    self.assertNotIn("event_ids", published)
+                    self.assertEqual(published["window_trips"], count)
+                    self.assertEqual(published["trips_total"] - previous, new)
+                    previous = total
                     self.assertEqual(len(result["alerts_emitted_last_run"]), alerts)
                     self.assertEqual(json.loads(state.read_text())["canary_trips"], total)
-            self.assertEqual(alert.call_count, 2)
+            self.assertEqual(alert.call_count, sum(row[2] for row in sweeps))
 
     def test_recent_trips(self):
         monitor = Path(__file__).resolve().parents[1] / "security" / "aq-active-defense-monitor.py"
