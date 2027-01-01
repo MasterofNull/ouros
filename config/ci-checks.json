@@ -1775,6 +1775,7 @@
         "scripts/testing/test-local-inference-l2a.py",
         "scripts/testing/test-local-inference-l2b.py",
         "scripts/testing/test-local-inference-l3-p0.py",
+        "scripts/testing/test-local-inference-throughput.py",
         "scripts/testing/test-local-model-promotion-contract.py",
         "scripts/testing/test-local-orchestrator-frontdoor.sh",
         "scripts/testing/test-local-shell-sandbox.py",
@@ -1806,6 +1807,7 @@
         "scripts/testing/test-local-inference-l2a.py",
         "scripts/testing/test-local-inference-l2b.py",
         "scripts/testing/test-local-inference-l3-p0.py",
+        "scripts/testing/test-local-inference-throughput.py",
         "scripts/testing/test-local-model-promotion-contract.py",
         "scripts/testing/test-local-orchestrator-frontdoor.sh",
         "scripts/testing/test-local-shell-sandbox.py",
@@ -1898,6 +1900,7 @@
         "scripts/testing/test-auto-assign.py",
         "scripts/testing/test-auto-deployer-error-threshold.py",
         "scripts/testing/test-auto-deployer-strategy-stages.py",
+        "scripts/testing/test-auto-tool-select-skill-routes.py",
         "scripts/testing/test-auto-update-observability.py",
         "scripts/testing/test-autonomy-tiers-opa.py",
         "scripts/testing/test-backend-selection-caching.py",
@@ -2044,6 +2047,7 @@
         "scripts/testing/test-auto-assign.py",
         "scripts/testing/test-auto-deployer-error-threshold.py",
         "scripts/testing/test-auto-deployer-strategy-stages.py",
+        "scripts/testing/test-auto-tool-select-skill-routes.py",
         "scripts/testing/test-auto-update-observability.py",
         "scripts/testing/test-autonomy-tiers-opa.py",
         "scripts/testing/test-backend-selection-caching.py",
@@ -2387,6 +2391,7 @@
         "scripts/testing/test-model-budget.py",
         "scripts/testing/test-model-optimization-advanced-runtime.py",
         "scripts/testing/test-model-optimization-implementation.py",
+        "scripts/testing/test-model-optimization-mcp-tools.py",
         "scripts/testing/test-model-probe-freshness.py",
         "scripts/testing/test-model-safety-packaging.py",
         "scripts/testing/test-model-symlink-verification.sh",
@@ -2474,6 +2479,7 @@
         "scripts/testing/test-model-budget.py",
         "scripts/testing/test-model-optimization-advanced-runtime.py",
         "scripts/testing/test-model-optimization-implementation.py",
+        "scripts/testing/test-model-optimization-mcp-tools.py",
         "scripts/testing/test-model-probe-freshness.py",
         "scripts/testing/test-model-safety-packaging.py",
         "scripts/testing/test-model-symlink-verification.sh",
@@ -2876,6 +2882,7 @@
         "scripts/testing/test-security-audit-ladder.py",
         "scripts/testing/test-security-center-phase0.py",
         "scripts/testing/test-security-center-ui.py",
+        "scripts/testing/test-security-cve-rsi-gate.py",
         "scripts/testing/test-security-nix-closure-scan.py",
         "scripts/testing/test-security-settings-publisher.py",
         "scripts/testing/test-security-settings-route.py",
@@ -2983,7 +2990,8 @@
         "scripts/testing/test-wave4c-security.py",
         "scripts/testing/test-wave4d-frontier.py",
         "scripts/testing/test-waveB1-os-kernel-mem.py",
-        "scripts/testing/test-local-model-perf-and-routing.py"
+        "scripts/testing/test-local-model-perf-and-routing.py",
+        "scripts/testing/test-web-research-lane.py"
       ],
       "needs": [
         "python3",
@@ -3008,6 +3016,7 @@
         "scripts/testing/test-security-audit-ladder.py",
         "scripts/testing/test-security-center-phase0.py",
         "scripts/testing/test-security-center-ui.py",
+        "scripts/testing/test-security-cve-rsi-gate.py",
         "scripts/testing/test-security-nix-closure-scan.py",
         "scripts/testing/test-security-settings-publisher.py",
         "scripts/testing/test-security-settings-route.py",
@@ -3090,6 +3099,7 @@
         "scripts/testing/test-wave4d-frontier.py",
         "scripts/testing/test-waveB1-os-kernel-mem.py",
         "scripts/testing/test-local-model-perf-and-routing.py",
+        "scripts/testing/test-web-research-lane.py",
         "scripts/testing/test-workflow-automation.py",
         "scripts/testing/test-workflow-blueprints.py",
         "scripts/testing/test-workflow-deviation-c1a.py",
@@ -3762,11 +3772,6 @@
       "reason": "fails on main (rc=1): AssertionError, tracked in backlog"
     },
     {
-      "script": "scripts/testing/test-auto-tool-select-skill-routes.py",
-      "class": "known-failing",
-      "reason": "fails on main (rc=1): AssertionError: auto-tool-select routes should expose /skills/list, tracked in backlog"
-    },
-    {
       "script": "scripts/testing/test-autonomous-capability-discovery.sh",
       "class": "live-service",
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: Hybrid capability-discovery probe failed (HTTP 000)"
@@ -3997,11 +4002,6 @@
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: FAILED (failures=4)"
     },
     {
-      "script": "scripts/testing/test-local-inference-throughput.py",
-      "class": "unstable",
-      "reason": "unstable: passed in the sandboxed run but failed/timed out in a later run (plain=(1, 2), serial=(0, 1)); host-dependent or load-sensitive, tracked in backlog"
-    },
-    {
       "script": "scripts/testing/test-local-subprocess-discipline-smoke.py",
       "class": "live-service",
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: Exception: [Errno 111] Connection refused"
@@ -4010,11 +4010,6 @@
       "script": "scripts/testing/test-model-catalog-freshness.py",
       "class": "sandbox-env",
       "reason": "host-only: asserts the active llama.cpp model file (profile model_path under /var/lib) exists; a CI runner has no local model weights"
-    },
-    {
-      "script": "scripts/testing/test-model-optimization-mcp-tools.py",
-      "class": "known-failing",
-      "reason": "fails on main (rc=1): AssertionError: MCP handlers should expose capture_training_example, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-model-optimization-runtime-integration.py",
@@ -4081,11 +4076,6 @@
       "reason": "fails on main (rc=1): AssertionError: parity plan missing PA-2, tracked in backlog"
     },
     {
-      "script": "scripts/testing/test-security-cve-rsi-gate.py",
-      "class": "known-failing",
-      "reason": "fails on main (rc=1): FAILED (failures=1), tracked in backlog"
-    },
-    {
       "script": "scripts/testing/test-switchboard-continue-context-window.sh",
       "class": "live-service",
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: [FAIL] switchboard /health unreachable at http://127.0.0.1:8085"
@@ -4104,11 +4094,6 @@
       "script": "scripts/testing/test-vector-similarity-search-perf.py",
       "class": "unstable",
       "reason": "unstable: passed in the sandboxed run but failed/timed out in a later run (plain=(124, 867), serial=(0, 57)); host-dependent or load-sensitive, tracked in backlog"
-    },
-    {
-      "script": "scripts/testing/test-web-research-lane.py",
-      "class": "unstable",
-      "reason": "flaky under the parallel group runner: 'same-host pacing delay should be applied once' (passes standalone)"
     },
     {
       "script": "scripts/testing/test-workflow-deviation-broker.py",
