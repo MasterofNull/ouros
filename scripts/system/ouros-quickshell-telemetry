@@ -1340,41 +1340,50 @@ def _read_network() -> dict[str, Any]:
     }
 
 
+_bt_cache: tuple[float, dict[str, Any]] | None = None
+
+
 def _read_bluetooth() -> dict[str, Any]:
-    rc, show_out = _run(["bluetoothctl", "show"], timeout=0.25)
-    if rc != 0 and not show_out:
-        return {"has_adapter": False, "powered": False, "connected_count": 0, "paired": []}
+    global _bt_cache
+    now = time.monotonic()
+    if _bt_cache and now < _bt_cache[0]:
+        return _bt_cache[1]
 
-    powered = bool(re.search(r"^\s*Powered:\s+yes\b", show_out, re.MULTILINE))
-    _, paired_out = _run(["bluetoothctl", "devices", "Paired"], timeout=0.25)
-    connected_macs: set[str] = set()
-    if powered:
-        _, conn_out = _run(["bluetoothctl", "devices", "Connected"], timeout=0.25)
-        for ln in conn_out.splitlines():
-            m = re.match(r"^Device\s+([0-9A-Fa-f:]{17})\s+", ln.strip())
-            if m:
-                connected_macs.add(m.group(1).upper())
+    try:
+        ttl = float(os.getenv("OUROS_BT_POLL_TTL_S", "15"))
+        if not 0 < ttl < float("inf"):
+            ttl = 15
+    except ValueError:
+        ttl = 15
 
-    paired: list[dict[str, Any]] = []
-    for ln in paired_out.splitlines():
-        m = re.match(r"^Device\s+([0-9A-Fa-f:]{17})\s+(.+)$", ln.strip())
-        if m:
-            mac, name = m.group(1), m.group(2).strip()
-            paired.append(
-                {
-                    "mac": mac,
-                    "name": name,
-                    "connected": mac.upper() in connected_macs,
-                }
-            )
-    paired.sort(key=lambda d: (not d["connected"], d["name"].lower()))
-    connected_count = sum(1 for d in paired if d["connected"])
-    return {
-        "has_adapter": True,
-        "powered": powered,
-        "connected_count": connected_count,
-        "paired": paired,
-    }
+    rc, output = _run([
+        "busctl", "--json=short", "call", "org.bluez", "/",
+        "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
+    ], timeout=0.5)
+    state = {"has_adapter": False, "powered": False, "connected_count": 0, "paired": []}
+    if rc == 0:
+        try:
+            adapters = []
+            paired = []
+            for interfaces in json.loads(output)["data"][0].values():
+                if "org.bluez.Adapter1" in interfaces:
+                    adapters.append(interfaces["org.bluez.Adapter1"]["Powered"]["data"])
+                device = interfaces.get("org.bluez.Device1", {})
+                if device.get("Paired", {}).get("data"):
+                    mac = device["Address"]["data"]
+                    paired.append({
+                        "mac": mac,
+                        "name": device.get("Name", {}).get("data") or mac,
+                        "connected": device.get("Connected", {}).get("data", False),
+                        "icon": device.get("Icon", {}).get("data", ""),
+                    })
+            paired.sort(key=lambda item: (not item["connected"], item["name"].lower()))
+            state.update(has_adapter=bool(adapters), powered=any(adapters), paired=paired,
+                         connected_count=sum(item["connected"] for item in paired))
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            pass
+    _bt_cache = (now + ttl, state)
+    return state
 
 
 def _read_audio() -> dict[str, Any]:
@@ -2510,7 +2519,7 @@ def collect_snapshot() -> dict[str, Any]:
         future_map = {name: pool.submit(fn) for name, fn in probes.items()}
         for name, fut in future_map.items():
             try:
-                results[name] = fut.result(timeout=0.35)
+                results[name] = fut.result(timeout=0.55 if name == "bluetooth" else 0.35)
             except Exception:
                 results[name] = {}
     return results
