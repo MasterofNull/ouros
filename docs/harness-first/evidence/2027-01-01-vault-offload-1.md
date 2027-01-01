@@ -16,6 +16,11 @@ Session codex-20270101-150249-wg5bng checked direct redaction and decompressed a
 - `python3 scripts/testing/test-ouros-vault-offload.py` exited 0 with `PASS vault offload`.
 - `python3 scripts/governance/ouros-preflight --json` exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
 
+Session codex-20270101-151048-cg665g verified nested worktree preservation, rejection of an uncommitted archive and preservation of numeric token counts.
+
+- `python3 scripts/testing/test-ouros-vault-offload.py` exited 0 with `PASS vault offload`.
+- `python3 scripts/governance/ouros-preflight --json` exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
+
 ## Rollback Plan
 Revert the slice and retain the private vault.
 

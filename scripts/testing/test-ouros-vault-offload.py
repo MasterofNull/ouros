@@ -66,12 +66,17 @@ authorization: Token TOKEN_VALUE
             expected = "{" + mark + (', "ok": true}' if '"ok"' in secret else "}")
         assert scrub(secret) == expected, secret
     source.write_text(source.read_text() + "\n" + "\n".join(secrets))
+    assert scrub("max_tokens: 4096") == "max_tokens: 4096"
     cmd = [CLI, "offload", "--vault-dir", vault, "--source", source]
     assert "Secret detected" in run(*cmd, "--apply", fail=True)
     run(*cmd, "--redact")
     assert not list(vault.glob("*.zst"))
     run("git", "-C", vault, "add", ".")
     run("git", "-C", vault, "commit", "-m", "Initialize")
+    leftover = vault / run(*cmd, "--redact").strip()
+    leftover.write_bytes(b"partial")
+    run(*cmd, "--redact", "--apply", fail=True)
+    leftover.rename(root / "partial")
     hook = vault / ".git/hooks/pre-commit"
     hook.write_text("#!/bin/sh\nexit 1\n")
     hook.chmod(0o700)
@@ -115,6 +120,8 @@ authorization: Token TOKEN_VALUE
     assert not (root / "clean").exists()
     assert (root / "dirty").exists() and (root / "kept").exists()
     run("git", "-C", vault, "worktree", "add", "--detach", root / "selected")
-    run(*selected, "--apply")
+    nested = root / "selected/nested"
+    nested.mkdir()
+    run(CLI, "gc-worktrees", "--repo", nested, "--apply")
     assert (root / "selected").exists()
 print("PASS vault offload")

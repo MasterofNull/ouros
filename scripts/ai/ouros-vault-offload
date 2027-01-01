@@ -19,7 +19,7 @@ PATTERNS = [
     r"-----BEGIN [A-Z0-9 _-]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 _-]*PRIVATE KEY-----|\Z)",
     r'"Authorization"\s*:\s*"(?:[^"\\]|\\.)*"',
     r"""["']?Authorization["']?[ \t]*:[^\r\n]+""",
-    rf"""(?<![\w-])(?:--{KEY}[ \t]+|["']?{KEY}(?:\\?["'])?[ \t]*[:=][ \t]*){VALUE}""",
+    rf"""(?<![\w-])(?!(?:["']?)(?:max|input|output|total|prompt|completion)_tokens["']?[ \t]*[:=][ \t]*[0-9]+(?=$|\s|[,}}\]]))(?:--{KEY}[ \t]+|["']?{KEY}(?:\\?["'])?[ \t]*[:=][ \t]*){VALUE}""",
     r"\b(?:github_pat_[\w-]+|gh[pousr]_[\w-]+|sk-[\w-]+|(?:AKIA|ASIA)[A-Z0-9]{16})\b",
 ]
 
@@ -52,14 +52,14 @@ def main():
     mode.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.command == "gc-worktrees":
-        git(args.repo, "rev-parse", "--show-toplevel")
+        repo_top = Path(git(args.repo, "rev-parse", "--show-toplevel")).resolve()
         records = git(args.repo, "worktree", "list", "--porcelain", "-z").split("\0\0")
         for record in records[1:]:
             fields = record.split("\0")
             if "detached" not in fields or any(f.startswith(("locked", "prunable")) for f in fields):
                 continue
             path = Path(fields[0][9:])
-            if path.resolve() == args.repo.resolve():
+            if path.resolve() == repo_top:
                 continue
             if (path / ".keep").exists() or "keep" in path.name.lower():
                 continue
@@ -102,7 +102,13 @@ def main():
     archive = root / (digest + ".zst")
     index = root / "INDEX.jsonl"
     print(archive.name)
-    if not args.apply or archive.exists():
+    if not args.apply:
+        return
+    if archive.exists():
+        git(root, "ls-files", "--error-unmatch", archive.name)
+        git(root, "cat-file", "-e", f"HEAD:{archive.name}")
+        if git(root, "status", "--porcelain", "--", archive.name, index.name):
+            sys.exit("Commit pending vault changes first")
         return
     if index.is_symlink() or not index.is_file():
         sys.exit("Initialize vault first")
@@ -120,7 +126,7 @@ def main():
             print(json.dumps({"archive": archive.name, "sha256": digest}), file=output)
         git(root, "add", "--", index.name, archive.name)
         git(root, "commit", "-m", "Archive memory snapshot", "--", index.name, archive.name)
-    except (OSError, subprocess.CalledProcessError, UnicodeError):
+    except BaseException:
         index.write_bytes(original)
         archive.unlink()
         if has_head:
