@@ -44,7 +44,22 @@ bash scripts/governance/tier0.d/check-activation-manifest.sh
 [activation-manifest]   unfinished: aq-decide offline retraining timer (aqDecide.train.timer)
 [activation-manifest] 58 entries, 0 fail, 0 warn
 exit 0
-
+bash scripts/testing/check-harness-first-static-gates.sh
+==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-124335-mps39c/scripts/testing/check-harness-first-runbook.sh
+PASS: harness-first runbook contract validated
+==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-124335-mps39c/scripts/testing/check-harness-first-evidence-template.sh
+PASS: harness-first evidence template contract validated
+==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-124335-mps39c/scripts/testing/check-harness-first-pr-evidence-gate.sh
+PASS: no high-impact path changes; evidence file not required
+PASS: harness-first static gates complete
+exit 0
+bash scripts/governance/check-script-header-standards.sh --changed --base origin/main --head HEAD
+[script-header] PASS: header standards validated (1 files checked).
+exit 0
+bash scripts/governance/tier0.d/check-contracts.sh --ci
+[tier0.d/check-contracts] PASS: contracts (29 decisions, 2 endpoints, 9 tools, 349 exceptions; base ratchet applied)
+[tier0.d/check-contracts] PASS: boundaries (1579 files scanned, 709 calls within the dated baseline, 0 new violations)
+exit 0
 ```
 
 ## Rollback Plan
