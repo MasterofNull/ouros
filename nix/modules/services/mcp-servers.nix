@@ -2062,12 +2062,12 @@ in {
           // {
             Type = "simple";
             User = svcUser;
-            # aq-health-spider is a Python script; explicit interpreter bypasses the
+            # ouros-health-spider is a Python script; explicit interpreter bypasses the
             # noexec bind-mount ProtectHome="read-only" places on /home.
             # Script from repoSource (Nix store copy) — world-readable, in ReadOnlyPaths.
             ExecStart = lib.escapeShellArgs [
               "${pkgs.python3}/bin/python3"
-              "${toString repoSource}/scripts/ai/aq-health-spider"
+              "${toString repoSource}/scripts/ai/ouros-health-spider"
               "--interval"
               "900"
             ];
