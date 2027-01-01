@@ -163,8 +163,13 @@ async def get_aggregate_health():
 # In-process TTL cache + background-runner state (same pattern as aistack.py fetchQaStatus fix)
 _layered_cache: Dict[str, Any] = {"result": None, "expires_at": 0.0}
 _layered_running: bool = False
+_LAYERED_FAILURE_CACHE_TTL = 20.0
 _LAYERED_CACHE_TTL = 900  # 15 min — aq-qa takes 300-600s on Renoir APU (includes aq-report Qwen inference)
 _LAYERED_BACKGROUND_ENABLED = os.getenv("DASHBOARD_AQ_QA_BACKGROUND", "1").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _layered_ttl(data: Dict[str, Any]) -> float:
+    return _LAYERED_FAILURE_CACHE_TTL if data.get("failed", 0) > 0 else _LAYERED_CACHE_TTL
 
 
 async def _run_aq_qa_layered() -> Dict[str, Any]:
@@ -178,7 +183,7 @@ async def _run_aq_qa_layered_background() -> None:
     try:
         data = await _run_aq_qa_layered()
         _layered_cache["result"] = data
-        _layered_cache["expires_at"] = time.monotonic() + _LAYERED_CACHE_TTL
+        _layered_cache["expires_at"] = time.monotonic() + _layered_ttl(data)
         logger.info("OSI layer health cache populated: %s passed, %s failed",
                     data.get("passed", "?"), data.get("failed", "?"))
     except Exception as exc:
@@ -206,7 +211,7 @@ def _load_persisted_qa_results() -> Optional[Dict[str, Any]]:
 
 
 @router.get("/layered")
-async def get_layered_health():
+async def get_layered_health(refresh: bool = False):
     """
     OSI Layer Health — returns aq-qa phase-0 results grouped by layer.
     Non-blocking: returns {pending:true} on cold cache while background task runs.
@@ -232,27 +237,31 @@ async def get_layered_health():
     # Host QA is the source of truth and prevents sandboxed execution failures
     # (such as AppArmor DAC/confinement limits) from poisoning the dashboard card.
     persisted = _load_persisted_qa_results()
+    if refresh and not _layered_running:
+        _layered_running = True
+        asyncio.create_task(_run_aq_qa_layered_background())
     if persisted:
+        ttl = _layered_ttl(persisted)
         _layered_cache["result"] = persisted
-        _layered_cache["expires_at"] = now + _LAYERED_CACHE_TTL
+        _layered_cache["expires_at"] = now + ttl
         result = dict(persisted)
         result["cached"] = True
-        result["pending"] = False
-        result["cache_expires_in_s"] = int(_LAYERED_CACHE_TTL)
+        result["pending"] = refresh
+        result["cache_expires_in_s"] = int(ttl)
         return result
 
     # Cache hit for existing in-memory result
     if _layered_cache["result"] is not None and now < _layered_cache["expires_at"]:
         result = dict(_layered_cache["result"])
         result["cached"] = True
-        result["pending"] = False
+        result["pending"] = refresh
         result["cache_expires_in_s"] = int(_layered_cache["expires_at"] - now)
         return result
 
     # Cold cache — return a cheap pending response by default. aq-qa phase 0 is
     # heavy on this host and includes report-backed checks unless explicitly
     # disabled by the caller. Frequent dashboard polling must not spawn it.
-    if not _LAYERED_BACKGROUND_ENABLED:
+    if not refresh and not _LAYERED_BACKGROUND_ENABLED:
         return {
             "phase": "0",
             "pending": True,
