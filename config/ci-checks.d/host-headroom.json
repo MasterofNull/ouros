@@ -1,0 +1,17 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-host-headroom-nix.py"
+      ],
+      "paths": [
+        "nix/modules/core/base.nix",
+        "nix/modules/roles/ai-stack.nix",
+        "nix/modules/services/command-center-dashboard.nix",
+        "nix/modules/services/litellm.nix",
+        "nix/modules/services/mcp-servers.nix",
+        "scripts/testing/test-host-headroom-nix.py"
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-service-sprawl-guard.py",
+        "scripts/governance/ouros-service-audit",
+        "config/service-topology-budget.json",
+        "scripts/governance/tier0.d/check-service-sprawl-guard.sh"
+      ],
+      "tests": [
+        "scripts/testing/test-service-sprawl-guard.py"
+      ]
+    }
+  }
+}
