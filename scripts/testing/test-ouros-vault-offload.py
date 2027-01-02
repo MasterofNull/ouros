@@ -71,6 +71,7 @@ authorization: Token TOKEN_VALUE
     for value in [
         'password := "hunter2"', "password: str = 'hunter2'", '"password" => "hunter2"',
         'password = correct horse battery',
+        "**password**: SYNTH1", "*password*: SYNTH1", "__password__: SYNTH1", "~~password~~: SYNTH1",
     ]:
         assert scrub(value + "\nkeep") == mark + "\nkeep"
     for value in ['{"secrets": ["alpha1", "bravo2"]}', '{"api_key": {"value": "zulu9"}}']:
