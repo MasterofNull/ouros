@@ -7,6 +7,7 @@ import os
 import re
 import runpy
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -29,8 +30,19 @@ def subprocess_env(root: Path) -> dict[str, str]:
 
 
 def run(root: Path, *args: str, timeout: float = 20.0) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=root, env=subprocess_env(root),
-                          check=False, capture_output=True, text=True, timeout=timeout)
+    with subprocess.Popen(args, cwd=root, env=subprocess_env(root), start_new_session=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except BaseException:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            finally:
+                proc.wait()
+            raise
+        return subprocess.CompletedProcess(args, proc.returncode, stdout, stderr)
 
 
 def utcp_exporter(system: Path) -> Path | None:
