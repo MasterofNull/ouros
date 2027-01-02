@@ -1,0 +1,16 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/deploy/ouros-backup-verify",
+        "scripts/deploy/ouros-deploy",
+        "scripts/deploy/ouros-hw-profile",
+        "scripts/deploy/ouros-install-remote",
+        "scripts/testing/test-consol-deploy.py"
+      ],
+      "tests": [
+        "scripts/testing/test-consol-deploy.py"
+      ]
+    }
+  }
+}

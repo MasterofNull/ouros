@@ -1,0 +1,89 @@
+{
+  "plan": {
+    "id": "ouros-memory-vault-slim",
+    "title": "Memory vault, slim deployment and System Atlas",
+    "prd_ref": "docs/harness-first/evidence/2027-01-01-pm-tracker-sync-1.md",
+    "owner": "hyperd",
+    "goal": "Memory vault, slim deployment and System Atlas",
+    "success_criteria": [
+      "Verify recovery, redaction and safe worktree collection",
+      "Exercise both triggers and verify preservation of active work",
+      "Verify archive recovery and reduced source size",
+      "Verify refreshed entries and links in both directions"
+    ]
+  },
+  "phases": [
+    {
+      "id": "phase-1-delivery",
+      "name": "Memory vault, slim deployment and System Atlas",
+      "goal": "Memory vault, slim deployment and System Atlas",
+      "order": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "VAULT-OFFLOAD-1",
+      "name": "Vault offload",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Provide templates/memory-vault/, ouros-vault-offload with --redact and gc-worktrees, and mySystem.memoryVault.* options",
+      "validation_goal": "Verify recovery, redaction and safe worktree collection",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "VAULT-OFFLOAD-1"
+        ]
+      }
+    },
+    {
+      "id": "VAULT-OFFLOAD-2",
+      "name": "Scheduled maintenance",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Add weekly user systemd timer and post-merge branch and worktree GC hook",
+      "validation_goal": "Exercise both triggers and verify preservation of active work",
+      "deps": [
+        "VAULT-OFFLOAD-1"
+      ],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "VAULT-OFFLOAD-2"
+        ]
+      }
+    },
+    {
+      "id": "SLIM-DEPLOY-1",
+      "name": "Slim source closure",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Retire vault-verified historical archives from public ouros and slim the Nix flake source closure",
+      "validation_goal": "Verify archive recovery and reduced source size",
+      "deps": [
+        "VAULT-OFFLOAD-1"
+      ],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "SLIM-DEPLOY-1"
+        ]
+      }
+    },
+    {
+      "id": "ATLAS-UA-BRIDGE-1",
+      "name": "Atlas integration",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Refresh .understand-anything graph and wiki and cross-link SYSTEM-ATLAS-1",
+      "validation_goal": "Verify refreshed entries and links in both directions",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "ATLAS-UA-BRIDGE-1"
+        ]
+      }
+    }
+  ]
+}

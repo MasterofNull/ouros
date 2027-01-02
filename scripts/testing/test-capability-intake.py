@@ -256,6 +256,7 @@ def test_registry_schema() -> None:
     ids = [candidate["id"] for candidate in candidates]
     assert len(ids) == len(set(ids)), "candidate IDs must be unique"
     assert set(ids) == {
+        "data-brokers-list", "data-broker-opt-out-skill",
         "playwright-mcp", "semgrep-mcp", "github-mcp-readonly", "osv-scanner",
         "trivy", "syft-grype", "mcp-admission-controller", "observability-query-skill",
         "nixos-specialist-tool-pack", "code-intelligence-graph-layer", "t3mp3st",

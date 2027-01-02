@@ -22,6 +22,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts/governance/lib"))
+from ci_checks_loader import load_merged_ci_checks
 from clean_git_env import clean_git_env  # noqa: E402
 
 TIMEOUT = int(os.environ.get("AQ_TEST_GROUP_TIMEOUT", "120"))
@@ -147,7 +148,7 @@ def main(argv) -> int:
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 2
-    manifest = json.load(open(os.environ.get("CI_CHECKS_MANIFEST", REPO / "config/ci-checks.json")))
+    manifest = load_merged_ci_checks(os.environ.get("CI_CHECKS_MANIFEST", REPO / "config/ci-checks.json"))
     entry = next((c for c in manifest["checks"] if c["id"] == argv[0]), None)
     if entry is None or not entry.get("tests"):
         print(f"FAIL: no check '{argv[0]}' with a tests list", file=sys.stderr)
