@@ -2355,7 +2355,11 @@ in {
           #include <tunables/global>
           # Phase 12.1.1 — llama-cpp inference server confinement
           # Bind both by executable path and systemd's explicit profile name.
-          profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server {
+          profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server flags=(attach_disconnected) {
+            deny /etc/passwd r,
+            deny /run/nscd/socket r,
+            deny / r,
+            deny /dev/tty rw,
             #include <abstractions/base>
 
             # --- Nix store access (executables, libraries, shared data) ------

@@ -273,7 +273,7 @@ nslookup ai-coordinator.local
 ## Next Steps
 
 1. **Explore the Dashboard**: Spend 5 minutes clicking around to familiarize yourself
-2. **Generate a Report**: Run `aq-report` to see your first performance report
+2. **Generate a Report**: Run `ouros-report` to see your first performance report. Run `ouros-alerts` to review current alerts
 3. **Monitor Your First Workflow**: Run a workflow and watch it complete
 4. **Read Advanced Guides**: See `docs/user-guides/` for deeper topics
 
