@@ -3706,6 +3706,7 @@ in {
 
   # Same value for GUI terminals and user units (environment.d), not only login shells.
   systemd.user.sessionVariables = {
+    CLAUDE_CODE_TMPDIR = claudeCodeTmpDir;
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
     DISABLE_TELEMETRY = "1";
     DISABLE_ERROR_REPORTING = "1";

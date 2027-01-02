@@ -31,7 +31,7 @@ Alejandra reported “Your code complies with the Alejandra style.” Bash synta
 OK
 .....
 ----------------------------------------------------------------------
-Ran 5 tests in 0.953s
+Ran 6 tests in 0.636s
 
 OK
 ```
@@ -46,7 +46,7 @@ Restore the four edited files from the baseline and archive the new test, regist
 
 Setting `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` disables Claude Remote Control and feature-flag evaluation.
 
-The delegate test exercised the real volume CLI with 4 and 1,048,576 prompt bytes against one output byte. Only the larger transfer emitted a structured warning. The audit counts prompt text and combined stdout and stderr after completion. It cannot prevent an upload already sent. Live enforcement and session activation remain unverified.
+The wait audit helper and background worker emitted structured warnings for 40,960 prompt bytes against one output byte. The ratio threshold is 32,768 bytes. The TMPDIR check printed `PASS test-claude-tmpdir-durable`. The audit counts prompt text and combined stdout and stderr after completion. It cannot prevent an upload already sent. Live enforcement and session activation remain unverified.
 
 ## Hint Feedback
 
