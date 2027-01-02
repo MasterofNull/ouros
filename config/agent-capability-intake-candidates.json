@@ -1184,6 +1184,90 @@
       ],
       "activation_notes": "Separate approval required for any execution or access.",
       "update_plan": "manual review-by: 2027-03-31 assess Arti Tor client source and sandbox requirements"
+    },
+    {
+      "id": "data-brokers-list",
+      "name": "data-brokers-list",
+      "category": "security-workflow-reference",
+      "source_url": "https://github.com/cvs0/data-brokers-list",
+      "pinned_version": "2645c7235cef66eaf83e3dd6964ea51c9ceae0ab",
+      "maturity": "third-party-reference",
+      "priority": "high",
+      "state": "enabled",
+      "review_status": "accepted-with-mitigations",
+      "install": {
+        "type": "local-skill",
+        "command": "scripts/security/ouros-privacy-optout",
+        "args": [
+          "list"
+        ]
+      },
+      "tool_allowlist": [
+        "privacy_optout_list",
+        "privacy_optout_draft",
+        "privacy_optout_track",
+        "privacy_optout_status"
+      ],
+      "permissions": {
+        "network": false,
+        "filesystem": "workspace-read",
+        "writes": "reports-only",
+        "secrets": false
+      },
+      "update_plan": "manual review-by: 2027-03-31 re-check upstream HEAD, diff against pinned commit, re-run aq-capability-intake",
+      "value": "Offline owner opt-out preparation",
+      "risks": [
+        "prompt-injection",
+        "log-sensitive-data"
+      ],
+      "mitigations": [
+        "Static CSV only. Never execute upstream scripts. Isolate untrusted text.",
+        "User-only CAPTCHA. Require confirmation before external action.",
+        "PII stays local at ~/.local/state/ouros/privacy-optout/ with mode 0600. Exclude git, AIDB, MemoryBroker and PULSE.log."
+      ],
+      "activation_notes": "Only the native offline CLI is enabled."
+    },
+    {
+      "id": "data-broker-opt-out-skill",
+      "name": "data-broker-opt-out-skill",
+      "category": "security-workflow-reference",
+      "source_url": "https://github.com/ghostayame/data-broker-opt-out-skill",
+      "pinned_version": "49c5d88bd4df0e4bacc684add8b2eced01d14f06",
+      "maturity": "third-party-reference",
+      "priority": "high",
+      "state": "enabled",
+      "review_status": "accepted-with-mitigations",
+      "install": {
+        "type": "local-skill",
+        "command": "scripts/security/ouros-privacy-optout",
+        "args": [
+          "list"
+        ]
+      },
+      "tool_allowlist": [
+        "privacy_optout_list",
+        "privacy_optout_draft",
+        "privacy_optout_track",
+        "privacy_optout_status"
+      ],
+      "permissions": {
+        "network": false,
+        "filesystem": "workspace-read",
+        "writes": "reports-only",
+        "secrets": false
+      },
+      "update_plan": "manual review-by: 2027-03-31 re-check upstream HEAD, diff against pinned commit, re-run aq-capability-intake",
+      "value": "Offline owner opt-out preparation",
+      "risks": [
+        "prompt-injection",
+        "log-sensitive-data"
+      ],
+      "mitigations": [
+        "Static CSV only. Never execute upstream scripts. Isolate untrusted text.",
+        "User-only CAPTCHA. Require confirmation before external action.",
+        "PII stays local at ~/.local/state/ouros/privacy-optout/ with mode 0600. Exclude git, AIDB, MemoryBroker and PULSE.log."
+      ],
+      "activation_notes": "Only the native offline CLI is enabled."
     }
   ]
 }
