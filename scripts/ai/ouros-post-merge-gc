@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+import argparse
+import os
+from pathlib import Path
+import subprocess
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", repo, *args])
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    repo = Path(os.fsdecode(git(args.repo, "rev-parse", "--show-toplevel").rstrip(b"\n"))).resolve()
+    records = git(repo, "worktree", "list", "--porcelain", "-z").split(b"\0\0")
+    branches = git(repo, "for-each-ref", "--merged=HEAD",
+                   "--format=%(refname:lstrip=2)", "refs/heads/delegate/")
+    for branch in branches.splitlines():
+        if any(b"branch refs/heads/" + branch in record.split(b"\0") for record in records):
+            continue
+        if args.apply:
+            git(repo, "branch", "-d", "--", branch)
+        print("removed" if args.apply else "would remove", os.fsdecode(branch))
+
+    for record in records[1:]:
+        fields = record.split(b"\0")
+        if b"detached" not in fields or any(f.startswith((b"locked", b"prunable")) for f in fields):
+            continue
+        path = Path(os.fsdecode(fields[0].removeprefix(b"worktree "))).resolve()
+        if not path.exists() or path == repo or path in Path.cwd().parents or path == Path.cwd():
+            continue
+        if os.path.lexists(path / ".keep"):
+            continue
+        if git(path, "status", "--porcelain", "--untracked-files=all", "--ignored"):
+            continue
+        head = git(path, "rev-parse", "HEAD").strip()
+        if b"HEAD " + head not in fields:
+            continue
+        result = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", head, "HEAD"])
+        if result.returncode == 1:
+            continue
+        result.check_returncode()
+        if args.apply:
+            git(repo, "worktree", "remove", "--", path)
+        print("removed" if args.apply else "would remove", path)
+
+
+if __name__ == "__main__":
+    main()

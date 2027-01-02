@@ -12,6 +12,18 @@
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-merge-train" <<EOF
+      #! ${pkgs.runtimeShell}
+      export PATH="${lib.makeBinPath [pkgs.gh pkgs.git]}:\$PATH"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/governance/ouros-merge-train} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-merge-train"
+      cat > "$out/bin/ouros-preflight" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="${lib.makeBinPath [pkgs.python3 pkgs.git pkgs.bash]}:\$PATH"
+      exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
+      EOF
+      chmod +x "$out/bin/ouros-preflight"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
@@ -68,7 +80,9 @@
       install -m 0755 ${../../../scripts/security/ouros-web-api-hardening-check} "$out/bin/ouros-web-api-hardening-check"
       install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"
       install -m 0755 ${../../../scripts/security/ouros-defensive-commons-export} "$out/bin/ouros-defensive-commons-export"
-      patchShebangs "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
+      install -m 0755 ${../../../scripts/ai/ouros-checkpoint} "$out/bin/ouros-checkpoint"
+      install -m 0755 ${../../../scripts/ai/ouros-recovery-owner} "$out/bin/ouros-recovery-owner"
+      patchShebangs "$out/bin/ouros-recovery-owner" "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
         "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
         "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" \
         "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
@@ -224,10 +238,37 @@
       patchShebangs "$out/bin" "$out/share/ouros/scripts"
     '';
   };
+  ourosParityAliases = pkgs.runCommand "ouros-cli-parity-aliases" {} ''
+    mkdir -p "$out/bin"
+    for name in \
+      activation-sign agent-send autonomous-improve autoresearch \
+      cache-prewarm cache-warm capability-catalog-append capability-gap \
+      capability-patch-apply capability-patch-prep capability-plan capability-promote \
+      capability-remediate capability-stub chat collaborate \
+      commit-agent commit-facts container-run context-bootstrap \
+      context-card context-manage crowdsec-decision-delete federated-learning \
+      feedback-loop gap-auto-remediate gap-import gaps \
+      git-status-agent index insights integrity-scan \
+      introspection-validate llama-debug llama-set-active-model llm-monitor \
+      local-surface-scan maint-brief memory meta-optimize \
+      mine network-policy nft-dashboard operational-perspective \
+      optimizer patterns prime prompt-eval \
+      prsi-review rag-prewarm rate report-agent \
+      runtime runtime-act runtime-diagnose runtime-plan \
+      runtime-remediate session-zero skill-suggest slice-helper \
+      system-act system-state tempest throttler \
+      top tui-dashboard workflow \
+    ; do
+      wrapper="$out/bin/ouros-$name"
+      printf '#!/bin/sh\nexec /run/current-system/sw/bin/aq-%s "$@"\n' "$name" > "$wrapper"
+      chmod 0755 "$wrapper"
+    done
+  '';
 in {
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [
       ourosCliPkg
+      ourosParityAliases
       pkgs.brightnessctl
       pkgs.nvd
       pkgs.nix-output-monitor
@@ -237,6 +278,7 @@ in {
 
     systemd.tmpfiles.rules = [
       "d /var/lib/ai-stack/flush 0750 ${config.mySystem.primaryUser} root -"
+      "z /var/lib/ai-stack/flush/latest.json 0644 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ouros-boot-verify 0750 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ai-stack/autonomy 0755 root root -"
       "d /var/lib/ai-stack/races 0755 root root -"

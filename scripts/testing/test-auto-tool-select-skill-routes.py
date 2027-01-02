@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HANDLERS = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "auto_tool_select_handlers.py"
+HANDLERS = ROOT / "ai-stack" / "mcp-servers" / "hybrid-coordinator" / "extensions" / "auto_tool_select_handlers.py"
 
 
 def assert_true(condition: bool, message: str) -> None:

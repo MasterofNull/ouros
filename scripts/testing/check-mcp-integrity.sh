@@ -21,7 +21,7 @@ if [[ ! -f "$BASELINE_FILE" ]]; then
   alert_file="$ALERT_DIR/mcp-integrity-baseline-missing.json"
   printf '{"timestamp":"%s","alert":"mcp_integrity_baseline_missing","baseline_file":"%s"}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BASELINE_FILE" > "$alert_file" 2>/dev/null || true
-  echo "[mcp-integrity] ERROR: no baseline at $BASELINE_FILE - integrity NOT verified (run scripts/security/update-mcp-integrity-baseline.sh as root once)" >&2
+  echo "[mcp-integrity] ERROR: no baseline at $BASELINE_FILE - integrity NOT verified" >&2
   exit 2
 fi
 
@@ -54,7 +54,7 @@ if [[ "${#changed_files[@]}" -eq 0 && "${#missing_files[@]}" -eq 0 ]]; then
     alert_file="$ALERT_DIR/mcp-integrity-baseline-invalid.json"
     printf '{"timestamp":"%s","alert":"mcp_integrity_baseline_invalid","baseline_file":"%s","verified":%s,"malformed":%s}\n' \
       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BASELINE_FILE" "$verified" "$malformed" > "$alert_file" 2>/dev/null || true
-    echo "[mcp-integrity] ERROR: baseline $BASELINE_FILE is empty or malformed (verified=$verified malformed=$malformed) - integrity NOT verified (regenerate with scripts/security/update-mcp-integrity-baseline.sh as root)" >&2
+    echo "[mcp-integrity] ERROR: baseline $BASELINE_FILE is empty or malformed (verified=$verified malformed=$malformed) - integrity NOT verified" >&2
     exit 2
   fi
   state_dir="${STATE_DIRECTORY:-${ALERT_DIR%/*}}"
@@ -89,6 +89,6 @@ EOF
 echo "[mcp-integrity] ALERT: ${#changed_files[@]} changed, ${#missing_files[@]} missing — wrote $alert_file" >&2
 if command -v notify-send &>/dev/null; then
   notify-send -u critical "AI Stack Integrity Alert" \
-    "${#changed_files[@]} MCP source files changed, ${#missing_files[@]} missing"
+    "${#changed_files[@]} MCP source files changed, ${#missing_files[@]} missing" || true
 fi
 exit 1

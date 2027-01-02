@@ -1,0 +1,5 @@
+{
+  "classification": "durable_plan",
+  "tracking_route": "tracker.json",
+  "evidence": "tracker.json declares plan.id=ouros-memory-vault-slim with 4 items and goal: Memory vault, slim deployment and System Atlas"
+}
