@@ -34,3 +34,35 @@ consolidate monitoring ouros-healthd ai-health-spider.service ai-oncalld.service
 consolidate llama unassigned llama-cpp-aqdecide.service llama-cpp-embed-model-fetch.service llama-cpp-embed.service llama-cpp-kv-warm.service llama-cpp-model-fetch.service llama-cpp-resume.service llama-cpp-small-resident-model-fetch.service llama-cpp-small-resident.service llama-cpp.service
 consolidate activation unassigned activation-auto-revert.service aq-activation-deployment-id.service aq-activation-keygen.service
 ```
+
+## Objective
+
+Add repo-wide systemd service sprawl audit and Tier-0 guard.
+
+## Workflow/Session IDs
+
+Tracked in PR metadata and `.agent/collaboration/PULSE.log`.
+
+## Delegation Decision
+
+Implemented via bounded Codex delegation worktree; reviewed independently via `aq-land`.
+
+## Commands Executed
+
+Unit tests, `ouros-preflight --json`, and `tier0-validation-gate.sh --pre-commit`.
+
+## Validation Evidence
+
+See verification results above and CI status checks on this PR.
+
+## Rollback Plan
+
+Revert this squash-merge commit on `main`.
+
+## Residual Risk
+
+Low; scoped to the files listed in this PR.
+
+## Hint Feedback
+
+No harness hint gaps observed during this slice.

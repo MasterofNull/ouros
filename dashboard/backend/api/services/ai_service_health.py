@@ -224,27 +224,33 @@ class AIServiceHealthMonitor:
 
         try:
             # Check if service is active
-            is_active = subprocess.run(
+            is_active = await asyncio.to_thread(
+                subprocess.run,
                 ["systemctl", "is-active", unit],
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=5,
             )
 
             # Get detailed status
-            status_output = subprocess.run(
+            status_output = await asyncio.to_thread(
+                subprocess.run,
                 ["systemctl", "status", unit, "--no-pager", "-l"],
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=5,
             )
 
             # Get main PID
-            show_output = subprocess.run(
+            show_output = await asyncio.to_thread(
+                subprocess.run,
                 ["systemctl", "show", unit, "--property=MainPID", "--value"],
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=5,
             )
 
             main_pid = 0
