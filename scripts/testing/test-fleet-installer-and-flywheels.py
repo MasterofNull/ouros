@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-INSTALL_CLI = REPO_ROOT / "scripts" / "deploy" / "aq-install-remote"
+INSTALL_CLI = REPO_ROOT / "scripts" / "deploy" / "ouros-install-remote"
 FLYWHEELS_CLI = REPO_ROOT / "scripts" / "ai" / "ouros-flywheels"
 AUTONOMY_CLI = REPO_ROOT / "scripts" / "ai" / "aq-autonomy"
 FLEET_MODULE = REPO_ROOT / "nix" / "modules" / "services" / "fleet-gitops.nix"
@@ -71,7 +71,7 @@ class TestFleetInstallerAndFlywheels(unittest.TestCase):
         self.assertIn("./fleet-gitops.nix", SERVICES_DEFAULT.read_text(encoding="utf-8"))
 
         cli_text = CLI_MODULE.read_text(encoding="utf-8")
-        self.assertIn("scripts/deploy/aq-install-remote", cli_text)
+        self.assertIn("scripts/deploy/ouros-install-remote", cli_text)
         self.assertIn('$out/bin/aq-install-remote', cli_text)
         self.assertIn("scripts/ai/ouros-flywheels", cli_text)
         self.assertIn('$out/bin/aq-flywheels', cli_text)
