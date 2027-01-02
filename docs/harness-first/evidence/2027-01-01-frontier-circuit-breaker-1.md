@@ -26,9 +26,9 @@ Pre-commit outputs
 
 ```text
 $ python3 scripts/testing/test-rsi-circuit-breaker.py
-.......
+........
 ----------------------------------------------------------------------
-Ran 7 tests in 0.216s
+Ran 8 tests in 0.102s
 
 OK
 Exit 0
