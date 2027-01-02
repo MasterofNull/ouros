@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 try:  # aq-usage-hook
     import importlib.util as _aqu, os as _aqo
-    _aqs = _aqu.spec_from_file_location("aq_usage", _aqo.path.join(_aqo.path.dirname(_aqo.path.realpath(__file__)), "lib", "aq_usage.py"))
+    _aqs = _aqu.spec_from_file_location("aq_usage", _aqo.path.join(_aqo.path.dirname(_aqo.path.realpath(__file__)), "lib", "aq_usage.py"))  # contract: D20
     _aqm = _aqu.module_from_spec(_aqs); _aqs.loader.exec_module(_aqm); _aqm.record(__file__, __name__)
 except Exception:
     pass
 import argparse
 import json
+import os
 import signal
 from pathlib import Path
 from urllib.parse import urlencode
@@ -44,7 +45,8 @@ def main():
     parser.add_argument("--slice", required=True)
     parser.add_argument("--error", required=True)
     parser.add_argument("--ledger", type=Path)
-    parser.add_argument("--memory-url", default="http://127.0.0.1:8003")
+    default_memory_url = os.getenv("HYBRID_COORDINATOR_URL") or os.getenv("HYBRID_URL") or f"http://127.0.0.1:{os.getenv('HYBRID_PORT', '8003')}"  # contract: coordinator-http
+    parser.add_argument("--memory-url", default=default_memory_url)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
@@ -55,7 +57,7 @@ def main():
     signal.signal(signal.SIGALRM, expire)
     signal.setitimer(signal.ITIMER_REAL, 2.5)
     try:
-        if not args.offline:
+        if not args.offline and args.memory_url:
             try:
                 hits = memory(args)
             except (OSError, ValueError, RecursionError):
