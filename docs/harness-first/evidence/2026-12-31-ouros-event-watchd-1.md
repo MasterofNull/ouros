@@ -27,7 +27,7 @@ $ python3 scripts/testing/test-ouros-event-watchd.py
 .......self-test passed
 ...
 ----------------------------------------------------------------------
-Ran 10 tests in 0.492s
+Ran 10 tests in 1.224s
 
 OK
 exit 0
@@ -42,7 +42,7 @@ exit 0
 
 ## Verification
 
-The tests exercise JSON severity counts, equal-count canary replacements, tarpit connections, ban increases and independent forwarding cursors. Nix checks cover module syntax and configuration strings. The hourly unit uses ai-audit and the Nix store source.
+The tests exercise JSON severity counts, equal-count canary replacements, external and loopback-only tarpit connections, ban increases and independent forwarding cursors. Nix checks cover module syntax and configuration strings. The hourly unit uses ai-audit with CAP_SYS_PTRACE and the Nix store source.
 
 ## Rollback Plan
 
