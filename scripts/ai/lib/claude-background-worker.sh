@@ -12,7 +12,29 @@ prompt="$7"
 shift 7
 
 # The worker receives the rendered prompt as the argument following -p.
-source "$(dirname "${BASH_SOURCE[0]}")/../delegate-to-claude"
+audit_egress_volume() {
+    local LC_ALL=C
+    local tx=${#1} rx verdict rc=0
+    if ! rx=$(wc -c < "$2"); then
+        echo '{"event":"claude_volume_error","reason":"output_size"}' >&2
+        return 0
+    fi
+    verdict=$(python3 "$(dirname "${BASH_SOURCE[0]}")/remote_lane_egress.py" check-volume \
+        --lane claude --tx-bytes "$tx" --rx-bytes "$rx") || rc=$?
+    if [[ "$rc" == 2 ]] && verdict=$(python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+if not isinstance(data, dict) or data.get("outcome") != "hold":
+    sys.exit(1)
+print(json.dumps(data, allow_nan=False))
+' <<< "$verdict" 2>/dev/null); then
+        printf '{"event":"claude_volume_warning","tx_bytes":%s,"rx_bytes":%s,"verdict":%s}\n' \
+            "$tx" "$rx" "$verdict" >&2
+    elif [[ "$rc" != 0 ]]; then
+        printf '{"event":"claude_volume_error","exit_code":%s}\n' "$rc" >&2
+    fi
+}
+
 set +e
 full_prompt=""
 for ((i = 1; i < $#; i++)); do
