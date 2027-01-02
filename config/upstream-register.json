@@ -1,0 +1,9 @@
+{
+  "nix/lib/overlays/llama-cpp-aarch64.nix": "local",
+  "nix/lib/overlays/llama-cpp-latest.nix": "local",
+  "nix/lib/overlays/opencode.nix": "local",
+  "nix/lib/overlays/osint-tools.nix": "local",
+  "nix/overlays/fast-lane-manifest.nix": "local",
+  "nix/overlays/fast-lane.nix": "local",
+  "nix/overlays/security-fixes.nix": "local"
+}
