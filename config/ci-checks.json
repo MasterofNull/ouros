@@ -2282,6 +2282,7 @@
         "scripts/testing/test-notify-rsi-watch-and-sandbox.py",
         "scripts/testing/test-notify-rsi-watch-rwpaths.py",
         "scripts/testing/aq-dr-drill",
+        "scripts/testing/ouros-dr-drill",
         "scripts/testing/test-foundation-c-confinement.py",
         "scripts/testing/test-greenlight-gating.py"
       ],
