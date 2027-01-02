@@ -116,8 +116,8 @@ class NotifyStreamParser:
             "ts": ts,
             "source": app_name,
             "severity": severity,
-            "title": (summary or body.splitlines()[0])[:120],
-            "body": body[:260] if body and body != summary else "",
+            "title": (summary or body.splitlines()[0])[:512],
+            "body": body[:4096] if body and body != summary else "",
             "read": False,
         }
 

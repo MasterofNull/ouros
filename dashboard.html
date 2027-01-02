@@ -1592,14 +1592,43 @@
     }
 
     .deck-alert {
-      display: flex;
-      align-items: center;
-      gap: .4rem;
+      display: block;
       padding: .2rem .55rem;
       border-radius: 2px;
       font-size: .6rem;
       border-left: 2px solid var(--yel);
-      background: rgba(249, 226, 175, .06)
+      background: rgba(249, 226, 175, .06);
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .alert-toggle {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      cursor: pointer;
+      padding: .2rem 0;
+    }
+
+    .alert-toggle::before { content: "▸"; }
+    .alert-toggle[aria-expanded="true"]::before { content: "▾"; }
+    .alert-toggle[aria-expanded="false"] .deck-alert-msg {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 24rem;
+    }
+
+    .alert-toggle[aria-expanded="true"], .alert-detail {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .alert-detail {
+      padding: .5rem 0;
+      font-size: .75rem;
+      line-height: 1.5;
     }
 
     .deck-alert.err {
@@ -1610,6 +1639,16 @@
     .deck-alert.ok {
       border-left-color: var(--grn);
       background: rgba(57, 255, 20, .04)
+    }
+
+    .deck-alert.err .deck-alert-sev,
+    .deck-alert.err .deck-alert-label {
+      color: var(--red)
+    }
+
+    .deck-alert.warn .deck-alert-sev,
+    .deck-alert.warn .deck-alert-label {
+      color: var(--yel)
     }
 
     .deck-alert-sev {

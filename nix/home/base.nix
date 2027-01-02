@@ -1089,6 +1089,102 @@ in {
           onTriggered: root.refreshTelemetry()
         }
 
+        component HistoryCard: Rectangle {
+          id: card
+          required property var modelData
+          required property bool resolved
+          readonly property string itemId: String(modelData.id)
+          readonly property bool expanded: itemId === (resolved ? notifMenu.expandedResolvedId : notifMenu.expandedNotifId)
+          readonly property string title: modelData.title || (resolved ? "(resolved alert)" : "(untitled)")
+          readonly property string age: resolved ? modelData.age_label || "" : root.formatRelTime(modelData.ts)
+          readonly property string meta: (modelData.source || (resolved ? "attention-queue" : "system"))
+            + " · " + (modelData.severity || "info")
+          readonly property string body: [modelData.body, modelData.message, modelData.resolved_how].filter(Boolean).join("\n")
+          readonly property string detail: [body, meta, modelData.resolved_at || modelData.ts, age, itemId].filter(Boolean).join("\n")
+
+          function toggle() {
+            if (resolved)
+              notifMenu.expandedResolvedId = expanded ? "" : itemId;
+            else
+              notifMenu.expandedNotifId = expanded ? "" : itemId;
+          }
+
+          Layout.fillWidth: true
+          implicitHeight: content.implicitHeight + 14
+          radius: 6
+          color: root.colCard
+          border.color: activeFocus ? root.colAccent : (modelData.read ? root.colCardBorder : root.notifSeverityColor(modelData.severity))
+          readonly property string cardId: (resolved ? "resolved:" : "notification:") + itemId
+          activeFocusOnTab: true
+          onActiveFocusChanged: {
+            if (activeFocus) notifMenu.focusedCardId = cardId;
+          }
+          Component.onCompleted: {
+            if (notifMenu.focusedCardId === cardId && root.activeMenu === "notifications")
+              forceActiveFocus();
+          }
+          Keys.onReturnPressed: toggle()
+          Keys.onEnterPressed: toggle()
+          Keys.onSpacePressed: toggle()
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: card.toggle()
+          }
+          ColumnLayout {
+            id: content
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 7
+            spacing: 4
+            RowLayout {
+              Layout.fillWidth: true
+              Text {
+                text: card.expanded ? "▾" : "▸"
+                color: card.resolved ? root.colEmerald : root.notifSeverityColor(card.modelData.severity)
+              }
+              Text {
+                Layout.fillWidth: true
+                text: card.title
+                textFormat: Text.PlainText
+                color: root.colText
+                font.family: root.hudFont
+                font.pixelSize: 11
+                font.bold: card.resolved || !card.modelData.read
+                wrapMode: card.expanded ? Text.Wrap : Text.NoWrap
+                elide: card.expanded ? Text.ElideNone : Text.ElideRight
+              }
+              Text {
+                text: card.age
+                color: root.colMuted
+                font.pixelSize: 10
+              }
+              ActionBtn {
+                visible: card.resolved
+                text: "Dismiss"
+                onClicked: root.runAction("Dismiss Resolved", [root.telemetryBin, "dismiss-resolved", card.itemId])
+              }
+            }
+            Text {
+              Layout.fillWidth: true
+              text: card.expanded ? card.detail : card.meta + (card.body ? "\n" + card.body : "")
+              textFormat: Text.PlainText
+              color: root.colSubText
+              font.family: root.hudFont
+              font.pixelSize: 10
+              wrapMode: Text.Wrap
+              maximumLineCount: card.expanded ? 2147483647 : 3
+              elide: card.expanded ? Text.ElideNone : Text.ElideRight
+            }
+            ActionBtn {
+              visible: card.expanded
+              text: "Copy"
+              onClicked: root.launchDetached(["sh", "-c", "printf %s \"$1\" | wl-copy || printf %s \"$1\" | xclip -selection clipboard", "copy", card.title + "\n" + card.detail])
+            }
+          }
+        }
+
         component HudPill: Rectangle {
           id: pill
           property string labelText: ""
@@ -2411,6 +2507,18 @@ in {
                   property var items: notifMenu.nd.items || []
                   property var resolvedAlerts: notifMenu.nd.resolved_alerts || []
                   property int resolvedN: notifMenu.resolvedAlerts.length
+                  property string focusedCardId: ""
+                  onVisibleChanged: if (!visible) focusedCardId = ""
+                  Connections {
+                    target: keyFocus
+                    // Delegate removal can temporarily leave the scope without a focused child.
+                    function onScopedFocusItemChanged() {
+                      const item = keyFocus.scopedFocusItem;
+                      if (item && item.cardId === undefined) notifMenu.focusedCardId = "";
+                    }
+                  }
+                  property string expandedNotifId: ""
+                  property string expandedResolvedId: ""
                   property bool resolvedExpanded: false
                   property int unreadN: notifMenu.nd.unread || 0
                   property int totalN: notifMenu.nd.total || 0
@@ -2476,75 +2584,7 @@ in {
 
                       Repeater {
                         model: notifMenu.items
-                        delegate: Rectangle {
-                          required property var modelData
-                          Layout.fillWidth: true
-                          implicitHeight: notifItemCol.implicitHeight + 14
-                          radius: 6
-                          color: root.colCard
-                          border.width: 1
-                          border.color: modelData.read ? root.colCardBorder : root.notifSeverityColor(modelData.severity)
-
-                          ColumnLayout {
-                            id: notifItemCol
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 7
-                            spacing: 3
-
-                            RowLayout {
-                              Layout.fillWidth: true
-                              spacing: 6
-                              Rectangle {
-                                implicitWidth: 8
-                                implicitHeight: 8
-                                radius: 4
-                                color: root.notifSeverityColor(modelData.severity)
-                                opacity: modelData.read ? 0.5 : 1.0
-                              }
-                              Text {
-                                Layout.fillWidth: true
-                                text: modelData.title || "(untitled)"
-                                color: modelData.read ? root.colSubText : root.colText
-                                font.family: root.hudFont
-                                font.pixelSize: 11
-                                font.bold: !modelData.read
-                                elide: Text.ElideRight
-                              }
-                              Text {
-                                text: root.formatRelTime(modelData.ts)
-                                color: root.colMuted
-                                font.family: root.hudFont
-                                font.pixelSize: 10
-                              }
-                            }
-
-                            RowLayout {
-                              Layout.fillWidth: true
-                              spacing: 6
-                              Text {
-                                text: (modelData.source || "system") + " · " + (modelData.severity || "info")
-                                color: root.colMuted
-                                font.family: root.hudFont
-                                font.pixelSize: 10
-                              }
-                              Item { Layout.fillWidth: true }
-                            }
-
-                            Text {
-                              visible: Boolean(modelData.body && modelData.body !== "")
-                              Layout.fillWidth: true
-                              text: modelData.body || ""
-                              color: root.colSubText
-                              font.family: root.hudFont
-                              font.pixelSize: 10
-                              wrapMode: Text.WordWrap
-                              maximumLineCount: 2
-                              elide: Text.ElideRight
-                            }
-                          }
-                        }
+                        delegate: HistoryCard { resolved: false }
                       }
                     }
                   }
@@ -2595,79 +2635,7 @@ in {
 
                         Repeater {
                           model: notifMenu.resolvedAlerts
-                          delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: resolvedItemCol.implicitHeight + 14
-                            radius: 6
-                            color: root.colCard
-                            border.width: 1
-                            border.color: root.colCardBorder
-
-                            ColumnLayout {
-                              id: resolvedItemCol
-                              anchors.left: parent.left
-                              anchors.right: parent.right
-                              anchors.top: parent.top
-                              anchors.margins: 7
-                              spacing: 3
-
-                              RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 6
-                                Rectangle {
-                                  implicitWidth: 8
-                                  implicitHeight: 8
-                                  radius: 4
-                                  color: root.colEmerald
-                                }
-                                Text {
-                                  Layout.fillWidth: true
-                                  text: modelData.title || "(resolved alert)"
-                                  color: root.colText
-                                  font.family: root.hudFont
-                                  font.pixelSize: 11
-                                  font.bold: true
-                                  elide: Text.ElideRight
-                                }
-                                Text {
-                                  text: modelData.age_label || ""
-                                  color: root.colMuted
-                                  font.family: root.hudFont
-                                  font.pixelSize: 10
-                                }
-                                ActionBtn {
-                                  text: "Dismiss"
-                                  onClicked: root.runAction("Dismiss Resolved", [root.telemetryBin, "dismiss-resolved", String(modelData.id)])
-                                }
-                              }
-
-                              RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 6
-                                Text {
-                                  text: (modelData.source || "attention-queue") + " · " + (modelData.resolved_at || "")
-                                  color: root.colMuted
-                                  font.family: root.hudFont
-                                  font.pixelSize: 10
-                                  elide: Text.ElideRight
-                                  Layout.fillWidth: true
-                                }
-                              }
-
-                              Text {
-                                visible: Boolean(modelData.resolved_how && modelData.resolved_how !== "")
-                                Layout.fillWidth: true
-                                text: "How: " + (modelData.resolved_how || "")
-                                color: root.colEmerald
-                                font.family: root.hudFont
-                                font.pixelSize: 10
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                              }
-                            }
-                          }
+                          delegate: HistoryCard { resolved: true }
                         }
                       }
                     }
