@@ -17,6 +17,20 @@ CLI = ROOT / "scripts/system/ouros-grade"
 
 
 class GradeTest(unittest.TestCase):
+    def test_timeout_kills_background_child(self) -> None:
+        run = runpy.run_path(str(CLI))["run"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run(root, "bash", "-c", "sleep 10 & echo $! > child.pid; wait", timeout=1)
+            status = Path("/proc") / (root / "child.pid").read_text().strip() / "stat"
+            for _ in range(100):
+                if not status.exists() or status.read_text().split()[2] == "Z":
+                    return
+                import time
+                time.sleep(0.01)
+            self.fail("background child survived gate timeout")
+
     def test_live_flush_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "receipt.json"
@@ -148,13 +162,13 @@ class GradeTest(unittest.TestCase):
     def test_gate_timeout(self) -> None:
         measure = runpy.run_path(str(CLI))["measure"]
 
-        def simulate(args, **kwargs):
+        def simulate(root, *args, timeout=20.0):
             if str(args[-1]).endswith("check-gitleaks-ci-parity.sh"):
-                self.assertEqual(kwargs["timeout"], 20.0)
-                raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+                self.assertEqual(timeout, 20.0)
+                raise subprocess.TimeoutExpired(args, timeout)
             return subprocess.CompletedProcess(args, 1, "")
 
-        with patch("subprocess.run", side_effect=simulate):
+        with patch.dict(measure.__globals__, run=simulate):
             security = measure(ROOT)["security"]
         self.assertEqual(security["gates"]["check-gitleaks-ci-parity.sh"], "timeout")
         self.assertEqual(list(security["gates"].values()).count("fail"), 4)
@@ -163,10 +177,11 @@ class GradeTest(unittest.TestCase):
     def test_probe_interpreters(self) -> None:
         grade = runpy.run_path(str(CLI))
         with patch.dict("os.environ", {"BASH_BIN": "/bin/bash", "PATH": "/usr/bin:/bin"}), \
-                patch("subprocess.run", return_value=subprocess.CompletedProcess([], 1, "")) as run:
+                patch.dict(grade["measure"].__globals__, run=unittest.mock.Mock(
+                    return_value=subprocess.CompletedProcess([], 1, ""))) as namespace:
             grade["measure"](ROOT)
             grade["frontier_probes"](ROOT)
-        commands = [call.args[0] for call in run.call_args_list]
+            commands = [call.args[1:] for call in namespace["run"].call_args_list]
         for name, interpreter in (("ouros", "/bin/bash"), ("ouros-utcp-export", sys.executable),
                                   ("ouros-vm", sys.executable)):
             launches = [args[0] for args in commands if Path(args[1]).name == name]

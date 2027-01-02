@@ -27,6 +27,13 @@ with tempfile.TemporaryDirectory() as d:
     repo = Path(d); g(repo, "init", "-q")
     shutil.copy(ROOT / ".gitleaks.toml", repo / ".gitleaks.toml")
     bad = '{"GITHUB_TOKEN": "ghp_secret123"}\n'
+    (repo / ".gitignore").write_text(".agents/delegation/worktrees/\n")
+    ignored = repo / ".agents/delegation/worktrees/other/scripts/ai/aq-fake"
+    ignored.parent.mkdir(parents=True)
+    ignored.write_text(f'cfg = {bad}')
+    env = dict(os.environ, GITLEAKS_PARITY_ROOT=str(repo))
+    p = subprocess.run(["bash", str(CHECK)], env=env, capture_output=True, text=True)
+    assert p.returncode == 0 and "PASS" in p.stdout, ("ignored worktree", p.stdout, p.stderr)
     stage(repo, "scripts/ai/aq-fake", f'cfg = {bad}')
     p = scan(repo); assert p.returncode != 0 and "unknown flag" not in p.stderr, ("must block", p.stdout, p.stderr)
     g(repo, "reset", "-q")

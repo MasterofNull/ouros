@@ -10,7 +10,41 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   exit 0
 fi
 
-if out="$(gitleaks detect --no-banner --redact --config .gitleaks.toml --source . --no-git --exit-code 1 2>&1)"; then
+source_dir=.
+config=.gitleaks.toml
+if [[ $(git rev-parse --is-inside-work-tree 2>/dev/null) == true ]]; then
+    REPO_ROOT=$PWD
+    snap_dir=$(mktemp -d)
+    trap 'python3 -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$snap_dir"' EXIT
+    python3 - "$snap_dir" <<'PY'
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+snapshot = Path(sys.argv[1])
+paths = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+for entry in paths.split(b"\0"):
+    if not entry:
+        continue
+    path = Path(os.fsdecode(entry))
+    if path.is_symlink() or path.is_dir():
+        continue
+    target = snapshot / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(path, target)
+    except FileNotFoundError:
+        continue
+    except OSError:
+        shutil.copyfile(path, target)
+PY
+    source_dir=$snap_dir
+    config="${REPO_ROOT}/.gitleaks.toml"
+fi
+
+if out="$(gitleaks detect --no-banner --redact --config "$config" --source "$source_dir" --no-git --exit-code 1 2>&1)"; then
   echo "[tier0.d/check-gitleaks-ci-parity] PASS: no gitleaks findings (CI-equivalent scan)"
   exit 0
 fi
