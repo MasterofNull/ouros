@@ -82,12 +82,16 @@ def audit(path):
         if "uses" in job:
             pin(job["uses"])
         else:
+            uses_event_path = runs_git = False
             for step in job["steps"]:
                 command = step.get("run", "")
                 if not isinstance(command, str):
                     raise ValueError("run must be a string")
-                if (re.search(r"\bgit\s+(?:checkout|fetch)\b", command, re.I)
-                        and "github_event_path" in str(step).lower()):
+                uses_event_path |= bool(re.search(r"github[._]event_path", str(step), re.I))
+                runs_git |= bool(re.search(
+                    r"\bgit\b[^\n;|&]*\b(?:checkout|fetch|pull|switch)\b", command, re.I
+                ))
+                if uses_event_path and runs_git:
                     raise ValueError("N8 untrusted PR head reference")
                 if "uses" in step:
                     pin(step["uses"])

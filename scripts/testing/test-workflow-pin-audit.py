@@ -74,6 +74,10 @@ jobs:
 
     def test_untrusted_inputs(self):
         for event, step in [
+            ("workflow_run", 'run: jq -r .workflow_run.head_sha "$GITHUB_EVENT_PATH"\n'
+                             '      - run: git -C . fetch origin "$sha"'),
+            ("workflow_run", "run: git pull\n      - run: echo ${{ github.event_path }}"),
+            ("workflow_run", "run: git switch $(cat $GITHUB_EVENT_PATH)"),
             ("pull_request_target", "env: {REF: '${{ github.event.after }}'}\n        run: git checkout $REF"),
             ("pull_request_target", "run: echo ${{ github.event.after }}"),
             ("workflow_run", "run: echo ${{ github.event.workflow_run.pull_requests[0].head.sha }}"),
