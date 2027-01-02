@@ -459,7 +459,7 @@ in {
       path = dashboardPathPackages;
       after =
         ["network-online.target" "prometheus.service"]
-        ++ lib.optionals cfg.roles.aiStack.enable ["ai-stack.target"];
+        ++ lib.optionals cfg.roles.aiStack.enable ["ai-stack.target" "ai-hybrid-coordinator.service"];
       wants =
         ["network-online.target" "prometheus.service"]
         ++ lib.optionals cfg.roles.aiStack.enable ["ai-stack.target"];
