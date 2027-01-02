@@ -27,6 +27,10 @@ cmd=$1
 shift
 case "$cmd" in
   closure-scan)
+    scanner="$(dirname "${BASH_SOURCE[0]}")/ouros-closure-scan"
+    if [[ -x "$scanner" ]]; then
+      exec "$scanner" "$@"
+    fi
     repo=${OUROS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)} || exit 1
     exec "$repo/scripts/security/ouros-closure-scan" "$@" ;;
   cred-radar|owner-sign|advisory-sync)

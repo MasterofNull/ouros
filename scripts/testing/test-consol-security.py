@@ -19,7 +19,7 @@ class SecurityCommands(unittest.TestCase):
         for line in phase.splitlines():
             if line.strip():
                 self.assertTrue(line.startswith("      "), line)
-        self.assertNotIn("closure-scan", phase)
+        self.assertIn('install -m 0755 ${../../../scripts/security/ouros-closure-scan} "$out/bin/ouros-closure-scan"', phase)
 
     def test_packaged_origins(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -47,6 +47,16 @@ class SecurityCommands(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
+
+            shutil.copy2(SCRIPTS / "security/ouros-closure-scan", binary)
+            env = os.environ.copy()
+            env.pop("OUROS_REPO_ROOT", None)
+            packaged = subprocess.run(
+                [command, "closure-scan", "--help"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(packaged.returncode, 0, packaged.stderr)
+            self.assertEqual(packaged.stdout, result.stdout)
 
     def test_packaged_help(self):
         package = (SCRIPTS.parent / "nix/modules/core/ouros-cli.nix").read_text()

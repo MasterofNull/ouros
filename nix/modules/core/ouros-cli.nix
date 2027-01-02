@@ -53,6 +53,8 @@
       patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
+      install -m 0755 ${../../../scripts/security/ouros-closure-scan} "$out/bin/ouros-closure-scan"
+      ln -sf ouros-closure-scan "$out/bin/aq-closure-scan"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
       install -m 0755 ${../../../scripts/system/ouros-live-flush} "$out/bin/ouros-live-flush"
       install -m 0755 ${../../../scripts/system/ouros-proto-sync} "$out/bin/ouros-proto-sync"
