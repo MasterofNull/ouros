@@ -123,15 +123,16 @@ in {
         group = "wheel";
         permissions = "u+rx,g+rx";
       };
-      sniffnetWrapped = pkgs.runCommand "sniffnet-cap-safe" {
-        nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-      } ''
-        makeBinaryWrapper "${pkgs.util-linux}/bin/setpriv" "$out/libexec/sniffnet-shims/xdg-open" \
-          --add-flags "--inh-caps=-all" --add-flags "--ambient-caps=-all" \
-          --add-flags "--" --add-flags "${pkgs.xdg-utils}/bin/xdg-open"
-        makeBinaryWrapper "${pkgs.sniffnet}/bin/sniffnet" "$out/bin/sniffnet" \
-          --prefix PATH : "$out/libexec/sniffnet-shims"
-      '';
+      sniffnetWrapped =
+        pkgs.runCommand "sniffnet-cap-safe" {
+          nativeBuildInputs = [pkgs.makeBinaryWrapper];
+        } ''
+          makeBinaryWrapper "${pkgs.util-linux}/bin/setpriv" "$out/libexec/sniffnet-shims/xdg-open" \
+            --add-flags "--inh-caps=-all" --add-flags "--ambient-caps=-all" \
+            --add-flags "--" --add-flags "${pkgs.xdg-utils}/bin/xdg-open"
+          makeBinaryWrapper "${pkgs.sniffnet}/bin/sniffnet" "$out/bin/sniffnet" \
+            --prefix PATH : "$out/libexec/sniffnet-shims"
+        '';
     in {
       sniffnet = rawNet "${sniffnetWrapped}/bin/sniffnet";
       bandwhich = rawNet "${pkgs.bandwhich}/bin/bandwhich";
