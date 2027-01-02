@@ -126,19 +126,21 @@ def _read_canary_trips() -> dict[str, Any]:
         except PermissionError:
             decoys = ["<root-only-0750>"]
 
+    event_ids: list[str] = []
+    seen: set[str] = set()
     trips = 0
     latest: dict[str, str] | None = None
     try:
-        r = subprocess.run(["ausearch", "-k", "aq_canary_trip", "--raw"], capture_output=True, text=True, timeout=5, check=False)
+        r = subprocess.run(["ausearch", "-k", "aq_canary_trip", "-ts", "recent", "--raw"], capture_output=True, text=True, timeout=5, check=False)
         if r.returncode == 0 and r.stdout.strip():
             # Count distinct audit event IDs (msg=audit(ts:serial))
-            event_ids: list[str] = []
             last_line = ""
             for ln in r.stdout.splitlines():
                 m = re.search(r"msg=audit\(([^)]+)\)", ln)
                 if m:
                     eid = m.group(1)
-                    if not event_ids or event_ids[-1] != eid:
+                    if eid not in seen:
+                        seen.add(eid)
                         event_ids.append(eid)
                     last_line = ln
             trips = len(event_ids)
@@ -161,6 +163,7 @@ def _read_canary_trips() -> dict[str, Any]:
         "decoy_count": len(decoys),
         "decoys": decoys,
         "auditd_active": audit_active,
+        "event_ids": event_ids,
         "trips_total": trips,
         "latest_trip": latest,
     }
@@ -269,19 +272,24 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
         if aid:
             alerts_emitted.append(aid)
 
-    if "canary_trips" in prev and canary["trips_total"] > int(prev["canary_trips"]):
-        delta = canary["trips_total"] - int(prev["canary_trips"])
+    previous_ids = prev.get("canary_seen_ids", [])
+    seen_ids = set(previous_ids)
+    event_ids = canary.pop("event_ids", [])
+    new_ids = [eid for eid in event_ids if eid not in seen_ids]
+    delta = len(new_ids)
+    canary_total = int(prev.get("canary_trips", 0)) + delta
+    if delta:
         lt = canary.get("latest_trip") or {}
         ev = {
             "ts": now,
             "kind": "canary_vault_trip",
             "severity": "critical",
-            "summary": f"Canary Vault tripped +{delta} time(s) (total={canary['trips_total']}, uid={lt.get('uid', '?')}, comm={lt.get('comm', '?')})",
+            "summary": f"Canary Vault tripped +{delta} time(s) (total={canary_total}, uid={lt.get('uid', '?')}, comm={lt.get('comm', '?')})",
             "defense_action": "Blocked access via kernel DAC (0750 root:root) and logged immutable kernel auditd event (-k aq_canary_trip)",
         }
         events.insert(0, ev)
         aid = _push_alert(
-            title=f"CANARY TRIP: Honey-token accessed (+{delta}, total {canary['trips_total']})",
+            title=f"CANARY TRIP: Honey-token accessed (+{delta}, total {canary_total})",
             detail=f"{ev['summary']}. Defensive action: {ev['defense_action']}.",
             severity="high",
             dedup_key="active-defense-canary-trip",
@@ -312,6 +320,9 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
 
     events = events[:25]
 
+    canary["window_trips"] = canary["trips_total"]
+    canary["trips_total"] = canary_total
+
     snapshot = {
         "schema_version": "aq.active_defense.v2",
         "timestamp": now,
@@ -334,7 +345,7 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
             "ouros.defense.sweep",
             {
                 "tarpit_connections": tarpit["total_connections"],
-                "canary_trips": canary["trips_total"],
+                "canary_trips": canary_total,
                 "crowdsec_bans": crowdsec["active_bans"],
                 "alerts_emitted": len(alerts_emitted),
             },
@@ -349,7 +360,8 @@ def run_once(write_files: bool = True) -> dict[str, Any]:
             "external_connections": tarpit["external_connections"] if tarpit["reachable"] else previous,
             "external_ips": tarpit["external_ips"] if tarpit["reachable"] else prev_ips,
             "tarpit_connections": tarpit["total_connections"],
-            "canary_trips": canary["trips_total"],
+            "canary_trips": canary_total,
+            "canary_seen_ids": list(event_ids) if event_ids else previous_ids,
             "crowdsec_bans": crowdsec["active_bans"],
             "recent_events": events,
         }
