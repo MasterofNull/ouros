@@ -187,3 +187,18 @@ Merge queue execution remains unverified.
 
 ## Hint Feedback
 The skipped invocation case was on line 66. Match paired checks by content.
+
+## Shard 4 contracts workflow trust
+
+Before the concurrency change, `workflow_shapes()` failed at line 69 of `scripts/testing/test-contracts-ci-trust.py`.
+
+```text
+AssertionError: .github/workflows/contracts-boundaries.yml: no privileged trigger in S1
+```
+
+After removing the `pull_request_target` comparison from both workflows, the same check and `scripts/testing/test-ci-workflow-consolidation.py` passed.
+
+```text
+PASS workflow_shapes
+Workflow consolidation checks passed
+```
