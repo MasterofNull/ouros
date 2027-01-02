@@ -1461,7 +1461,7 @@ def _parse_ts(val: Any) -> int:
     return int(time.time())
 
 
-def _load_notifications_state() -> dict[str, Any]:
+def _load_notifications_state(pending_ids: set[str] | None = None) -> dict[str, Any]:
     default_state: dict[str, Any] = {
         "cleared_before_ts": 0,
         "dismissed_ids": [],
@@ -1481,12 +1481,12 @@ def _load_notifications_state() -> dict[str, Any]:
             if not isinstance(it, dict):
                 continue
             nid = str(it.get("id", "")).strip()
-            if not nid:
+            if not nid or (pending_ids is not None and nid.startswith("attn:") and nid[5:] not in pending_ids):
                 continue
             source = str(it.get("source", "system"))[:60]
             title = str(it.get("title", ""))[:120]
             body = str(it.get("body", ""))[:260]
-            if nid.startswith("jnl:") and _is_benign_journal_notification(source, f"{title}\n{body}"):
+            if nid.startswith(("jnl:", "sysjnl:")) and _is_benign_journal_notification(source, f"{title}\n{body}"):
                 continue
             clean_items.append(
                 {
@@ -1504,6 +1504,7 @@ def _load_notifications_state() -> dict[str, Any]:
             "cleared_before_ts": int(raw.get("cleared_before_ts", 0) or 0),
             "dismissed_ids": dismissed[-NOTIFICATIONS_MAX_DISMISSED:],
             "items": clean_items[:NOTIFICATIONS_MAX_ITEMS],
+            "pruned": len(clean_items) < len(items),
         }
     except Exception:
         return default_state
@@ -1525,6 +1526,12 @@ def _notifications_lock():
 def _save_notifications_state(state: dict[str, Any]) -> None:
     NOTIFICATIONS_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     items = sorted(state.get("items") or [], key=lambda x: int(x.get("ts", 0)), reverse=True)
+    items = [
+        item for item in items
+        if not (item["id"].startswith(("jnl:", "sysjnl:")) and _is_benign_journal_notification(
+            item["source"], f"{item['title']}\n{item['body']}"
+        ))
+    ]
     payload = {
         "cleared_before_ts": int(state.get("cleared_before_ts", 0) or 0),
         "dismissed_ids": list(state.get("dismissed_ids") or [])[-NOTIFICATIONS_MAX_DISMISSED:],
@@ -1710,7 +1717,9 @@ def _collect_resolved_alerts(
     return collected[:RESOLVED_ALERTS_MAX_ITEMS]
 
 
-def _collect_attention_notifications() -> list[dict[str, Any]]:
+def _collect_attention_notifications() -> tuple[list[dict[str, Any]], set[str] | None]:
+    pending_ids: set[str] = set()
+    loaded = False
     collected: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
 
@@ -1724,7 +1733,9 @@ def _collect_attention_notifications() -> list[dict[str, Any]]:
         alerts = data.get("alerts") if isinstance(data, dict) else (data if isinstance(data, list) else [])
         if not isinstance(alerts, list):
             continue
-        for a in alerts[:30]:
+        if path.name == "ATTENTION.json":
+            loaded |= all(isinstance(alert, dict) for alert in alerts)
+        for index, a in enumerate(alerts):
             if not isinstance(a, dict):
                 continue
             status = str(a.get("status", "pending")).strip().lower()
@@ -1735,7 +1746,8 @@ def _collect_attention_notifications() -> list[dict[str, Any]]:
             if not raw_id and not title:
                 continue
             nid = f"attn:{raw_id}" if raw_id else f"attn:{hashlib.sha1(title.encode()).hexdigest()[:10]}"
-            if nid in seen_ids:
+            pending_ids.add(nid[5:])
+            if index >= 30 or nid in seen_ids:
                 continue
             seen_ids.add(nid)
             ts = _parse_ts(a.get("updated_at") or a.get("resolved_at") or a.get("created_at") or a.get("ts"))
@@ -1780,7 +1792,7 @@ def _collect_attention_notifications() -> list[dict[str, Any]]:
         except Exception:
             pass
 
-    return collected
+    return collected, pending_ids if loaded else None
 
 
 _BENIGN_JOURNAL_SOURCES = frozenset(
@@ -1802,6 +1814,15 @@ _BENIGN_JOURNAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "gnome-keyring-daemon",
         re.compile(r"already registered\b", re.IGNORECASE),
     ),
+    ("systemd", re.compile(r"aq-confine-cgmem\d+\.scope:\s+Failed with result 'oom-kill'")),
+    (
+        "cosmic-greeter",
+        re.compile(r"Failed to populate properties cache via GetAll: org\.freedesktop\.DBus\.Error\.(UnknownMethod|NoReply)\b"),
+    ),
+    ("cosmic-session", re.compile(r"(No schemas installed|Failed to create watcher for com\.system76\.Cosmic)")),
+    ("cosmic-launcher", re.compile(r"(Failed to create watcher for com\.system76\.Cosmic|Received an event for non-existent source)")),
+    ("cosmic-session", re.compile(r"gilrs::gamepad.*No mapping found")),
+    ("cosmic-session", re.compile(r"^\s*Default mapping will be used\.?\s*$")),
 )
 
 
@@ -2009,17 +2030,18 @@ def dismiss_resolved(target: str) -> dict[str, Any]:
 
 
 def _read_notifications() -> dict[str, Any]:
+    attention, pending_ids = _collect_attention_notifications()
     incoming = (
-        _collect_attention_notifications()
+        attention
         + _collect_journal_notifications()
         + _collect_system_journal_notifications()
     )
     with _notifications_lock():
-        state = _load_notifications_state()
+        state = _load_notifications_state(pending_ids)
         cleared_before = int(state.get("cleared_before_ts", 0) or 0)
         dismissed = set(state.get("dismissed_ids") or [])
         by_id: dict[str, dict[str, Any]] = {it["id"]: it for it in state.get("items") or []}
-        dirty = False
+        dirty = state.get("pruned", False)
 
         for item in incoming:
             nid = item["id"]

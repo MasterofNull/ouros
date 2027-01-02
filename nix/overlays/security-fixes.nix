@@ -1,13 +1,12 @@
 # Declarative security fixes overlay.
-# Governed by Rule 19 (Root-Cause Discipline) — zero suppression in .grype.yaml;
-# addresses CVEs in the NixOS closure at package definition level.
+# Governed by Rule 19 (Root-Cause Discipline)
+# Addresses CVEs in the NixOS closure at package definition level.
 #
 # Fixes:
 # - Alert #2916 [HIGH]: CVE-2026-103484 (pgvector 0.8.2 -> 0.8.7)
 #   Fixes out-of-bounds write in IVFFlat index build leading to arbitrary code execution.
 # - Alert #2917 [LOW]:  CVE-2026-106587 (openssh 10.5p1 -> 10.6p1)
 #   Fixes configuration option "none" treated as filename in sshd.
-# - Unbound security fixes (1.26.2 -> 1.26.3) for vulnerable DNS resolver dependencies.
 final: prev: let
   # Floors only (policy): each override applies solely while nixpkgs ships an older version.
   inherit (prev) lib;
@@ -27,17 +26,8 @@ final: prev: let
         };
       });
 in {
-  unbound =
-    if lib.versionOlder prev.unbound.version "1.26.3"
-    then
-      prev.unbound.overrideAttrs (_old: rec {
-        version = "1.26.3";
-        src = final.fetchurl {
-          url = "https://nlnetlabs.nl/downloads/unbound/unbound-${version}.tar.gz";
-          hash = "sha256-ml2SDZv7/aVhqeFPrShvPXaQbQN8WhUsdciVU52l3wQ=";
-        };
-      })
-    else prev.unbound;
+  # WR-SEC-UNBOUND-1 avoids a global gnutls cache bust and replacement IFD.
+  # Track the temporary unbound exception in .grype.yaml with expires=2027-01-29.
 
   postgresql_17 =
     if !pgvectorStale

@@ -1,6 +1,6 @@
 # Ouros — 10-Minute Quick Start Guide
 
-Welcome to **Ouros** (`https://github.com/MasterofNull/ouros`)! This guide walks you from a clean machine to a verified sovereign NixOS + local AI workstation in 10 minutes.
+Welcome to **Ouros** (`https://github.com/ouros-os/ouros`)! This guide walks you from a clean machine to a verified sovereign NixOS + local AI workstation in 10 minutes.
 
 ## Prerequisites
 
@@ -31,7 +31,7 @@ nproc            # CPU cores
 
 ```bash
 # Clone Ouros
-git clone https://github.com/MasterofNull/ouros.git
+git clone https://github.com/ouros-os/ouros.git
 cd ouros
 
 # Auto-detect CPU, GPU, RAM, storage, and generate a sterile host config
@@ -273,7 +273,7 @@ nslookup ai-coordinator.local
 ## Next Steps
 
 1. **Explore the Dashboard**: Spend 5 minutes clicking around to familiarize yourself
-2. **Generate a Report**: Run `aq-report` to see your first performance report
+2. **Generate a Report**: Run `ouros-report` to see your first performance report. Run `ouros-alerts` to review current alerts
 3. **Monitor Your First Workflow**: Run a workflow and watch it complete
 4. **Read Advanced Guides**: See `docs/user-guides/` for deeper topics
 

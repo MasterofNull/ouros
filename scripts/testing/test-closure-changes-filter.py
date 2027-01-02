@@ -15,6 +15,12 @@ PACKAGED_HELPER = "scripts/ai/lib/network_dns_policy.py"
 
 class ClosureChangesFilterTest(unittest.TestCase):
     def test_pull_request_paths(self) -> None:
+        self.check_paths("pull_request")
+
+    def test_merge_group_paths(self) -> None:
+        self.check_paths("merge_group")
+
+    def check_paths(self, event: str) -> None:
         workflow = Path(os.environ.get("CLOSURE_CHANGES_WORKFLOW", WORKFLOW))
         doc = yaml.safe_load(workflow.read_text(encoding="utf-8"))
         steps = doc["jobs"]["closure-changes"]["steps"]
@@ -43,7 +49,7 @@ class ClosureChangesFilterTest(unittest.TestCase):
                 GIT_AUTHOR_EMAIL="ci@example.invalid",
                 GIT_COMMITTER_NAME="CI test",
                 GIT_COMMITTER_EMAIL="ci@example.invalid",
-                EVENT="pull_request",
+                EVENT=event,
                 GITHUB_OUTPUT=str(output),
                 RUNNER_TEMP=directory,
             )
@@ -59,11 +65,30 @@ class ClosureChangesFilterTest(unittest.TestCase):
 
             for path, expected in cases.items():
                 with self.subTest(path=path):
+                    if event == "merge_group":
+                        env["MERGE_GROUP_BASE"] = subprocess.check_output(
+                            ["git", "rev-parse", "HEAD"], cwd=repo, env=env, text=True
+                        ).strip()
                     changed = repo / path
                     changed.parent.mkdir(parents=True, exist_ok=True)
                     changed.write_text("changed\n", encoding="utf-8")
                     git("add", "--", path)
                     git("commit", "--quiet", "-m", "Change one file")
+                    if event == "merge_group" and path == "nix/modules/core/options.nix":
+                        # The saved base is now HEAD~2. Only the earlier commit affects the closure.
+                        doc_path = repo / "docs/merge notes.md"
+                        doc_path.parent.mkdir(exist_ok=True)
+                        doc_path.write_text("notes\n", encoding="utf-8")
+                        git("add", "--", str(doc_path))
+                        git("commit", "--quiet", "-m", "Update documentation only")
+                    if event == "merge_group" and expected == "false":
+                        for base in ("", "0" * 40):
+                            output.write_text("", encoding="utf-8")
+                            subprocess.run(
+                                ["bash", "-c", script], cwd=repo,
+                                env={**env, "MERGE_GROUP_BASE": base}, check=True, capture_output=True,
+                            )
+                            self.assertEqual(output.read_text(encoding="utf-8"), "scan=true\n")
                     output.write_text("", encoding="utf-8")
                     result = subprocess.run(
                         ["bash", "-c", script],

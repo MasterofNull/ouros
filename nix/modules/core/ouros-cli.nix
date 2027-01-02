@@ -12,6 +12,18 @@
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-merge-train" <<EOF
+      #! ${pkgs.runtimeShell}
+      export PATH="${lib.makeBinPath [pkgs.gh pkgs.git]}:\$PATH"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/governance/ouros-merge-train} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-merge-train"
+      cat > "$out/bin/ouros-preflight" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="${lib.makeBinPath [pkgs.python3 pkgs.git pkgs.bash]}:\$PATH"
+      exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
+      EOF
+      chmod +x "$out/bin/ouros-preflight"
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
@@ -70,7 +82,8 @@
       install -m 0755 ${../../../scripts/security/ouros-arena-isolation-check} "$out/bin/ouros-arena-isolation-check"
       install -m 0755 ${../../../scripts/security/ouros-defensive-commons-export} "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/ai/ouros-checkpoint} "$out/bin/ouros-checkpoint"
-      patchShebangs "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
+      install -m 0755 ${../../../scripts/ai/ouros-recovery-owner} "$out/bin/ouros-recovery-owner"
+      patchShebangs "$out/bin/ouros-recovery-owner" "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
         "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
         "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" "$out/bin/ouros-privacy-optout" \
         "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
@@ -265,6 +278,7 @@ in {
 
     systemd.tmpfiles.rules = [
       "d /var/lib/ai-stack/flush 0750 ${config.mySystem.primaryUser} root -"
+      "z /var/lib/ai-stack/flush/latest.json 0644 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ouros-boot-verify 0750 ${config.mySystem.primaryUser} root -"
       "d /var/lib/ai-stack/autonomy 0755 root root -"
       "d /var/lib/ai-stack/races 0755 root root -"
