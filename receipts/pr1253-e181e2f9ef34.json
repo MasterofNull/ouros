@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "pr": 1253,
+  "reviewed_head_sha": "e181e2f9ef343318615bf277f66a45ea2c61cedd",
+  "run_id": "claude-20270101-170247-akyvdm",
+  "reviewer_lane": "claude",
+  "author_lane": "codex",
+  "verdict": "PASS_WITH_FOLLOWUPS",
+  "reviewer_instance": "Simurg@claude/claude-sonnet-5-6#claude-2",
+  "author_instance": "Simurg@codex/unknown",
+  "output_file": ".agents/delegation/outputs/claude-20270101-170247-akyvdm.log",
+  "output_sha256": "4b0dd455e953c231330136052bdb1e373d958c332a018d7f382af42ae4800260",
+  "output_bytes": 1501,
+  "registry_output_sha256": "4b0dd455e953c231330136052bdb1e373d958c332a018d7f382af42ae4800260",
+  "created_at": "2027-01-02T01:04:09Z",
+  "repo": "ouros-os/ouros",
+  "policy_version": "review-receipts/1",
+  "tree": "d7624b0dfbb683c40ddd45b326739d278aa43194",
+  "base_commit": "2dc03563caf1a944368e1d6fdd3a005eb3c7b9de",
+  "subject_diff_sha256": "9a3ba1f781fc548f8fd9627720a120a530916b81f9e1cdb2fc18b5b280ca8dfe"
+}
