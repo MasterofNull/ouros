@@ -44,7 +44,7 @@ PY
     config="${REPO_ROOT}/.gitleaks.toml"
 fi
 
-if out="$(gitleaks detect --no-banner --redact --config "$config" --source "$source_dir" --no-git --exit-code 1 2>&1)"; then
+if out="$(cd "$source_dir" && gitleaks detect --no-banner --redact --config "$config" --source . --no-git --exit-code 1 2>&1)"; then
   echo "[tier0.d/check-gitleaks-ci-parity] PASS: no gitleaks findings (CI-equivalent scan)"
   exit 0
 fi
