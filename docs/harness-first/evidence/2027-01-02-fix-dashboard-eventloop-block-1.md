@@ -1,15 +1,26 @@
 # FIX-DASHBOARD-EVENTLOOP-BLOCK-1
 
-## Details
+## Objective
 
-Direct synchronous `subprocess.run()` calls inside `async def` handlers in `dashboard/backend/` blocked the single-worker `uvicorn` asyncio event loop on `:8889`, causing 28–111 second freezes, `GET /api/health` 15s timeouts, cascading `:8003` `aiohttp` timeouts, and recurring `health-spider` degraded alerts (Issue `#1260`).
+Eliminate live Command Center Dashboard (`:8889`, Issue `#1260`) asyncio event-loop freezes caused by synchronous `subprocess.run()` calls inside `async def` handlers, and add a permanent AST regression guard (`scripts/testing/test-dashboard-no-blocking-subprocess.py`).
 
-## What
+## Workflow/Session IDs
 
-- Offloaded all direct `subprocess.run()` calls in `dashboard/backend/` `async def` handlers (`adk.py`, `aistack.py`, `security.py`, `ai_service_health.py`, `container_manager.py`, `metrics_collector.py`, `service_manager.py`) via `await asyncio.to_thread(...)` with bounded timeouts.
-- Added `scripts/testing/test-dashboard-no-blocking-subprocess.py` (registered via `config/ci-checks.d/fix-dashboard-eventloop-block-1.json`) to block reintroduction of synchronous `subprocess.run`, `subprocess.check_output`, `time.sleep`, `requests.get`, or `requests.post` inside `dashboard/backend/` `async def` handlers.
+- Issue: `#1260` (`FIX-DASHBOARD-EVENTLOOP-BLOCK-1`)
+- Implementation lane: `codex` (`codex-20270101-230815-fubuhm`)
+- Orchestrator: `Simurg@gemini/neon-medium#29ad4a36`
 
-## How
+## Delegation Decision
+
+- Routed implementation to `codex` in an isolated worktree per Rule 17 (cheapest correct implementer) and independent cross-lane review to `sonnet` via `aq-land`.
+
+## Commands Executed
+
+- `python3 scripts/testing/test-dashboard-no-blocking-subprocess.py` (before fix: exit 1, 11 blocking calls; after fix: exit 0, 0 blocking calls)
+- `python3 -m py_compile` on all 7 modified `dashboard/backend/` Python files and the new test script
+- `python3 scripts/governance/ouros-preflight --json`
+
+## Validation Evidence
 
 ### Before (fails without the fix, exit 1)
 
@@ -36,6 +47,14 @@ $ python3 scripts/testing/test-dashboard-no-blocking-subprocess.py
 0 blocking calls
 ```
 
-## Why
+## Rollback Plan
 
-Blocking the single-worker `uvicorn` event loop degraded the live Command Center MVP dashboard and timed out live health probes and `ouros-qa 0` checks. Offloading subprocess I/O and adding a permanent AST ratchet restores responsive health probes and prevents future regressions.
+Revert the squash commit cleanly via `git revert <sha>`; all changes are isolated to `dashboard/backend/` async subprocess offloading and the new drop-in AST test (`config/ci-checks.d/fix-dashboard-eventloop-block-1.json`).
+
+## Residual Risk
+
+- Low: offloading via `asyncio.to_thread` uses the default executor pool and adds bounded 5s timeouts to previously unbounded `systemctl` queries. Live host verification follows in the next batched `proto/dogfood-*` switch.
+
+## Hint Feedback
+
+- `ouros-preflight` caught missing canonical evidence headings immediately prior to `aq-land`, avoiding a wasted review round.
