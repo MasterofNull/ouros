@@ -1602,6 +1602,41 @@
       background: rgba(249, 226, 175, .06)
     }
 
+    .deck-alert {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .alert-toggle {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      cursor: pointer;
+      padding: .2rem 0;
+    }
+
+    .alert-toggle::before { content: "▸"; }
+    .alert-toggle[aria-expanded="true"]::before { content: "▾"; }
+    .alert-toggle[aria-expanded="false"] .deck-alert-msg {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 24rem;
+    }
+
+    .alert-toggle[aria-expanded="true"], .alert-detail {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .alert-detail {
+      padding: .5rem 0;
+      font-size: .75rem;
+      line-height: 1.5;
+    }
+
     .deck-alert.err {
       border-left-color: var(--red);
       background: var(--red-g)
