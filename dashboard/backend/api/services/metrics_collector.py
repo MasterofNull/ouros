@@ -615,21 +615,25 @@ class MetricsCollector:
 
         for unit in monitored_units:
             systemd_unit = f"{unit}.service"
-            state_proc = subprocess.run(
+            state_proc = await asyncio.to_thread(
+                subprocess.run,
                 ["systemctl", "is-active", systemd_unit],
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=5,
             )
             state = "running" if state_proc.returncode == 0 else "stopped"
             if state == "running":
                 running.append(unit)
 
-            mem_proc = subprocess.run(
+            mem_proc = await asyncio.to_thread(
+                subprocess.run,
                 ["systemctl", "show", systemd_unit, "--property=MemoryCurrent", "--value"],
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=5,
             )
             stats[unit] = {
                 "status": state,

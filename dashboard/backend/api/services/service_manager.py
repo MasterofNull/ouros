@@ -1,5 +1,6 @@
 """Service management."""
 import fnmatch
+import asyncio
 import logging
 import os
 import re
@@ -107,12 +108,14 @@ class ServiceManager:
     async def _run_unit_action(self, service_id: str, action: str) -> Dict[str, Any]:
         unit = self._to_unit(service_id)
         try:
-            result = subprocess.run(
+            result = await asyncio.to_thread(
+                subprocess.run,
                 self._systemctl_action_command(action, unit),
                 capture_output=True,
                 text=True,
                 check=False,
                 shell=False,
+                timeout=5,
             )
             message = (result.stdout or result.stderr).strip()
             if result.returncode == 0 and not message:
@@ -137,20 +140,24 @@ class ServiceManager:
 
     async def _get_service_status(self, service_id: str) -> Dict[str, str]:
         unit = self._to_unit(service_id)
-        active = subprocess.run(
+        active = await asyncio.to_thread(
+            subprocess.run,
             [SYSTEMCTL_BIN, "is-active", unit],
             capture_output=True,
             text=True,
             check=False,
+            timeout=5,
         )
         if active.returncode == 0:
             return {"status": "running"}
 
-        exists = subprocess.run(
+        exists = await asyncio.to_thread(
+            subprocess.run,
             [SYSTEMCTL_BIN, "status", unit],
             capture_output=True,
             text=True,
             check=False,
+            timeout=5,
         )
         if exists.returncode == 4:
             return {"status": "missing"}

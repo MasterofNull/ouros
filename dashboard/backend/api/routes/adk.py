@@ -16,6 +16,7 @@ Features:
 - GET /api/adk/roadmap-impact - Show roadmap items from ADK discoveries
 """
 
+import asyncio
 from fastapi import APIRouter, HTTPException, Response, BackgroundTasks
 from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional, List
@@ -341,7 +342,7 @@ async def trigger_discovery(background_tasks: BackgroundTasks):
         except Exception as e:
             logger.error(f"Discovery error: {e}")
 
-    background_tasks.add_task(run_discovery)
+    background_tasks.add_task(asyncio.to_thread, run_discovery)
 
     return {
         "status": "triggered",

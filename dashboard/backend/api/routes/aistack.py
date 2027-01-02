@@ -1649,6 +1649,7 @@ async def _run_full_health_probe() -> Dict[str, Any]:
             capture_output=True,
             text=True,
             check=False,
+            timeout=5,
         )
         return (result.stdout or "").strip().lower() or "unknown"
 
@@ -1663,8 +1664,10 @@ async def _run_full_health_probe() -> Dict[str, Any]:
 
     # Fire all systemd checks in thread pool concurrently.
     systemd_states: Dict[str, str] = {}
-    loop = asyncio.get_event_loop()
-    tasks_sd = {unit: loop.run_in_executor(None, _systemd_state, unit) for unit in runtime_units}
+    tasks_sd = {
+        unit: asyncio.create_task(asyncio.to_thread(_systemd_state, unit))
+        for unit in runtime_units
+    }
     for unit, fut in tasks_sd.items():
         systemd_states[unit] = await fut
 

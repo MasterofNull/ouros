@@ -1,4 +1,5 @@
 """Container-style controls backed by systemd services."""
+import asyncio
 import logging
 import subprocess
 from typing import Any, Dict, List
@@ -47,11 +48,13 @@ class ContainerManager:
 
     async def get_logs(self, container_id: str, tail: int = 100) -> str:
         unit = self._to_unit(container_id)
-        result = subprocess.run(
+        result = await asyncio.to_thread(
+            subprocess.run,
             ["journalctl", "-u", unit, "-n", str(tail), "--no-pager"],
             capture_output=True,
             text=True,
             check=False,
+            timeout=5,
         )
         if result.returncode != 0:
             return (result.stderr or result.stdout).strip()

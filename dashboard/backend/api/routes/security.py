@@ -5,6 +5,7 @@ Provides security scanning, audit logging, and compliance checking endpoints
 
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional, List
+import asyncio
 import logging
 import json
 import subprocess
@@ -163,7 +164,8 @@ async def trigger_security_scan(deployment_id: str):
         # Run security scanner via bash with positional args (no shell interpolation)
         scanner_script = SECURITY_LIB_DIR / "scanner.sh"
 
-        result = subprocess.run(
+        result = await asyncio.to_thread(
+                     subprocess.run,
             ["bash", "-c", 'source "$1" && scan_deployment "$2"', "_", str(scanner_script), safe_deployment_id],
             capture_output=True,
             text=True,
@@ -451,7 +453,8 @@ async def trigger_compliance_check(
         # Run compliance checker via bash with positional args (no shell interpolation)
         compliance_script = SECURITY_LIB_DIR.parent / "security" / "compliance-checker.sh"
 
-        result = subprocess.run(
+        result = await asyncio.to_thread(
+                     subprocess.run,
             [
                 "bash",
                 "-c",
