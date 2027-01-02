@@ -16,6 +16,12 @@
       "paths": [
         "scripts/ai/ouros-context-packet"
       ]
+    },
+    "tests-agent": {
+      "paths": [
+        "scripts/ai/ouros-temporal-run",
+        "scripts/ai/ouros-trajectory-collect"
+      ]
     }
   }
 }
