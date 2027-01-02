@@ -12,13 +12,14 @@
   );
 
   hardware.bluetooth.settings.LE = {
-    MinConnectionInterval = lib.mkDefault 6;
-    MaxConnectionInterval = lib.mkDefault 9;
+    MinConnectionInterval = lib.mkDefault 12;
+    MaxConnectionInterval = lib.mkDefault 24;
     ConnectionLatency = lib.mkDefault 0;
-    ConnectionSupervisionTimeout = lib.mkDefault 400;
+    ConnectionSupervisionTimeout = lib.mkDefault 600;
   };
 
   boot.extraModprobeConfig = ''
+    options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y disable_clkreq=y
     options rtw89_core disable_ps_mode=y
   '';
 

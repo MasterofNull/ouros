@@ -1,23 +1,28 @@
+# Evidence: CONSOL-TESTING-1 (Promote `ouros-live-oracle` and `ouros-dr-drill`)
+
 ## Objective
-Promote the live oracle and disaster recovery drill to ouros commands.
+Promote the live oracle (`ouros-live-oracle`) and disaster recovery drill (`ouros-dr-drill`) to canonical `ouros-*` commands, keeping `aq-*` compatibility shims and Nix CLI package aliases.
 
-## Scope
-Two testing commands, their aliases, activation records and CI coverage.
+## Workflow/Session IDs
+- Delegate branch: `delegate/codex-20270101-041653-9clrpd`
+- PR: `#1230`
 
-## Baseline
-The package installed both implementations under aq names.
+## Delegation Decision
+- Implementer: Codex (`codex-20270101-041653-9clrpd`)
+- Scope: Two testing commands (`scripts/testing/ouros-live-oracle`, `scripts/testing/ouros-dr-drill`), compatibility shims, Nix CLI package aliases (`nix/modules/core/ouros-cli.nix`), activation manifest, and CI coverage (`scripts/testing/test-consol-testing.py`).
 
-## Changes
-The package installs canonical scripts and links three aliases directly to them.
+## Commands Executed
+- `python3 scripts/testing/test-consol-testing.py`
+- `./scripts/governance/ouros-preflight --json`
 
-## Validation
-The compatibility test imported both legacy modules and found their callable entry points.
+## Validation Evidence
+- The compatibility test imported both legacy shims and promoted `ouros-*` modules and verified their callable entry points and Nix CLI package aliases (`ouros-live-oracle`, `ouros-dr-drill`, `ouros-oracle`, `aq-live-oracle`, `aq-dr-drill`).
 
-## Evidence
-Run python3 scripts/testing/test-consol-testing.py to reproduce the import check.
+## Rollback Plan
+- Revert the promotion commit and rebuild the CLI package.
 
-## Risks
-The import check leaves live probes and package activation for deployment verification.
+## Residual Risk
+- The import check validates static module wiring and CLI packaging; live host probes and package activation are verified on the next batched NixOS host rebuild/switch.
 
-## Rollback
-Revert the promotion commit and rebuild the CLI package.
+## Hint Feedback
+- Canonical `ouros-preflight` evidence heading contract applied cleanly.
