@@ -54,6 +54,10 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
+        self.enterContext(patch.dict(os.environ, {
+            "PRSI_INCIDENTS_FILE": str(self.root / "rsi-incidents.json"),
+            "AQ_DELEGATION_DIR": str(self.root),
+        }))
         for name in ("QUEUE_PATH", "PRSI_STATE_PATH", "PRSI_POLICY_FILE", "ACTIONS_LOG_PATH", "_RSI_DISPATCH_LOCK"):
             self.enterContext(patch.object(prsi, name, self.root / name))
 

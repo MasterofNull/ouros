@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-SCAN = ROOT / "scripts" / "security" / "aq-closure-scan"
+SCAN = ROOT / "scripts" / "security" / "ouros-closure-scan"
 INTAKE = ROOT / "scripts" / "security" / "rsi-intake-code-scanning.py"
 
 loader = importlib.machinery.SourceFileLoader("aq_closure_scan", str(SCAN))

@@ -126,7 +126,7 @@ class TestNatsAlertSpine(unittest.TestCase):
 class TestHealthSpiderAutoResolveReconciler(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.spider = _load_script_module("aq_health_spider_mod", REPO_ROOT / "scripts" / "ai" / "aq-health-spider")
+        cls.spider = _load_script_module("aq_health_spider_mod", REPO_ROOT / "scripts" / "ai" / "ouros-health-spider")
 
     def test_three_consecutive_passes_auto_resolve_and_emit_nats(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CLI_PATH = REPO_ROOT / "scripts/system/aq-battery-mode"
+CLI_PATH = REPO_ROOT / "scripts/system/ouros-battery-mode"
 TOUCHED_NIX_FILES = [
     REPO_ROOT / "nix/modules/hardware/battery-care.nix",
     REPO_ROOT / "nix/modules/hardware/default.nix",
@@ -43,12 +43,12 @@ def _make_mock_sysfs(
 
 class TestBatteryCare(unittest.TestCase):
     def test_cli_executable_and_usage_hook(self) -> None:
-        self.assertTrue(CLI_PATH.is_file(), "aq-battery-mode must exist")
+        self.assertTrue(CLI_PATH.is_file(), "ouros-battery-mode must exist")
         mode = CLI_PATH.stat().st_mode
-        self.assertTrue(mode & stat.S_IXUSR, "aq-battery-mode must be executable (0755)")
+        self.assertTrue(mode & stat.S_IXUSR, "ouros-battery-mode must be executable (0755)")
         text = CLI_PATH.read_text(encoding="utf-8")
         self.assertIn("# aq-usage-hook", text)
-        self.assertNotIn("subprocess", text, "aq-battery-mode must never shell out to sudo")
+        self.assertNotIn("subprocess", text, "ouros-battery-mode must never shell out to sudo")
 
     def test_status_json_modes_on_mock_sysfs(self) -> None:
         cases = [

@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/system/ouros-firmware",
+        "scripts/system/ouros-maint-brief",
+        "scripts/system/ouros-battery-mode"
+      ],
+      "tests": ["scripts/testing/test-consol-system.py"]
+    }
+  }
+}

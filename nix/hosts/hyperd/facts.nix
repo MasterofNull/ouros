@@ -66,9 +66,6 @@
       # Future model swaps need NO rebuild: sudo aq-model-switch <key>
       llamaCpp.useSymlink = true;
       llamaCpp.extraArgs = [
-        # Qwen3.6-35B on this CPU needs up to 5 minutes for large prompts.
-        "--timeout"
-        "3600"
         # 27GB RAM: one slot gets full 8192 ctx; SWB_LOCAL_CONCURRENCY=1.
         # Phase 176: was "2" — halved context to 4096 per slot, causing
         # agent context overflow on multi-tool tasks (4250 > 4096).
