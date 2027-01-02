@@ -40,8 +40,12 @@ class HistoryCards(unittest.TestCase):
             self.assertIn("notifMenu." + field + ' = expanded ? "" : itemId', card)
         for token in ("MouseArea", "Qt.PointingHandCursor", "onClicked: card.toggle()",
                       "activeFocusOnTab: true", "Keys.onReturnPressed: toggle()",
-                      "Keys.onEnterPressed: toggle()", "Keys.onSpacePressed: toggle()", "Text.WordWrap", "Text.ElideNone"):
+                      "Keys.onEnterPressed: toggle()", "Keys.onSpacePressed: toggle()", "Text.Wrap", "Text.ElideNone"):
             self.assertIn(token, card)
+        self.assertIn('property string focusedCardId: ""', source)
+        self.assertIn("if (activeFocus) notifMenu.focusedCardId = cardId", card)
+        self.assertRegex(card, r'Component.onCompleted: \{\s*if \(notifMenu.focusedCardId === cardId && '
+                               r'root.activeMenu === "notifications"\)\s*forceActiveFocus\(\)')
         for flag in ("true", "false"):
             self.assertIn("delegate: HistoryCard { resolved: " + flag + " }", source)
 

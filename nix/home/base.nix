@@ -1114,7 +1114,15 @@ in {
           radius: 6
           color: root.colCard
           border.color: activeFocus ? root.colAccent : (modelData.read ? root.colCardBorder : root.notifSeverityColor(modelData.severity))
+          readonly property string cardId: (resolved ? "resolved:" : "notification:") + itemId
           activeFocusOnTab: true
+          onActiveFocusChanged: {
+            if (activeFocus) notifMenu.focusedCardId = cardId;
+          }
+          Component.onCompleted: {
+            if (notifMenu.focusedCardId === cardId && root.activeMenu === "notifications")
+              forceActiveFocus();
+          }
           Keys.onReturnPressed: toggle()
           Keys.onEnterPressed: toggle()
           Keys.onSpacePressed: toggle()
@@ -1144,7 +1152,7 @@ in {
                 font.family: root.hudFont
                 font.pixelSize: 11
                 font.bold: card.resolved || !card.modelData.read
-                wrapMode: card.expanded ? Text.WordWrap : Text.NoWrap
+                wrapMode: card.expanded ? Text.Wrap : Text.NoWrap
                 elide: card.expanded ? Text.ElideNone : Text.ElideRight
               }
               Text {
@@ -1165,7 +1173,7 @@ in {
               color: root.colSubText
               font.family: root.hudFont
               font.pixelSize: 10
-              wrapMode: Text.WordWrap
+              wrapMode: Text.Wrap
               maximumLineCount: card.expanded ? 2147483647 : 3
               elide: card.expanded ? Text.ElideNone : Text.ElideRight
             }
@@ -2499,6 +2507,16 @@ in {
                   property var items: notifMenu.nd.items || []
                   property var resolvedAlerts: notifMenu.nd.resolved_alerts || []
                   property int resolvedN: notifMenu.resolvedAlerts.length
+                  property string focusedCardId: ""
+                  onVisibleChanged: if (!visible) focusedCardId = ""
+                  Connections {
+                    target: keyFocus
+                    // Delegate removal can temporarily leave the scope without a focused child.
+                    function onScopedFocusItemChanged() {
+                      const item = keyFocus.scopedFocusItem;
+                      if (item && item.cardId === undefined) notifMenu.focusedCardId = "";
+                    }
+                  }
                   property string expandedNotifId: ""
                   property string expandedResolvedId: ""
                   property bool resolvedExpanded: false
