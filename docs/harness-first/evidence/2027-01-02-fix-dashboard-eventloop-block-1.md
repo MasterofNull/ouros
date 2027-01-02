@@ -16,7 +16,37 @@ Eliminate live Command Center Dashboard (`:8889`, Issue `#1260`) asyncio event-l
 
 ## Commands Executed
 
-- `python3 scripts/testing/test-dashboard-no-blocking-subprocess.py` (before fix: exit 1, 8 blocking calls; after fix: exit 0, 0 blocking calls)
+### origin/main before the fix (exit 1)
+
+```text
+$ tmp=$(mktemp -d)
+$ git archive origin/main dashboard/backend | tar -x -C "$tmp"
+$ mkdir -p "$tmp/scripts/testing"
+$ cp scripts/testing/test-dashboard-no-blocking-subprocess.py "$tmp/scripts/testing/"
+$ python3 "$tmp/scripts/testing/test-dashboard-no-blocking-subprocess.py"
+dashboard/backend/api/routes/adk.py:94 subprocess.run
+dashboard/backend/api/routes/security.py:166 subprocess.run
+dashboard/backend/api/routes/security.py:97 subprocess.run
+dashboard/backend/api/routes/security.py:454 subprocess.run
+dashboard/backend/api/services/ai_service_health.py:227 subprocess.run
+dashboard/backend/api/services/ai_service_health.py:235 subprocess.run
+dashboard/backend/api/services/ai_service_health.py:243 subprocess.run
+dashboard/backend/api/services/container_manager.py:93 subprocess.run
+dashboard/backend/api/services/container_manager.py:70 subprocess.run
+dashboard/backend/api/services/container_manager.py:50 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:593 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:288 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:324 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:618 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:628 subprocess.run
+dashboard/backend/api/services/service_manager.py:110 subprocess.run
+dashboard/backend/api/services/service_manager.py:168 subprocess.run
+dashboard/backend/api/services/service_manager.py:140 subprocess.run
+dashboard/backend/api/services/service_manager.py:149 subprocess.run
+19 blocking calls
+```
+
+- `python3 scripts/testing/test-dashboard-no-blocking-subprocess.py` (exit 0, 0 blocking calls)
 - `python3 -m py_compile` on all 7 modified `dashboard/backend/` Python files and the new test script
 - `python3 scripts/governance/ouros-preflight --json`
 
@@ -27,16 +57,31 @@ The R2 guard follows same-module and same-class synchronous helpers. The origina
 ### Before (fails without the fix, exit 1)
 
 ```text
-$ python3 scripts/testing/test-dashboard-no-blocking-subprocess.py
-dashboard/backend/api/routes/adk.py:95 subprocess.run
-dashboard/backend/api/routes/security.py:98 subprocess.run
-dashboard/backend/api/services/container_manager.py:96 subprocess.run
-dashboard/backend/api/services/container_manager.py:73 subprocess.run
+$ tmp=$(mktemp -d)
+$ git archive origin/main dashboard/backend | tar -x -C "$tmp"
+$ mkdir -p "$tmp/scripts/testing"
+$ cp scripts/testing/test-dashboard-no-blocking-subprocess.py "$tmp/scripts/testing/"
+$ python3 "$tmp/scripts/testing/test-dashboard-no-blocking-subprocess.py"
+dashboard/backend/api/routes/adk.py:94 subprocess.run
+dashboard/backend/api/routes/security.py:166 subprocess.run
+dashboard/backend/api/routes/security.py:97 subprocess.run
+dashboard/backend/api/routes/security.py:454 subprocess.run
+dashboard/backend/api/services/ai_service_health.py:227 subprocess.run
+dashboard/backend/api/services/ai_service_health.py:235 subprocess.run
+dashboard/backend/api/services/ai_service_health.py:243 subprocess.run
+dashboard/backend/api/services/container_manager.py:93 subprocess.run
+dashboard/backend/api/services/container_manager.py:70 subprocess.run
+dashboard/backend/api/services/container_manager.py:50 subprocess.run
 dashboard/backend/api/services/metrics_collector.py:593 subprocess.run
 dashboard/backend/api/services/metrics_collector.py:288 subprocess.run
 dashboard/backend/api/services/metrics_collector.py:324 subprocess.run
-dashboard/backend/api/services/service_manager.py:175 subprocess.run
-8 blocking calls
+dashboard/backend/api/services/metrics_collector.py:618 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:628 subprocess.run
+dashboard/backend/api/services/service_manager.py:110 subprocess.run
+dashboard/backend/api/services/service_manager.py:168 subprocess.run
+dashboard/backend/api/services/service_manager.py:140 subprocess.run
+dashboard/backend/api/services/service_manager.py:149 subprocess.run
+19 blocking calls
 ```
 
 ### After (exit 0)
@@ -52,7 +97,8 @@ Revert the squash commit cleanly via `git revert <sha>`; all changes are isolate
 
 ## Residual Risk
 
-- Low: offloading via `asyncio.to_thread` uses the default executor pool and adds bounded 5s timeouts to previously unbounded `systemctl` queries. Live host verification follows in the next batched `proto/dogfood-*` switch.
+- Systemctl queries use 5s timeouts. Container actions use `--no-block` with a 10s timeout. Success indicates that systemd accepted the job.
+- Low risk. Cache misses in the cross-module TTL-cached helpers `get_ai_runtime_units` and `get_monitored_units` in `api/services/systemd_units.py` remain a follow-up outside the same-module AST guard. Live host verification follows in the next batched switch.
 
 ## Hint Feedback
 

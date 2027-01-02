@@ -74,7 +74,7 @@ class ContainerManager:
         unit = self._to_unit(container_id)
         try:
             result = subprocess.run(
-                ["systemctl", action, unit],
+                ["systemctl", action, "--no-block", unit],
                 capture_output=True,
                 text=True,
                 timeout=10,
