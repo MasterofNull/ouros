@@ -53,7 +53,12 @@
       patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
-      install -m 0755 ${../../../scripts/security/ouros-closure-scan} "$out/bin/ouros-closure-scan"
+      cat > "$out/bin/ouros-closure-scan" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-closure-scan} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-closure-scan"
       ln -sf ouros-closure-scan "$out/bin/aq-closure-scan"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
       install -m 0755 ${../../../scripts/system/ouros-live-flush} "$out/bin/ouros-live-flush"

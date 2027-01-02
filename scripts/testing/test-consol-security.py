@@ -19,7 +19,21 @@ class SecurityCommands(unittest.TestCase):
         for line in phase.splitlines():
             if line.strip():
                 self.assertTrue(line.startswith("      "), line)
-        self.assertIn('install -m 0755 ${../../../scripts/security/ouros-closure-scan} "$out/bin/ouros-closure-scan"', phase)
+        wrapper = phase.split('cat > "$out/bin/ouros-closure-scan" <<EOF', 1)[1].split("EOF", 1)[0]
+        self.assertIn('export OUROS_REPO_ROOT=', wrapper)
+        self.assertIn('${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}', wrapper)
+        self.assertIn('exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-closure-scan}', wrapper)
+
+    def test_closure_scan_repo_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = subprocess.check_output(
+                ["python3", "-c", "import runpy, sys; print(runpy.run_path(sys.argv[1])['REPO_ROOT'])",
+                 SCRIPTS / "security/ouros-closure-scan"],
+                env={**os.environ, "OUROS_REPO_ROOT": str(root / ".." / root.name)},
+                text=True,
+            )
+            self.assertEqual(result.strip(), str(root.resolve()))
 
     def test_packaged_origins(self):
         with tempfile.TemporaryDirectory() as directory:

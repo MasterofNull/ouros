@@ -15,6 +15,12 @@
         "scripts/testing/test-consol-security.py"
       ]
     },
+    "tests-misc-a-c": {
+      "paths": [
+        "scripts/security/ouros-cred-radar",
+        "scripts/security/ouros-owner-sign"
+      ]
+    },
     "tests-advisory-catalog": {
       "paths": [
         "scripts/security/ouros-advisory-sync"

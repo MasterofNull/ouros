@@ -38,7 +38,11 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = (
+    Path(os.environ["OUROS_REPO_ROOT"]).resolve()
+    if os.environ.get("OUROS_REPO_ROOT")
+    else Path(__file__).resolve().parents[2]
+)
 SEVERITIES = ("critical", "high", "medium", "low")
 
 
