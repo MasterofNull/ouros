@@ -29,7 +29,9 @@ Alejandra reported “Your code complies with the Alejandra style.” Bash synta
  Ran 18 tests in 0.005s
 
 OK
-Ran 4 tests in 0.185s
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.953s
 
 OK
 ```
@@ -42,7 +44,9 @@ Restore the four edited files from the baseline and archive the new test, regist
 
 ## Residual Risk
 
-The check-volume CLI accepts transfer counters and exits 2 on hold. Live enforcement and session activation remain unverified.
+Setting `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` disables Claude Remote Control and feature-flag evaluation.
+
+The delegate test exercised the real volume CLI with 4 and 1,048,576 prompt bytes against one output byte. Only the larger transfer emitted a structured warning. The audit counts prompt text and combined stdout and stderr after completion. It cannot prevent an upload already sent. Live enforcement and session activation remain unverified.
 
 ## Hint Feedback
 

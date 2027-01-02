@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -43,6 +44,27 @@ class TelemetryExfilTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertEqual(json.loads(result.stdout)["outcome"], outcome)
+
+    def test_delegate_volume(self):
+        directory = ROOT / "scripts/ai"
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output"
+            output.write_bytes(b"x")
+            for size in (2, 524288):
+                result = subprocess.run(
+                    ["bash", "-c", 'source "$1/delegate-to-claude"; SCRIPT_DIR=$1; '
+                     'prompt=$(cat); audit_egress_volume "$prompt" "$2"', "bash", directory, output],
+                    input="é" * size,
+                    capture_output=True, text=True, check=True,
+                )
+                if size == 2:
+                    self.assertEqual(result.stderr, "")
+                else:
+                    warning = json.loads(result.stderr)
+                    self.assertEqual(warning["event"], "claude_volume_warning")
+                    self.assertEqual(warning["tx_bytes"], 1048576)
+                    self.assertEqual(warning["rx_bytes"], 1)
+                    self.assertTrue(warning["verdict"]["alert"])
 
     def test_missing_limits(self):
         self.assertEqual(check_egress_volume_anomaly("grok", 1, 1, {})["action"], "hold")
