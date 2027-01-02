@@ -25,7 +25,7 @@ $ python3 scripts/testing/test-consol-security.py
 FAIL: test_packaged_help (__main__.SecurityCommands.test_packaged_help)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-005339-uwhirg/scripts/testing/test-consol-security.py", line 38, in test_packaged_help
+  File "<repo-root>/scripts/testing/test-consol-security.py", line 38, in test_packaged_help
     self.assertEqual(result.returncode, 0, result.stderr)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 1 != 0 : Traceback (most recent call last):
