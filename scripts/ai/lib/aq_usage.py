@@ -29,10 +29,10 @@ def record(path, modname="__main__"):
         if os.environ.get("AQ_VIA_ROUTER"):
             return
         real = os.path.realpath(path)
-        self_name = os.path.basename(path)
+        self_name = os.path.basename(path).removeprefix(".").removesuffix("-wrapped")
         name = re.sub(r"(\.py|\.sh)$", "", self_name)
         name = name[3:] if name.startswith("aq-") else name
-        repo = os.path.dirname(os.path.dirname(os.path.dirname(real)))
+        repo = os.environ.get("OUROS_REPO_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(real)))
         ledger = os.environ.get("AQ_USAGE_LEDGER") or os.path.join(
             repo, ".agents", "telemetry", "aq-usage.jsonl")
         agent = (os.environ.get("AQ_AGENT_NAME") or os.environ.get("AQ_AGENT")
