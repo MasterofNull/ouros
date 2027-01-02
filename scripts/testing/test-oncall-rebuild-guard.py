@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for rebuild-window alert suppression in aq-health-spider and dedup TTL unsticking in aq-oncalld."""
+"""Tests for rebuild-window alert suppression in ouros-health-spider and dedup TTL unsticking in aq-oncalld."""
 from __future__ import annotations
 
 import asyncio
@@ -22,7 +22,7 @@ from oncalld_engine import OnCallDaemonEngine  # noqa: E402
 
 
 def _load_health_spider_module():
-    spider_path = _REPO_ROOT / "scripts" / "ai" / "aq-health-spider"
+    spider_path = _REPO_ROOT / "scripts" / "ai" / "ouros-health-spider"
     loader = importlib.machinery.SourceFileLoader("aq_health_spider_mod", str(spider_path))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     assert spec is not None
