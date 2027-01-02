@@ -72,6 +72,24 @@ class LiteProfile(unittest.TestCase):
         )
         self.assertEqual(enabled.strip(), "true")
 
+    def test_real_module(self):
+        expression = """
+          let
+            host = (builtins.getFlake (toString ./.)).nixosConfigurations.hyperd-minimal;
+            result = host.extendModules {
+              modules = [
+                ./nix/modules/profiles/lite.nix
+                ({ lib, ... }: { mySystem.hardware.systemRamGb = lib.mkForce 16; })
+              ];
+            };
+          in result.config.mySystem.aiStack.llamaCpp.enable
+        """
+        enabled = subprocess.check_output(
+            ["nix", "eval", "--offline", "--impure", "--expr", expression],
+            cwd=ROOT, text=True,
+        )
+        self.assertEqual(enabled.strip(), "true")
+
     def test_runbook(self):
         guide = (ROOT / "docs/operations/OFFLINE-INSTALLER-RUNBOOK.md").read_text()
         for heading in (

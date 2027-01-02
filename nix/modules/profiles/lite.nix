@@ -31,7 +31,6 @@ in {
     mcpServers.enable = lib.mkDefault false;
     mcpServers.postgres.enable = lib.mkDefault false;
     aiStack.backend = lib.mkDefault "llamacpp";
-    aiStack.llamaCpp.parallel = lib.mkDefault 1;
     aiStack.llamaCpp.gpuLayers = lib.mkDefault 0;
     aiStack.switchboard.defaultProvider = lib.mkDefault "local";
     aiStack.switchboard.remoteUrl = lib.mkDefault null;
