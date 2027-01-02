@@ -19,7 +19,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD_BACKEND = REPO_ROOT / "dashboard" / "backend"
 AISTACK_PATH = DASHBOARD_BACKEND / "api" / "routes" / "aistack.py"
-HEALTH_SPIDER_PATH = REPO_ROOT / "scripts" / "ai" / "aq-health-spider"
+HEALTH_SPIDER_PATH = REPO_ROOT / "scripts" / "ai" / "ouros-health-spider"
 BT_HID_MODULE_PATH = REPO_ROOT / "nix" / "modules" / "hardware" / "bluetooth-hid-stability.nix"
 HYPERD_HOST_PATH = REPO_ROOT / "nix" / "hosts" / "hyperd" / "default.nix"
 

@@ -1140,6 +1140,17 @@ in {
         serviceConfig =
           commonServiceConfig
           // {
+            MemoryHigh =
+              lib.mkDefault
+              {
+                nano = "192M";
+                micro = "384M";
+                small = "768M";
+                medium = "1536M";
+                large = "3G";
+              }.${
+                cfg.hardwareTier
+              };
             User = aidbUser;
             ExecStart = lib.escapeShellArgs [
               "${aidbPython}/bin/python3"
@@ -1260,6 +1271,17 @@ in {
         serviceConfig =
           commonServiceConfig
           // {
+            MemoryHigh =
+              lib.mkDefault
+              {
+                nano = "192M";
+                micro = "384M";
+                small = "768M";
+                medium = "1536M";
+                large = "3G";
+              }.${
+                cfg.hardwareTier
+              };
             User = hybridUser;
             # Phase 72.x — attach AppArmor profile (complain mode; enforce after May-30 soak)
             AppArmorProfile = "ai-hybrid-coordinator";
@@ -2065,12 +2087,12 @@ in {
           // {
             Type = "simple";
             User = svcUser;
-            # aq-health-spider is a Python script; explicit interpreter bypasses the
+            # ouros-health-spider is a Python script; explicit interpreter bypasses the
             # noexec bind-mount ProtectHome="read-only" places on /home.
             # Script from repoSource (Nix store copy) — world-readable, in ReadOnlyPaths.
             ExecStart = lib.escapeShellArgs [
               "${pkgs.python3}/bin/python3"
-              "${toString repoSource}/scripts/ai/aq-health-spider"
+              "${toString repoSource}/scripts/ai/ouros-health-spider"
               "--interval"
               "900"
             ];
@@ -3182,8 +3204,8 @@ in {
             /var/lib/nixos-ai-stack/model-imports/ rwk,
             /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
-            /var/lib/llama-cpp/kv-cache/ r,
-            /var/lib/llama-cpp/kv-cache/** r,
+            ${llama.slotSavePath}/ r,
+            ${llama.slotSavePath}/** r,
             /var/lib/ai-stack/maintenance/ r,
             /var/lib/ai-stack/maintenance/** r,
             # auto-added by apparmor-fix-agent 2026-05-30

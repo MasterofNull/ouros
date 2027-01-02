@@ -4,7 +4,13 @@ import json
 import re
 from pathlib import Path
 
-DEFAULT_ORIGINS = Path(__file__).resolve().parents[3] / "config" / "advisory-origins.json"
+_HERE = Path(__file__).resolve()
+REPO_ROOT = _HERE.parents[3] if len(_HERE.parents) > 3 else _HERE.parent
+PACKAGED_ORIGINS = Path(__file__).resolve().parent.parent / "share/ouros/config/advisory-origins.json"
+DEFAULT_ORIGINS = (
+    PACKAGED_ORIGINS if PACKAGED_ORIGINS.is_file()
+    else REPO_ROOT / "config" / "advisory-origins.json"
+)
 METADATA_ONLY = frozenset({"epss", "exploit-db"})
 REQUIRED = METADATA_ONLY | {
     "github-advisory", "cisa-kev", "nvd", "osv", "nixos-security", "vendor-advisory",

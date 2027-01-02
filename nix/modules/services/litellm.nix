@@ -115,6 +115,8 @@ in {
       };
 
       serviceConfig = {
+        MemoryHigh = lib.mkDefault "1G";
+        MemoryMax = lib.mkDefault "1536M";
         ExecStart = pkgs.writeShellScript "ai-litellm-start" ''
           set -euo pipefail
           KEY_FILE="/var/lib/ai-litellm/master.key"

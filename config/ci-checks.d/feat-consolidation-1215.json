@@ -1,0 +1,30 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-consol-security.py",
+        "scripts/security/ouros-closure-scan",
+        "scripts/system/ouros",
+        "nix/modules/core/ouros-cli.nix",
+        "scripts/ai/lib/advisory_origins.py",
+        "scripts/security/ouros-cred-radar",
+        "scripts/security/ouros-owner-sign",
+        "scripts/security/ouros-advisory-sync"
+      ],
+      "tests": [
+        "scripts/testing/test-consol-security.py"
+      ]
+    },
+    "tests-misc-a-c": {
+      "paths": [
+        "scripts/security/ouros-cred-radar",
+        "scripts/security/ouros-owner-sign"
+      ]
+    },
+    "tests-advisory-catalog": {
+      "paths": [
+        "scripts/security/ouros-advisory-sync"
+      ]
+    }
+  }
+}
