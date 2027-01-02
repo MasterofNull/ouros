@@ -93,6 +93,14 @@ def test_activation_fallback_drift_ignores_present_qa_harness(tmp_path, monkeypa
     assert health_spider._activation_fallback_drift_check() == []
 
 
+def test_spider_service_path_includes_procps():
+    module = Path(__file__).resolve().parents[2] / "nix/modules/services/mcp-servers.nix"
+    service = module.read_text().split("systemd.services.ai-health-spider = {", 1)[1]
+    path = service.split("serviceConfig =", 1)[0].split("path =", 1)[1].split("[", 1)[1]
+    packages = path.split("]", 1)[0].split()
+    assert "procps" in packages or "pkgs.procps" in packages, "ai-health-spider.path must provide pgrep via procps"
+
+
 if __name__ == "__main__":
     import pytest
 
