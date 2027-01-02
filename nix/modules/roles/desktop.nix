@@ -130,6 +130,9 @@ in {
           makeBinaryWrapper "${pkgs.util-linux}/bin/setpriv" "$out/libexec/sniffnet-shims/xdg-open" \
             --add-flags "--inh-caps=-all" --add-flags "--ambient-caps=-all" \
             --add-flags "--" --add-flags "${pkgs.xdg-utils}/bin/xdg-open"
+          makeBinaryWrapper "${pkgs.util-linux}/bin/setpriv" "$out/libexec/sniffnet-shims/zenity" \
+            --add-flags "--inh-caps=-all" --add-flags "--ambient-caps=-all" \
+            --add-flags "--" --add-flags "${pkgs.zenity}/bin/zenity"
           makeBinaryWrapper "${pkgs.sniffnet}/bin/sniffnet" "$out/bin/sniffnet" \
             --prefix PATH : "$out/libexec/sniffnet-shims"
         '';

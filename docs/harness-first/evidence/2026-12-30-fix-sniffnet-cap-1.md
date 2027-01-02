@@ -73,6 +73,8 @@ OK
 Revert the four-file slice together to restore the prior desktop configuration.
 
 ## Residual Risk
+In-process code, including a user-writable Vulkan implicit layer under `~/.local/share/vulkan`, retains Sniffnet’s file capabilities. Ambient capabilities alone do not trigger `AT_SECURE`. This risk is inherent in granting file capabilities to a GUI binary.
+
 Runtime capability propagation and browser launch require a built desktop.
 
 ## Hint Feedback

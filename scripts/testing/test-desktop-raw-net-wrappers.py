@@ -16,11 +16,15 @@ class DesktopWrappers(unittest.TestCase):
         self.assertIn('sniffnet = rawNet "${sniffnetWrapped}/bin/sniffnet";', wrappers)
         build = " ".join(wrappers.replace(chr(92), " ").split())
         self.assertNotRegex(build, r"#!/bin/sh|writeShellScript")
-        self.assertIn('nativeBuildInputs = [ pkgs.makeBinaryWrapper ];', build)
+        self.assertIn('nativeBuildInputs = [pkgs.makeBinaryWrapper];', build)
         self.assertIn(
             'makeBinaryWrapper "${pkgs.util-linux}/bin/setpriv" "$out/libexec/sniffnet-shims/xdg-open" '
             '--add-flags "--inh-caps=-all" --add-flags "--ambient-caps=-all" '
             '--add-flags "--" --add-flags "${pkgs.xdg-utils}/bin/xdg-open"', build)
+        self.assertIn(
+            'makeBinaryWrapper "${pkgs.util-linux}/bin/setpriv" "$out/libexec/sniffnet-shims/zenity" '
+            '--add-flags "--inh-caps=-all" --add-flags "--ambient-caps=-all" '
+            '--add-flags "--" --add-flags "${pkgs.zenity}/bin/zenity"', build)
         self.assertIn(
             'makeBinaryWrapper "${pkgs.sniffnet}/bin/sniffnet" "$out/bin/sniffnet" '
             '--prefix PATH : "$out/libexec/sniffnet-shims"', build)
