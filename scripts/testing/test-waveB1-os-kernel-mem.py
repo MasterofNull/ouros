@@ -68,9 +68,9 @@ def check_static() -> None:
         "ram-tuning.nix must enable zswap.shrinker_enabled=1",
     )
     assert_true(
-        "min-free = lib.mkDefault 10737418240;" in base_text
-        and "max-free = lib.mkDefault 32212254720;" in base_text,
-        "base.nix must set min-free (10 GiB) and max-free (30 GiB) GC guardrails",
+        "min-free = lib.mkDefault 32212254720;" in base_text
+        and "max-free = lib.mkDefault 64424509440;" in base_text,
+        "base.nix must set min-free (30 GiB) and max-free (60 GiB) GC guardrails",
     )
     assert_true(
         NIX_COMMUNITY_URL in base_text and NIX_COMMUNITY_KEY in base_text,
@@ -147,12 +147,12 @@ def check_evaluated() -> None:
         f"expected nix.settings.cores <= 4 for <=32G host, got {cores!r}",
     )
     assert_true(
-        nix_settings.get("min-free") == 10737418240,
-        f"expected nix.settings.min-free == 10737418240, got {nix_settings.get('min-free')!r}",
+        nix_settings.get("min-free") == 32212254720,
+        f"expected nix.settings.min-free == 32212254720, got {nix_settings.get('min-free')!r}",
     )
     assert_true(
-        nix_settings.get("max-free") == 32212254720,
-        f"expected nix.settings.max-free == 32212254720, got {nix_settings.get('max-free')!r}",
+        nix_settings.get("max-free") == 64424509440,
+        f"expected nix.settings.max-free == 64424509440, got {nix_settings.get('max-free')!r}",
     )
     extra_subs = nix_settings.get("extra-substituters", [])
     extra_keys = nix_settings.get("extra-trusted-public-keys", [])
