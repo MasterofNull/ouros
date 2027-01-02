@@ -9,9 +9,25 @@
   ourosCliPkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "ouros-cli-suite";
     version = "1.0.0";
+    nativeBuildInputs = [pkgs.makeWrapper];
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-merge-train" <<EOF
+      #! ${pkgs.runtimeShell}
+      export PATH="${lib.makeBinPath [pkgs.gh pkgs.git]}:\$PATH"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/governance/ouros-merge-train} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-merge-train"
+      cat > "$out/bin/ouros-preflight" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="${lib.makeBinPath [pkgs.python3 pkgs.git pkgs.bash]}:\$PATH"
+      exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
+      EOF
+      chmod +x "$out/bin/ouros-preflight"
+      makeWrapper ${pkgs.python3}/bin/python3 "$out/bin/ouros-vault-offload" \
+        --add-flags "${../../../scripts/ai/ouros-vault-offload}" \
+        --prefix PATH : ${lib.makeBinPath [pkgs.git pkgs.zstd pkgs.python3]}
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
@@ -31,6 +47,8 @@
       exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-grade} "\$@"
       EOF
       chmod 0755 "$out/bin/ouros-grade"
+      install -m 0755 ${../../../scripts/security/ouros-cbom-audit} "$out/bin/ouros-cbom-audit"
+      patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
@@ -206,6 +224,7 @@
       install -m 0644 ${../../../scripts/ai/lib/speculative_race.py} "$out/bin/lib/speculative_race.py"
       install -m 0755 ${../../../scripts/system/aq-firmware} "$out/bin/aq-firmware"
       install -m 0755 ${../../../scripts/ai/aq-voice} "$out/bin/aq-voice"
+      install -m 0755 ${../../../scripts/security/ouros-pi-redteam} "$out/bin/ouros-pi-redteam"
       install -m 0755 ${../../../scripts/security/aq-redteam-drill} "$out/bin/aq-redteam-drill"
       install -m 0755 ${../../../scripts/ai/aq-mtp-autotune} "$out/bin/aq-mtp-autotune"
       install -m 0755 ${../../../scripts/ai/aq-win-harvest} "$out/bin/aq-win-harvest"
