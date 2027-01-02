@@ -5,6 +5,7 @@
   ...
 }: let
   cfg = config.mySystem.branding;
+  cliPython = pkgs.python3.withPackages (import ../../lib/cli-python-packages.nix);
   attentionDir = "${config.mySystem.mcpServers.repoPath}/.agents/attention";
   ourosCliPkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "ouros-cli-suite";
@@ -53,6 +54,13 @@
       patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
+      cat > "$out/bin/ouros-closure-scan" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-closure-scan} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-closure-scan"
+      ln -sf ouros-closure-scan "$out/bin/aq-closure-scan"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
       install -m 0755 ${../../../scripts/system/ouros-live-flush} "$out/bin/ouros-live-flush"
       install -m 0755 ${../../../scripts/system/ouros-proto-sync} "$out/bin/ouros-proto-sync"
@@ -133,8 +141,6 @@
       ln -sf aq-owner-brief "$out/bin/ouros-brief"
       ln -sf aq-worktree-gc "$out/bin/ouros-worktree-gc"
       ln -sf ouros-model-bench "$out/bin/ouros-bench"
-      ln -sf aq-cred-radar "$out/bin/ouros-cred-radar"
-      ln -sf aq-advisory-sync "$out/bin/ouros-advisory-sync"
 
       scripts="$out/share/ouros/scripts/ai"
       mkdir -p "$scripts"
@@ -199,10 +205,22 @@
       EOF
       chmod 0755 "$out/bin/ouros-llama-warm"
       ln -sf ouros-llama-warm "$out/bin/aq-llama-warm"
-      install -m 0755 ${../../../scripts/security/aq-advisory-sync} "$out/bin/aq-advisory-sync"
+      cat > "$out/bin/ouros-advisory-sync" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      export PYTHONPATH="$out/bin"
+      exec ${cliPython}/bin/python3 ${../../../scripts/security/ouros-advisory-sync} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-advisory-sync"
+      install -m 0644 ${../../../scripts/ai/lib/advisory_records.py} "$out/bin/advisory_records.py"
+      install -m 0644 ${../../../scripts/ai/lib/advisory_origins.py} "$out/bin/advisory_origins.py"
+      ln -sf ouros-advisory-sync "$out/bin/aq-advisory-sync"
+      install -Dm 0644 ${../../../config/advisory-origins.json} "$out/share/ouros/config/advisory-origins.json"
+      install -m 0755 ${../../../scripts/security/ouros-cred-radar} "$out/bin/ouros-cred-radar"
       install -m 0755 ${../../../scripts/security/aq-cred-radar} "$out/bin/aq-cred-radar"
       install -m 0755 ${../../../scripts/security/ouros-foundation-c-audit} "$out/bin/ouros-foundation-c-audit"
       ln -sf ouros-foundation-c-audit "$out/bin/aq-foundation-c-audit"
+      install -m 0755 ${../../../scripts/security/ouros-owner-sign} "$out/bin/ouros-owner-sign"
       install -m 0755 ${../../../scripts/security/aq-owner-sign} "$out/bin/aq-owner-sign"
       install -m 0755 ${../../../scripts/deploy/ouros-backup-verify} "$out/bin/ouros-backup-verify"
       ln -sf ouros-backup-verify "$out/bin/aq-backup-verify"

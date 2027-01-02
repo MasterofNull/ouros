@@ -5,7 +5,7 @@ groups=(
   "Start & Learn: setup init host-init doctor vet credits sanitize"
   "Build & AI: checkpoint recovery-owner conformal-gate acquire workspace workspace-dispatch bench hints research tracker brief frontier-triage"
   "System & Hardware: update maint maint-brief firmware battery-mode power dns menu spinner"
-  "Security & Ops: alerts rsi health-spider cbom-audit state-verify qa grade utcp-export release-attest redteam pi-redteam sandbox guard autonomy authority-prove privacy-optout"
+  "Security & Ops: alerts rsi health-spider closure-scan cred-radar owner-sign advisory-sync cbom-audit state-verify qa grade utcp-export release-attest redteam pi-redteam sandbox guard autonomy authority-prove privacy-optout"
 )
 
 case "${1-}" in
@@ -26,6 +26,18 @@ esac
 cmd=$1
 shift
 case "$cmd" in
+  closure-scan)
+    scanner="$(dirname "${BASH_SOURCE[0]}")/ouros-closure-scan"
+    if [[ -x "$scanner" ]]; then
+      exec "$scanner" "$@"
+    fi
+    repo=${OUROS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)} || exit 1
+    exec "$repo/scripts/security/ouros-closure-scan" "$@" ;;
+  cred-radar|owner-sign|advisory-sync)
+    if command -v "ouros-$cmd" >/dev/null; then
+      exec "ouros-$cmd" "$@"
+    fi
+    exec "$(dirname "$0")/../security/ouros-$cmd" "$@" ;;
   sanitize)
     if command -v ouros-sanitize >/dev/null; then
       exec ouros-sanitize "$@"

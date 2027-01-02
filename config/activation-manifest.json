@@ -736,7 +736,7 @@
       "entrypoint": "scripts/security/aq-owner-sign",
       "live_caller": "scripts/ai/aq-dev-tracker",
       "enable": null,
-      "health_signal": "scripts/security/aq-owner-sign:verify_payload",
+      "health_signal": "scripts/security/ouros-owner-sign:verify_payload",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true) using upstream OpenSSH ssh-keygen -Y sign/verify (hardware FIDO2 sk-ssh-ed25519@openssh.com and ssh-ed25519) with fail-closed dev_tracker.verify_owner_signature integration on aq-dev-tracker accept.",
       "observed_by": "aq-owner-sign status --json; scripts/testing/test-boot-verify-and-owner-sign.py",
       "consumers": [
@@ -956,7 +956,7 @@
       "entrypoint": "scripts/security/aq-cred-radar",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/security/aq-cred-radar:run_radar",
+      "health_signal": "scripts/security/ouros-cred-radar:run_radar",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true); checks Claude OAuth expiresAt, Codex quota cooldown markers, gh auth status exit code, and /run/secrets/* metadata without reading or printing secrets.",
       "observed_by": "aq-cred-radar --json; scripts/testing/test-cred-radar.py",
       "consumers": [
