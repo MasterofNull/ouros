@@ -88,6 +88,7 @@ authorization: Token TOKEN_VALUE
         assert scrub(value) == "{" + mark
     for value in [
         '{"url":"https://example.com/x","n":"keep","email":"a@b.com"}',
+        "https://unpkg.com/@types/node", "https://example.com/?email=a@b.com",
         'token_count: 5', 'total_tokens=5;', '"cache_read_input_tokens": 12,', 'max_tokens: 4096',
     ]:
         assert scrub(value) == value
@@ -101,6 +102,8 @@ authorization: Token TOKEN_VALUE
     assert scrub("Fixed the token: parser's bug\nkeep1\nkeep2") == "Fixed the " + mark + "\nkeep1\nkeep2"
     assert scrub("Secret: we don't store it\nkeep") == mark + "\nkeep"
     ambiguous = [
+        "**Password:**\nSYNTHVAL", "__password:__\nSYNTHVAL",
+        "password: ```\nSYNTHVAL\n```", "**Password:** \n\nSYNTHVAL",
         '{"password":\n"LEAK"}', 'password: !!str |\n  LEAK', 'password: &a |\n  LEAK',
         'password = (\n "LEAK"\n)', 'password: abc\n  LEAK', 'password=<<EOF\nLEAK\nEOF',
         '{"password"\n: "hunter2"}', '{"password"\n\n: "hunter2"}',

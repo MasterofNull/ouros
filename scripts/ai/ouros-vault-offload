@@ -22,9 +22,12 @@ COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
 
 def redact_url(match):
     address = match[2]
-    user, at, host = address.rpartition("@")
-    if user and at and HOST.match(host):
-        return match[1] + MARK + at + host
+    authority = re.split(r"[/?#]", address, 1)[0]
+    if ":" in authority and "@" not in authority:
+        authority = re.split(r"[?#]", address, 1)[0]
+    user, at, host = authority.rpartition("@")
+    if user and not user.endswith("/") and at and HOST.match(host):
+        return match[1] + MARK + at + host + address[len(authority):]
     return match[0]
 
 
@@ -52,6 +55,8 @@ def redact_pem(text):
 
 def ambiguous(value, following, indent):
     value = value.strip()
+    if re.fullmatch(r"[\s*_~]*", value) or value.startswith(("```", "~~~", '"""', "'''", 'r"""', "r'''")) or value == "`":
+        return True
     if (not value or value.startswith("#") or "<<" in value or value.endswith("\\")
             or re.match(r"(?:[!&]\S+\s+)*[|>]", value)):
         return True

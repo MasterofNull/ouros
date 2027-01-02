@@ -55,6 +55,11 @@ python3 scripts/governance/ouros-preflight --json
 {"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
 ```
 
+Session codex-20270101-165137-4zd54p verified four multiline rejections and two unchanged URLs. Both commands exited 0.
+
+- `python3 scripts/testing/test-ouros-vault-offload.py` returned `PASS vault offload`.
+- `python3 scripts/governance/ouros-preflight --json` returned `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
+
 ## Rollback Plan
 Revert the slice and retain the private vault.
 
