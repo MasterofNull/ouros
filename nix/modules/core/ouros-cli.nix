@@ -111,6 +111,7 @@
       install -m 0755 ${../../../scripts/system/ouros-dns} "$out/bin/ouros-dns"
       install -m 0755 ${../../../scripts/system/ouros-power} "$out/bin/ouros-power"
       install -m 0755 ${../../../scripts/system/aq-battery-mode} "$out/bin/aq-battery-mode"
+      install -m 0755 ${../../../scripts/system/ouros-battery-mode} "$out/bin/ouros-battery-mode"
       install -m 0755 ${../../../scripts/system/ouros-init} "$out/bin/ouros-init"
       install -m 0755 ${../../../scripts/deploy/ouros-host-init} "$out/bin/ouros-host-init"
       mkdir -p "$out/share/ouros/host-init/_example"
@@ -134,7 +135,6 @@
       ln -sf aq-cred-radar "$out/bin/ouros-cred-radar"
       ln -sf aq-advisory-sync "$out/bin/ouros-advisory-sync"
       ln -sf aq-backup-verify "$out/bin/ouros-backup-verify"
-      ln -sf aq-battery-mode "$out/bin/ouros-battery-mode"
 
       scripts="$out/share/ouros/scripts/ai"
       mkdir -p "$scripts"
@@ -236,6 +236,7 @@
       ln -s ouros-race "$out/bin/aq-race"
       install -m 0644 ${../../../scripts/ai/lib/speculative_race.py} "$out/bin/lib/speculative_race.py"
       install -m 0755 ${../../../scripts/system/aq-firmware} "$out/bin/aq-firmware"
+      install -m 0755 ${../../../scripts/system/ouros-firmware} "$out/bin/ouros-firmware"
       install -m 0755 ${../../../scripts/ai/aq-voice} "$out/bin/aq-voice"
       install -m 0755 ${../../../scripts/security/ouros-redteam-drill} "$out/bin/ouros-redteam-drill"
       install -m 0755 ${../../../scripts/security/ouros-pi-redteam} "$out/bin/ouros-pi-redteam"
@@ -271,7 +272,7 @@
       feedback-loop gap-auto-remediate gap-import gaps \
       git-status-agent index insights integrity-scan \
       introspection-validate llama-debug llama-set-active-model llm-monitor \
-      local-surface-scan maint-brief memory meta-optimize \
+      local-surface-scan memory meta-optimize \
       mine network-policy nft-dashboard operational-perspective \
       optimizer patterns prime prompt-eval \
       prsi-review rag-prewarm rate report-agent \

@@ -20,8 +20,9 @@
       nativeBuildInputs = [pkgs.python3];
     } ''
       install -Dm755 ${../../../scripts/system/aq-maint-brief} "$out/bin/aq-maint-brief"
+      install -Dm755 ${../../../scripts/system/ouros-maint-brief} "$out/bin/ouros-maint-brief"
       install -Dm644 ${../../../flake.lock} "$out/share/ouros/flake.lock"
-      patchShebangs "$out/bin/aq-maint-brief"
+      patchShebangs "$out/bin/aq-maint-brief" "$out/bin/ouros-maint-brief"
     '';
 in {
   options.mySystem.hardware.maintenanceHealth = {
