@@ -1,0 +1,15 @@
+{
+  "append_checks": {
+    "tests-misc-a-c": {
+      "tests": [
+        "scripts/testing/test-bt-hud-poll-storm.py"
+      ],
+      "paths": [
+        "scripts/testing/test-bt-hud-poll-storm.py",
+        "scripts/system/ouros-quickshell-telemetry",
+        "nix/home/base.nix",
+        "nix/modules/hardware/bluetooth-hid-stability.nix"
+      ]
+    }
+  }
+}
