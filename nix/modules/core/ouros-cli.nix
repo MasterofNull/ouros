@@ -9,6 +9,7 @@
   ourosCliPkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "ouros-cli-suite";
     version = "1.0.0";
+    nativeBuildInputs = [pkgs.makeWrapper];
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
@@ -24,6 +25,9 @@
       exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
       EOF
       chmod +x "$out/bin/ouros-preflight"
+      makeWrapper ${pkgs.python3}/bin/python3 "$out/bin/ouros-vault-offload" \
+        --add-flags "${../../../scripts/ai/ouros-vault-offload}" \
+        --prefix PATH : ${lib.makeBinPath [pkgs.git pkgs.zstd pkgs.python3]}
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
@@ -218,6 +222,7 @@
       install -m 0644 ${../../../scripts/ai/lib/speculative_race.py} "$out/bin/lib/speculative_race.py"
       install -m 0755 ${../../../scripts/system/aq-firmware} "$out/bin/aq-firmware"
       install -m 0755 ${../../../scripts/ai/aq-voice} "$out/bin/aq-voice"
+      install -m 0755 ${../../../scripts/security/ouros-pi-redteam} "$out/bin/ouros-pi-redteam"
       install -m 0755 ${../../../scripts/security/aq-redteam-drill} "$out/bin/aq-redteam-drill"
       install -m 0755 ${../../../scripts/ai/aq-mtp-autotune} "$out/bin/aq-mtp-autotune"
       install -m 0755 ${../../../scripts/ai/aq-win-harvest} "$out/bin/aq-win-harvest"
