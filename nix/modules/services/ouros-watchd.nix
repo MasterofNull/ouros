@@ -118,6 +118,8 @@ in {
             // {
               User = "ai-audit";
               StateDirectory = "ouros-security-watch";
+              AmbientCapabilities = ["CAP_SYS_PTRACE"];
+              CapabilityBoundingSet = ["CAP_SYS_PTRACE"];
               ExecStart = "${cli} security-sweep --once --hourly";
             };
         };

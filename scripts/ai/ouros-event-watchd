@@ -116,9 +116,8 @@ def anomalous(name, output):
     temp = snapshot.with_suffix(".tmp")
     temp.write_text(json.dumps(totals))
     temp.replace(snapshot)
-    tarpit = data.get("tarpit", {})
     return (current.get("trips_total", 0) > 0
-            or any(tarpit.get(key) for key in ("connections", "connections_total", "active_connections"))
+            or data.get("ssh_tarpit", {}).get("external_connections", 0) > 0
             or current.get("active_bans", 0) > previous.get("active_bans", 0))
 
 

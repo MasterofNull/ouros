@@ -69,7 +69,14 @@ class Watchd(unittest.TestCase):
         for trip in ("first", "replacement"):
             data = {"canary_vault": {"trips_total": 1, "latest_trip_id": trip}}
             self.assertTrue(watch["anomalous"]("active-defense", json.dumps(data)))
-        self.assertTrue(watch["anomalous"]("active-defense", '{"tarpit":{"connections_total":1}}'))
+        self.assertTrue(watch["anomalous"](
+            "active-defense",
+            '{"ssh_tarpit": {"open_clients": 1, "total_connections": 2, "external_connections": 1}}',
+        ))
+        self.assertFalse(watch["anomalous"](
+            "active-defense",
+            '{"ssh_tarpit": {"open_clients": 0, "total_connections": 2, "external_connections": 0}}',
+        ))
 
     def test_npm_findings(self):
         for marker in ("critical", "high"):
@@ -145,6 +152,8 @@ class Watchd(unittest.TestCase):
         self.assertIn('OUROS_WATCHD_STATE = "/var/lib/ouros-security-watch"', hourly)
         self.assertNotIn("/var/lib/ouros-watchd", hourly)
         self.assertIn('User = "ai-audit"', hourly)
+        self.assertIn('AmbientCapabilities = ["CAP_SYS_PTRACE"];', hourly)
+        self.assertIn('CapabilityBoundingSet = ["CAP_SYS_PTRACE"];', hourly)
         self.assertIn('OUROS_REPO_ROOT = "${../../../.}"', hourly)
 
 
