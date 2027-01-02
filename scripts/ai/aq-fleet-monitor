@@ -155,6 +155,31 @@ def format_age(created_iso: Optional[str]) -> str:
     return "—" if ts is None else format_secs(time.time() - ts)
 
 
+def pid_is_alive(pid: Any) -> bool:
+    try:
+        number = int(pid)
+        if number > 0:
+            os.kill(number, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, ValueError, TypeError, OverflowError):
+        pass
+    return True
+
+
+def display_status(record: Dict[str, Any]) -> str:
+    status = record.get("status", "unknown").lower()
+    if status in RUNNING_STATES and not pid_is_alive(record.get("pid")):
+        return "failed"
+    return status
+
+
+def dead_pid_badge(record: Dict[str, Any], status: str):
+    if status == "failed" and record.get("status", "").lower() in RUNNING_STATES:
+        return "[bold red]✗ DEAD PID[/bold red]", f"dead pid {record['pid']}"
+    return None
+
+
 def stall_reason(rec: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
     """Return why a running row looks hung, or None. Stalled = running longer than STALL_SECS with an
     empty/missing output file, or an output file untouched for STALL_SECS."""
@@ -213,12 +238,15 @@ def render_tree_panel(agent_filter: Optional[str] = None) -> Panel:
             for s in subs:
                 tid = s.get("id", "unknown")
                 role = s.get("role", "subagent")
-                st = s.get("status", "unknown").lower()
+                st = display_status(s)
                 age = format_age(s.get("created"))
                 last_op = extract_last_operation(tid)
 
-                stalled = stall_reason(s)
-                if stalled:
+                stalled = stall_reason(s) if st in RUNNING_STATES else None
+                dead = dead_pid_badge(s, st)
+                if dead:
+                    badge, last_op = dead
+                elif stalled:
                     badge = f"[bold black on yellow]⚠ STALLED[/bold black on yellow] [yellow]{escape(stalled)}[/yellow]"
                 elif st in RUNNING_STATES:
                     badge = "[bold green]▶ ACTIVE[/bold green]"
@@ -265,7 +293,7 @@ def render_fleet_panel(agent_filter: Optional[str] = None) -> Panel:
             agent = rec.get("agent", "unknown")
             role = rec.get("role", "worker")
             lane_role = f"{agent}/{role}"
-            status = rec.get("status", "unknown").lower()
+            status = display_status(rec)
             age = format_age(rec.get("created"))
             tin = rec.get("tokens_in", 0) or 0
             tout = rec.get("tokens_out", 0) or 0
@@ -275,8 +303,11 @@ def render_fleet_panel(agent_filter: Optional[str] = None) -> Panel:
             if len(last_op) > 42:
                 last_op = last_op[:40] + "…"
 
-            stalled = stall_reason(rec)
-            if stalled:
+            stalled = stall_reason(rec) if status in RUNNING_STATES else None
+            dead = dead_pid_badge(rec, status)
+            if dead:
+                status_badge, last_op = dead
+            elif stalled:
                 status_badge = "[bold black on yellow]⚠ STALLED[/bold black on yellow]"
                 last_op = stalled
                 if running_task is None:
