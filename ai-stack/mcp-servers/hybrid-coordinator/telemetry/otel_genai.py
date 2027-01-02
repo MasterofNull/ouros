@@ -645,3 +645,103 @@ def compute_experience_yield_card(events: list[dict[str, Any]]) -> dict[str, dic
         if card["passed_runs"] > 0:
             card["tokens_per_pass"] = round(card["total_tokens"] / card["passed_runs"], 2)
     return cards
+
+def compute_daily_experience_rollup(events, retention_days=30, as_of=None):
+    """Keep inclusive UTC calendar days, anchored to the newest event by default."""
+    import datetime
+    from collections import Counter
+    from math import ceil
+
+    if type(retention_days) is not int or retention_days < 1:
+        raise ValueError("invalid retention")
+    groups = {}
+    latest = None
+    for event in events:
+        ol = event.get("openlineage", event)
+        facet = ol["run"]["facets"]["genai_attribution"]
+        stamp = datetime.datetime.fromisoformat(ol["eventTime"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise ValueError("missing timezone")
+        stamp = stamp.astimezone(datetime.timezone.utc)
+        latest = max(latest or stamp.date(), stamp.date())
+        identity = tuple(facet[key] for key in ("model", "role", "model_version"))
+        if not all(isinstance(value, str) and value.strip() for value in identity):
+            raise ValueError("invalid identity")
+        if type(facet["learning_eligible"]) is not bool or not isinstance(facet["outcome"], str):
+            raise ValueError("invalid attribution")
+        counts = [facet.get(key) for key in ("input_tokens", "output_tokens")]
+        if any(value is not None and (type(value) is not int or value < 0) for value in counts):
+            raise ValueError("invalid tokens")
+        if not facet["learning_eligible"]:
+            continue
+        key = (stamp.date(), *identity)
+        row = groups.setdefault(key, dict(n=0, passed=0, token_counts=Counter(), first_seen=stamp, last_seen=stamp))
+        row["first_seen"] = min(row["first_seen"], stamp)
+        row["last_seen"] = max(row["last_seen"], stamp)
+        row["n"] += 1
+        row["passed"] += facet["outcome"] in ("success", "partial")
+        row["token_counts"][sum(value or 0 for value in counts)] += 1
+
+    result = []
+    for (day, model, role, version), row in sorted(groups.items()):
+        if not 0 <= ((as_of or latest) - day).days < retention_days:
+            continue
+        tokens = sorted(row["token_counts"].elements())
+        n = row["n"]
+        result.append(dict(day=day.isoformat(), model=model, role=role, model_version=version,
+                           first_seen=row["first_seen"].isoformat(),
+                           last_seen=row["last_seen"].isoformat(), n=n, passed=row["passed"],
+                           success_rate=row["passed"] / n, total_tokens=sum(tokens),
+                           mean_tokens=sum(tokens) / n, p50_tokens=tokens[ceil(n * .5)-1],
+                           p95_tokens=tokens[ceil(n * .95)-1], token_counts=row["token_counts"]))
+    return result
+
+
+def compute_version_priors(rollup):
+    """Pool daily counts within each model, role and version."""
+    priors = {}
+    for row in rollup:
+        key = (row["model"], row["role"], row["model_version"])
+        prior = priors.setdefault(key, dict(model=key[0], role=key[1], model_version=key[2],
+                                            n=0, passed=0, first_seen=row["first_seen"],
+                                            last_seen=row["last_seen"]))
+        prior["n"] += row["n"]
+        prior["passed"] += row["passed"]
+        prior["success_rate"] = prior["passed"] / prior["n"]
+        prior["first_seen"] = min(prior["first_seen"], row["first_seen"])
+        prior["last_seen"] = max(prior["last_seen"], row["last_seen"])
+    return sorted(priors.values(), key=lambda item: item["first_seen"])
+
+
+def detect_model_version_change(priors):
+    previous = {}
+    changes = []
+    for current in sorted(priors, key=lambda item: item["first_seen"]):
+        key = current["model"], current["role"]
+        if current["model_version"] == "unknown":
+            continue
+        baseline = previous.get(key)
+        if baseline and baseline["model_version"] != current["model_version"]:
+            changes.append(dict(baseline=baseline, current=current))
+        previous[key] = current
+    return changes
+
+
+def detect_experience_divergence(priors):
+    """One-sided Fisher exact test for a lower pass rate at alpha 0.05."""
+    from math import comb
+
+    alerts = []
+    for change in detect_model_version_change(priors):
+        old, new = change["baseline"], change["current"]
+        if new["success_rate"] >= old["success_rate"]:
+            continue
+        successes = old["passed"] + new["passed"]
+        total = old["n"] + new["n"]
+        n = new["n"]
+        tail = sum(comb(successes, k) * comb(total - successes, n - k)
+                   for k in range(max(0, n - total + successes), new["passed"] + 1))
+        probability = tail / comb(total, n)
+        if probability <= .05:
+            alerts.append(dict(change, p_value=probability))
+    return alerts

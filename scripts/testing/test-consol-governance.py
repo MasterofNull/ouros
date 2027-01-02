@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check executable governance implementations and legacy delegation."""
 
-import json
 import os
 from runpy import run_path
 import unittest
@@ -14,7 +13,8 @@ GOVERNANCE = Path(__file__).resolve().parents[1] / "governance"
 class GovernanceTest(unittest.TestCase):
     def test_unique_ci_check_ids(self):
         manifest = GOVERNANCE.parents[1] / "config" / "ci-checks.json"
-        checks = json.loads(manifest.read_text(encoding="utf-8"))["checks"]
+        loader = run_path(str(GOVERNANCE / "lib/ci_checks_loader.py"))
+        checks = loader["load_merged_ci_checks"](manifest)["checks"]
         ids = [check["id"] for check in checks]
         self.assertEqual(len(ids), len(set(ids)))
 

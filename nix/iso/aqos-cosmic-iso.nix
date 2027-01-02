@@ -7,14 +7,9 @@
   ...
 }: let
   excludedTop = [".git" ".agents" ".agent" ".reports" "result" ".direnv" ".venv" "node_modules" ".understand-anything" ".mypy_cache" ".ruff_cache" ".pytest_cache"];
-  aqosRepoSnapshot = lib.cleanSourceWith {
-    src = aqosRepoSrc;
-    name = "aqos-repo-snapshot";
-    filter = path: _type: let
-      rel = lib.removePrefix (toString aqosRepoSrc + "/") (toString path);
-    in
-      !(builtins.elem (builtins.head (lib.splitString "/" rel)) excludedTop)
-      && !(lib.hasSuffix "__pycache__" rel);
+  aqosRepoSnapshot = import ../lib/slim-source.nix {inherit lib;} {
+    root = aqosRepoSrc;
+    inherit excludedTop;
   };
 
   aqosInstallFlake = pkgs.writeShellApplication {
