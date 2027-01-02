@@ -1,0 +1,11 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": ["scripts/testing/test-ouros-privacy-optout.py"],
+      "paths": [
+        "scripts/testing/test-ouros-privacy-optout.py",
+        "scripts/security/ouros-privacy-optout"
+      ]
+    }
+  }
+}
