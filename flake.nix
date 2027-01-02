@@ -420,6 +420,17 @@
           hostName = "ouros-vm";
           profile = "ai-dev";
         };
+        ouros-vm-core = mkHost {
+          hostName = "ouros-vm";
+          profile = "ai-dev";
+          extraModules = [
+            ({lib, ...}: {
+              mySystem.roles.desktop.enable = lib.mkForce false;
+              mySystem.roles.gaming.enable = lib.mkForce false;
+              mySystem.roles.virtualization.enable = lib.mkForce false;
+            })
+          ];
+        };
       }
       # s1a (.agents/plans/aqos-installer-experience/END-TO-END-BARE-METAL-PLAN.md):
       # golden aqos-workstation profile + a REAL disko layout (unlike

@@ -1,0 +1,15 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-sec-live-console.py"
+      ],
+      "paths": [
+        "scripts/testing/test-sec-live-console.py",
+        "scripts/security/ouros-sec",
+        "dashboard/backend/api/routes/aistack.py",
+        "assets/dashboard.js"
+      ]
+    }
+  }
+}

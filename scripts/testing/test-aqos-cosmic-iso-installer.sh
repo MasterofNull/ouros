@@ -8,6 +8,7 @@ HOST=testbox USER_NAME=alice PROFILE=ai-dev
 PLAIN_PW="correct-horse-battery-staple-$$"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+export XDG_CACHE_HOME="$WORK/cache"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # 1. Syntax + flake wiring.

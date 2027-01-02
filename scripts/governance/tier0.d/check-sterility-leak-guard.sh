@@ -27,6 +27,13 @@ private = re.compile(r"\b(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.
 
 def additions():
     root = os.environ.get("STERILITY_GUARD_ROOT", Path.cwd())
+    marker = Path(root) / ".git"
+    if not args.pre_commit and marker.is_file():
+        pointer = marker.read_text().splitlines()
+        if len(pointer) == 1 and pointer[0].startswith("gitdir: "):
+            target = pointer[0][8:].strip()
+            if target and not (marker.parent / target).exists():
+                return
     diff = subprocess.check_output(
         ["git", "diff", "--cached", "-U0", "--diff-filter=AMCRT", "--no-renames", "--no-color",
          "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--no-relative"],
