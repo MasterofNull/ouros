@@ -78,6 +78,7 @@ jobs:
             });
 
   closure-changes:
+    if: github.event_name != 'merge_group'
     name: Detect closure-affecting changes
     # The closure scan builds ~577 derivations and fetches ~31 GiB; run it only when a
     # changed path can alter the hyperd-ai-dev closure.
@@ -270,6 +271,7 @@ jobs:
           if-no-files-found: ignore
 
   secrets-scan:
+    if: github.event_name != 'merge_group'
     name: Secret Detection
     runs-on: ubuntu-latest
     permissions:
