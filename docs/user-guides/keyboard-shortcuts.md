@@ -67,13 +67,13 @@ Use `Tab` for auto-completion in terminal commands:
 
 ```bash
 # Command name completion
-aq-<Tab>              # Shows: aq-report, aq-qa, aq-orchestrator, etc.
+ouros-<Tab>           # Shows: ouros-report, ouros-qa, ouros-alerts, etc.
 
 # Option completion
-aq-report --<Tab>     # Shows: --since, --format, --aidb-import, --help
+ouros-report --<Tab>     # Shows: --since, --format, --aidb-import, --help
 
 # Value completion
-aq-report --since=<Tab>  # Shows: 1d, 7d, 30d, 1w, 1m, 3m
+ouros-report --since=<Tab>  # Shows: 1d, 7d, 30d, 1w, 1m, 3m
 
 # Service name completion
 systemctl status <Tab>   # Shows available services
@@ -165,7 +165,7 @@ deploy-workflow() {
 
 quick-report() {
     echo "Generating report since $1..."
-    aq-report --since="${1:-7d}" --format=text | less
+    ouros-report --since="${1:-7d}" --format=text | less
 }
 
 watch-logs() {
@@ -227,7 +227,7 @@ Add to `.vscode/keybindings.json`:
     {
         "key": "ctrl+alt+a",
         "command": "terminal.sendSequence",
-        "args": { "text": "aq-report --since=7d --format=text\u000d" }
+        "args": { "text": "ouros-report --since=7d --format=text\u000d" }
     },
     {
         "key": "ctrl+alt+d",
@@ -249,7 +249,7 @@ nnoremap <leader>aha :!curl -s http://localhost:3000/api/health \| jq .<CR>
 nnoremap <leader>alog :terminal journalctl -u ai-hybrid-coordinator -f<CR>
 
 " Generate report
-nnoremap <leader>areport :terminal aq-report --since=7d --format=text<CR>
+nnoremap <leader>areport :terminal ouros-report --since=7d --format=text<CR>
 ```
 
 ## Tips & Tricks
@@ -281,10 +281,10 @@ Use key shortcuts more effectively with a good terminal theme:
 
 ```bash
 # Export a report with colors
-aq-report --since=7d --format=text | less -R
+ouros-report --since=7d --format=text | less -R
 
 # Use --debug for more detailed output
-aq-report --since=7d --format=text --debug 2>&1 | less -R
+ouros-report --since=7d --format=text --debug 2>&1 | less -R
 ```
 
 ## Accessibility
@@ -339,7 +339,7 @@ Print this for quick reference:
 **Pro Tip**: Combine shortcuts with aliases for maximum productivity. For example:
 ```bash
 # Create alias
-alias ai-report='aq-report --since=7d --format=text'
+alias ai-report='ouros-report --since=7d --format=text'
 
 # Then use Ctrl+R to search and run
 # Then use Alt+. to get the last argument in a new command
