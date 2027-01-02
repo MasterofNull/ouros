@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-LANDLOCK_PROBE = REPO_ROOT / "scripts" / "security" / "aq-landlock-probe"
+LANDLOCK_PROBE = REPO_ROOT / "scripts" / "security" / "ouros-landlock-probe"
 CRED_RADAR = REPO_ROOT / "scripts" / "security" / "aq-cred-radar"
 TETRAGON_MODULE = REPO_ROOT / "nix" / "modules" / "security" / "tetragon-ebpf.nix"
 SECURITY_DEFAULT = REPO_ROOT / "nix" / "modules" / "security" / "default.nix"

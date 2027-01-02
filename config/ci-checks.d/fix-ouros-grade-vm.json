@@ -1,0 +1,15 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ouros-grade-vm-worktree.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ouros-grade-vm-worktree.py",
+        "scripts/governance/tier0.d/check-sterility-leak-guard.sh",
+        "scripts/governance/tier0.d/check-gitleaks-ci-parity.sh",
+        "scripts/system/ouros-grade"
+      ]
+    }
+  }
+}
