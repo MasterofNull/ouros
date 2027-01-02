@@ -10,6 +10,15 @@ import yaml
 def main():
     root = Path(__file__).resolve().parents[2]
     required = set(json.loads((root / "config/required-checks.json").read_text())["required"])
+    workflows = root / ".github/workflows"
+    nix = yaml.safe_load((workflows / "nix-build.yml").read_text())
+    triggers = nix.get("on", nix.get(True))
+    assert "pull_request" not in triggers
+    assert {"schedule", "workflow_dispatch"} <= triggers.keys()
+    assert nix["concurrency"]["cancel-in-progress"] is True
+    review = yaml.safe_load((workflows / "review-disposition.yml").read_text())
+    assert review["concurrency"]["cancel-in-progress"] is False
+
     domains = ("memory-benchmarks", "confine-tests", "harness-sdk-release")
     skipped = found = 0
     for name in ("test", "security", *domains):
@@ -22,6 +31,16 @@ def main():
             continue
         assert {"merge_group", "pull_request"} <= events.keys(), path
         jobs = workflow["jobs"]
+        if name == "security":
+            scan = jobs["nix-closure-vuln-scan"]
+            assert "closure-changes" in scan["needs"]
+            assert scan["if"] == "needs.closure-changes.outputs.scan == 'true'"
+            assert jobs["closure-changes"]["if"] == (
+                "github.event_name != 'merge_group' && github.event_name != 'pull_request'"
+            )
+            assert workflow["concurrency"]["cancel-in-progress"] == (
+                "${{ github.event_name == 'pull_request' || github.event_name == 'push' }}"
+            )
         protected = {key for key, job in jobs.items() if job.get("name") in required}
         found += len(protected)
         pending = list(protected)
