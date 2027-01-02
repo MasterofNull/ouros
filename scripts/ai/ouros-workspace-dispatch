@@ -112,6 +112,8 @@ def plan(
         argv.extend(["--ro-bind", common_dir, common_dir, "--ro-bind", str(admin), str(admin)])
     argv.extend(["--ro-bind", str(target / ".git"), "/workspace/.git"])
     # Pin each checkout so renaming its parent cannot replace the marker.
+    ancestors = set()
+    protected = []
     pending = [target]
     remaining = 500_000
     while pending:
@@ -128,9 +130,7 @@ def plan(
                     continue
                 if directory == target:
                     continue
-                destination = Path("/workspace") / directory.relative_to(target)
-                argv.extend(["--ro-bind", str(directory), str(destination),
-                             "--ro-bind", str(path), str(destination / ".git")])
+                protected.extend([directory, path])
                 if entry.is_dir(follow_symlinks=False):
                     continue
                 if not entry.is_file(follow_symlinks=False) or entry.stat().st_size > 4096:
@@ -150,8 +150,15 @@ def plan(
                 for root in roots:
                     if not root.is_dir() or not root.is_relative_to(target):
                         raise ValueError("external nested metadata")
-                    argv.extend(["--ro-bind", str(root),
-                                 str(Path("/workspace") / root.relative_to(target))])
+                    protected.append(root)
+    # A descendant mount alone does not prevent renaming its ancestors.
+    for path in protected:
+        ancestors.update(parent for parent in path.parents
+                         if parent != target and parent.is_relative_to(target))
+    for path in sorted(ancestors):
+        argv.extend(["--bind", str(path), str(Path("/workspace") / path.relative_to(target))])
+    for path in protected:
+        argv.extend(["--ro-bind", str(path), str(Path("/workspace") / path.relative_to(target))])
     for key in ("HYBRID_URL", "OUROS_NATS_URL"):
         value = os.getenv(key)
         if value:

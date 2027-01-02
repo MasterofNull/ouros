@@ -64,6 +64,8 @@ class Dispatch(unittest.TestCase):
 
     def test_worktree(self) -> None:
         repo = self.root / "repo-a"
+        vendor = repo / "vendor"
+        subprocess.run(["git", "init", "-q", str(vendor / "lib")], check=True)
         linked = repo / "linked"
         subprocess.run(
             ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -79,6 +81,8 @@ class Dispatch(unittest.TestCase):
                 )
                 overlays = []
                 if not extra:
+                    self.assertIn(["--bind", str(vendor), "/workspace/vendor"],
+                                  [argv[i:i+3] for i in range(len(argv))])
                     overlays.extend([
                         (linked, "/workspace/linked"),
                         (linked / ".git", "/workspace/linked/.git"),
@@ -119,6 +123,9 @@ def blocked(expected, operation, *args):
 git = "/workspace/.git"
 if sys.argv[1] == "main":
     blocked(errno.EBUSY, os.rename, git, git + "old")
+    vendor = "/workspace/vendor"
+    blocked(errno.EBUSY, os.rename, vendor, vendor + ".old")
+    blocked(errno.EROFS, os.open, vendor + "/lib/.git/HEAD", os.O_WRONLY)
     nested = "/workspace/linked"
     blocked(errno.EROFS, os.open, nested + "/.git", os.O_WRONLY)
     blocked(errno.EBUSY, os.rename, nested, nested + "old")
