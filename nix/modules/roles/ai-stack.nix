@@ -2414,6 +2414,8 @@ in {
             /dev/kfd rw,
             /dev/dri/card* rw,
             /dev/dri/renderD* rw,
+            # Mesa/RADV probes /dev/udmabuf, but llama-server does not need host DMA-BUF.
+            deny /dev/udmabuf rw,
 
             # --- Network: loopback TCP only ----------------------------------
             network inet stream,
