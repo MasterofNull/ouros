@@ -512,10 +512,25 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
         local _tee_pid=$!
         pgroup_launch "${cmd[@]}" >&"$_pgfd" 2>&1 {_pgfd}>&-
         exec {_pgfd}>&-
-        pgroup_wait_provider   # the provider, not tee: a helper holding the pipe must not stall the release below
+        local timeout=${GEMINI_FIRST_BYTE_TIMEOUT_SECS:-180} stalled=""
+        [[ "$timeout" =~ ^[0-9]{1,9}$ ]] || timeout=180
+        local deadline=$((SECONDS + 10#$timeout))
+        while (( 10#$timeout > 0 )) && [[ ! -s "$output_file" ]] && kill -0 "$_PGROUP_PID" 2>/dev/null; do
+            if (( SECONDS >= deadline )); then
+                stalled="GEMINI_LANE_UNAVAILABLE: zero-output stall timeout after ${timeout}s"
+                pgroup_kill
+                break
+            fi
+            sleep 0.1
+        done
+        pgroup_wait_provider
         local exit_code; exit_code="$(pgroup_rc)"
         pgroup_release
         pgroup_wait_sink "$_tee_pid"
+        if [[ -n "$stalled" ]]; then
+            printf '%s\n' "$stalled" >> "$output_file"
+            exit_code=124
+        fi
         set -e
         python3 "$SCRIPT_DIR/lib/registry-update.py" model-report "$REGISTRY" "$id" "$model_report" || true
         local meaningful_bytes; meaningful_bytes="$(_gemini_meaningful_bytes "$output_file")"
@@ -536,7 +551,7 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
             audit_save_session "gemini" "$id" "$prompt" "$output_file"
             info "Task $id partial-success (exit $exit_code, meaningful ${meaningful_bytes}B)."
         else
-            ledger status --id="$id" --status=failed --reason="exit=$exit_code" --pid="$$"
+            ledger status --id="$id" --status=failed --reason="${stalled:-exit=$exit_code}" --pid="$$"
             registry_update_status "$id" "failed"
             "$SCRIPT_DIR/lib/pending-update" failed "$id" 2>/dev/null || true
             audit_event_end "gemini" "$id" "error" "0" "failed exit=${exit_code}: ${prompt:0:100}" "$role"

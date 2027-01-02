@@ -155,6 +155,25 @@ def format_age(created_iso: Optional[str]) -> str:
     return "—" if ts is None else format_secs(time.time() - ts)
 
 
+def pid_is_alive(pid: Any) -> bool:
+    try:
+        number = int(pid)
+        if number > 0:
+            os.kill(number, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, ValueError, TypeError, OverflowError):
+        pass
+    return True
+
+
+def display_status(record: Dict[str, Any]) -> str:
+    status = record.get("status", "unknown").lower()
+    if status in RUNNING_STATES and not pid_is_alive(record.get("pid")):
+        return "FAILED (dead pid)"
+    return status
+
+
 def stall_reason(rec: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
     """Return why a running row looks hung, or None. Stalled = running longer than STALL_SECS with an
     empty/missing output file, or an output file untouched for STALL_SECS."""
@@ -213,11 +232,11 @@ def render_tree_panel(agent_filter: Optional[str] = None) -> Panel:
             for s in subs:
                 tid = s.get("id", "unknown")
                 role = s.get("role", "subagent")
-                st = s.get("status", "unknown").lower()
+                st = display_status(s)
                 age = format_age(s.get("created"))
                 last_op = extract_last_operation(tid)
 
-                stalled = stall_reason(s)
+                stalled = stall_reason(s) if st in RUNNING_STATES else None
                 if stalled:
                     badge = f"[bold black on yellow]⚠ STALLED[/bold black on yellow] [yellow]{escape(stalled)}[/yellow]"
                 elif st in RUNNING_STATES:
@@ -265,7 +284,7 @@ def render_fleet_panel(agent_filter: Optional[str] = None) -> Panel:
             agent = rec.get("agent", "unknown")
             role = rec.get("role", "worker")
             lane_role = f"{agent}/{role}"
-            status = rec.get("status", "unknown").lower()
+            status = display_status(rec)
             age = format_age(rec.get("created"))
             tin = rec.get("tokens_in", 0) or 0
             tout = rec.get("tokens_out", 0) or 0
@@ -275,7 +294,7 @@ def render_fleet_panel(agent_filter: Optional[str] = None) -> Panel:
             if len(last_op) > 42:
                 last_op = last_op[:40] + "…"
 
-            stalled = stall_reason(rec)
+            stalled = stall_reason(rec) if status in RUNNING_STATES else None
             if stalled:
                 status_badge = "[bold black on yellow]⚠ STALLED[/bold black on yellow]"
                 last_op = stalled
