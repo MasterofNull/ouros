@@ -96,6 +96,18 @@ jobs:
 """)
                 self.assertIn("N8", self.audit(directory, 1)["errors"][0])
 
+    def test_workflow_wide_n8(self):
+        for jobs in [
+            "    env: {PATH_JSON: '${{ github.event_path }}'}\n    steps:\n      - run: git fetch",
+            "    steps:\n      - run: cat $GITHUB_EVENT_PATH\n  next:\n    steps:\n      - run: git fetch",
+            "    env: {DATA: '${{ toJSON(github.event) }}'}\n    steps:\n      - run: git fetch",
+            "    steps:\n      - run: |\n          cat $GITHUB_EVENT_PATH\n          git \\\n            fetch",
+            "    steps:\n      - run: git clone $(cat $GITHUB_EVENT_PATH)",
+        ]:
+            with self.subTest(jobs=jobs), tempfile.TemporaryDirectory() as directory:
+                (Path(directory) / "fixture.yml").write_text("on: workflow_run\njobs:\n  check:\n" + jobs)
+                self.assertIn("N8 untrusted PR head reference", self.audit(directory, 1)["errors"][0])
+
     def test_workflow_run_requires_sha(self):
         for indent in ("    ", "      - "):
             with self.subTest(indent=indent), tempfile.TemporaryDirectory() as directory:
