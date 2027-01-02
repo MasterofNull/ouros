@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-ci-shard4-timeout-budget.py"
+      ],
+      "tests": [
+        "scripts/testing/test-ci-shard4-timeout-budget.py"
+      ]
+    }
+  }
+}

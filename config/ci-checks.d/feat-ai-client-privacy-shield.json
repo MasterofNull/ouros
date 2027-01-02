@@ -1,0 +1,17 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "config/privacy/ai-telemetry-blocklist.txt",
+        "nix/home/base.nix",
+        "nix/modules/core/logging.nix",
+        "scripts/security/ouros-ai-jail",
+        "scripts/governance/tier0.d/check-no-covert-telemetry.sh",
+        "scripts/testing/test-ai-client-privacy-shield.py"
+      ],
+      "tests": [
+        "scripts/testing/test-ai-client-privacy-shield.py"
+      ]
+    }
+  }
+}

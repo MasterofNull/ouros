@@ -27,8 +27,8 @@ def run(root: Path, manifest: dict, invoked_skip=None, wf_text=None):
     return p.returncode, p.stderr + p.stdout
 
 
-def check(cmd):
-    return {"id": "x", "cmd": cmd, "paths": [], "needs": [], "ci_workflow": ".github/workflows/test.yml#syntax"}
+def check(cmd, cid="x"):
+    return {"id": cid, "cmd": cmd, "paths": [], "needs": [], "ci_workflow": ".github/workflows/test.yml#syntax"}
 
 
 def main() -> int:
@@ -40,7 +40,7 @@ def main() -> int:
         base = {"checks": [], "test_exempt": []}
         rc, out = run(root, base)
         assert rc == 1 and "test-a.py" in out and "test-b.sh" in out, (rc, out)
-        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py"), check("bash scripts/testing/test-b.sh")]})
+        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py", "x1"), check("bash scripts/testing/test-b.sh", "x2")]})
         assert rc == 0, (rc, out)
         rc, out = run(root, {"checks": [check("scripts/testing/test-a.py")],
                              "test_exempt": [{"script": "scripts/testing/test-b.sh", "reason": "host-only", "class": "live-service"}]})
@@ -48,10 +48,10 @@ def main() -> int:
         rc, out = run(root, {"checks": [check("scripts/testing/test-a.py")],
                              "test_exempt": [{"script": "scripts/testing/test-b.sh", "reason": "", "class": "live-service"}]})
         assert rc == 1 and "no reason" in out, (rc, out)
-        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py"), check("scripts/testing/test-b.sh")],
+        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py", "x1"), check("scripts/testing/test-b.sh", "x2")],
                              "test_exempt": [{"script": "scripts/testing/test-gone.py", "reason": "r", "class": "slow"}]})
         assert rc == 1 and "stale" in out, (rc, out)
-        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py"), check("scripts/testing/test-b.sh")],
+        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py", "x1"), check("scripts/testing/test-b.sh", "x2")],
                              "test_exempt": [{"script": "scripts/testing/test-a.py", "reason": "r", "class": "slow"}]})
         assert rc == 1 and "also a checks cmd" in out, (rc, out)
         grp = {**check("scripts/testing/run-test-group.py x"), "tests": ["scripts/testing/test-a.py", "scripts/testing/test-b.sh"]}
@@ -63,7 +63,7 @@ def main() -> int:
         rc, out = run(root, {"checks": [check("scripts/testing/test-a.py")],
                              "test_exempt": [{"script": "scripts/testing/test-b.sh", "reason": "r", "class": "whatever"}]})
         assert rc == 1 and "class" in out, (rc, out)
-        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py"), check("scripts/testing/test-b.sh")]}, invoked_skip={"x"})
+        rc, out = run(root, {"checks": [check("scripts/testing/test-a.py", "x1"), check("scripts/testing/test-b.sh", "x2")]}, invoked_skip={"x1"})
         assert rc == 1 and "no workflow invokes" in out, (rc, out)
         # the id only in a YAML comment: not an invocation
         rc, out = run(root, {"checks": [check("scripts/testing/test-a.py")]},
