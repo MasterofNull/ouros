@@ -2801,7 +2801,7 @@ def _check_maintenance_brief(ctx: RunContext) -> list[CheckResult]:
     results: list[CheckResult] = []
     label = "ai-maintenance-brief offline JSON and systemd declarations"
     try:
-        local = ctx.repo_root / "scripts/system/aq-maint-brief"
+        local = ctx.repo_root / "scripts/system/ouros-maint-brief"
         if local.is_file():
             command = [sys.executable, str(local)]
         else:

@@ -88,6 +88,7 @@
         "profile.ai-dev",
         "profile.aqos-workstation",
         "profile.gaming",
+        "profile.lite",
         "profile.minimal"
       ],
       "reason": "Closed to active profiles until the P1 golden profile lands."

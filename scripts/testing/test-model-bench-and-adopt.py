@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Unit and integration tests for Wave A2 Capability Model Registry, aq-model-bench,
-aq-model-adopt, pure-Python GGUF v2/v3 header inspection, and /api/models/local-perf enrichment.
+"""Unit and integration tests for Wave A2 Capability Model Registry, ouros-model-bench,
+ouros-model-adopt, pure-Python GGUF v2/v3 header inspection, and /api/models/local-perf enrichment.
 """
 from __future__ import annotations
 
@@ -239,8 +239,8 @@ def test_capability_registry_ssot_schema() -> None:
 
 
 def test_aq_model_adopt_cli_inspect_plan_and_apply_gate() -> None:
-    cli = ROOT / "scripts" / "ai" / "aq-model-adopt"
-    assert cli.is_file() and os.access(cli, os.X_OK), "aq-model-adopt must be executable"
+    cli = ROOT / "scripts" / "ai" / "ouros-model-adopt"
+    assert cli.is_file() and os.access(cli, os.X_OK), "ouros-model-adopt must be executable"
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -542,8 +542,8 @@ def test_aq_model_adopt_cli_inspect_plan_and_apply_gate() -> None:
 
 
 def test_aq_model_bench_cli_and_mocked_http() -> None:
-    cli = ROOT / "scripts" / "ai" / "aq-model-bench"
-    assert cli.is_file() and os.access(cli, os.X_OK), "aq-model-bench must be executable"
+    cli = ROOT / "scripts" / "ai" / "ouros-model-bench"
+    assert cli.is_file() and os.access(cli, os.X_OK), "ouros-model-bench must be executable"
 
     # 1. --help and --dry-run --json
     help_proc = subprocess.run([sys.executable, str(cli), "--help"], capture_output=True, text=True, check=False)
@@ -723,7 +723,7 @@ def test_aq_model_bench_cli_and_mocked_http() -> None:
         server.shutdown()
         server.server_close()
 
-    # 3. Synthetic /proc memory sampler test (load module from aq-model-bench)
+    # 3. Synthetic /proc memory sampler test (load module from ouros-model-bench)
     loader = importlib.machinery.SourceFileLoader("aq_model_bench_mod", str(cli))
     spec = importlib.util.spec_from_loader("aq_model_bench_mod", loader)
     assert spec is not None and spec.loader is not None

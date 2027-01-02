@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""aq-help-center — Interactive SOTA Help Center, User Manual, & Training Explorer.
+"""scripts/ai/aq-help-center — Interactive SOTA Help Center, User Manual, & Training Explorer.
 
 Serves an interactive desktop & browser help center aggregating:
 - AQ-OS User Manual & Novice-to-Frontier Guides
@@ -9,25 +9,21 @@ Serves an interactive desktop & browser help center aggregating:
 - Searchable Knowledge Base with live link navigation & terminal launchers
 
 Usage:
-  aq-help-center              # Start help server and open desktop window/browser
-  aq-help-center --port 8890  # Custom port
-  aq-help-center --no-open    # Start HTTP server without opening browser
-  aq-help-center --cli        # Interactive terminal guide
-  aq-help-center --search <q> # Search user guides and help manuals directly
+  scripts/ai/aq-help-center              # Start help server and open desktop window/browser
+  scripts/ai/aq-help-center --port <port>  # Custom port
+  scripts/ai/aq-help-center --no-open    # Start HTTP server without opening browser
+  scripts/ai/aq-help-center --cli        # Interactive terminal guide
+  scripts/ai/aq-help-center --search <q> # Search user guides and help manuals directly
 """
 
 from __future__ import annotations
-try:  # aq-usage-hook
-    import importlib.util as _aqu, os as _aqo
-    _aqs = _aqu.spec_from_file_location("aq_usage", _aqo.path.join(_aqo.path.dirname(_aqo.path.realpath(__file__)), "lib", "aq_usage.py"))
-    _aqm = _aqu.module_from_spec(_aqs); _aqs.loader.exec_module(_aqm); _aqm.record(__file__, __name__)
-except Exception:
-    pass
+
 import argparse
 import errno
 import html
 import http.client
 import http.server
+import importlib.util as _aqu
 import json
 import os
 import re
@@ -36,7 +32,17 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
+
+try:  # aq-usage-hook
+    _aqs = _aqu.spec_from_file_location("aq_usage", os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib", "aq_usage.py"))
+    if _aqs and _aqs.loader:
+        _aqm = _aqu.module_from_spec(_aqs)
+        _aqs.loader.exec_module(_aqm)
+        _aqm.record(__file__, __name__)
+except Exception as exc:
+    print(f"Usage recording failed: {exc}", file=sys.stderr)
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -51,10 +57,17 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ouros Help Center</title>
+<link rel="stylesheet" href="/assets/ouros-tokens.css">
+<script defer src="/assets/ouros-command-palette.js"></script>
 <style>
   :root { --ink: oklch(93% .01 150); --accent: #10b981; --wash: #18251f; --canvas: #0a0c0a; color-scheme:dark; background:var(--canvas); }
   body { margin:0; color:var(--ink); font:17px/1.7 system-ui,sans-serif;
     display:grid; grid-template-columns:18rem minmax(0,46rem) 16rem; justify-content:center; }
+  header { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:1rem; padding:1rem; background:oklch(21% .02 160); }
+  body { font-variant-numeric:tabular-nums; }
+  #onboarding { background:oklch(24% .025 160); padding:1rem; border-radius:1rem; }
+  #onboarding input { width:auto; accent-color:var(--accent); }
+  #onboarding label { display:block; padding:.4rem; }
   nav, aside { position:sticky; top:0; height:100vh; overflow:auto; box-sizing:border-box;
     padding:2rem 1.4rem; font-size:.9rem; }
   nav { background:var(--wash); }
@@ -79,9 +92,19 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
   @media(max-width:700px) { body { display:block; } nav { position:static; height:32vh; } }
 </style>
 <body>
+<header>
+<a href="#onboarding">Quick Start &amp; Onboarding</a>
+<a href="#cli">CLI &amp; Tools Reference</a>
+<a href="#how-to">Training &amp; Security Guides</a>
+</header>
 <nav id="sidebar"><strong>Ouros Help Center</strong>
 <button id="openSearch">Search manuals · ⌘K / Ctrl+K</button></nav>
-<main><h1 id="docTitle"></h1><article id="articleBody"></article></main>
+<main><section id="onboarding">
+<h2>Model Onboarding</h2>
+<label><input type="checkbox"> Choose a model in <a id="manager">Command Center · Intelligence (Model Lifecycle)</a></label>
+<label><input type="checkbox"> Start the model and verify locally <code id="verify"></code></label>
+<label><input type="checkbox"> Run a training or eval walkthrough from the guides</label>
+</section><h1 id="docTitle"></h1><article id="articleBody"></article></main>
 <aside><strong>On this page</strong><div id="toc"></div></aside>
 <dialog id="searchModal">
 <input id="query" type="search" autofocus aria-label="Search manuals" placeholder="Search manuals">
@@ -89,6 +112,8 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
+byId('manager').href = 'http://127.0.0.1:__DASH__/#intelligence';
+byId('verify').textContent = 'curl -fsS http://127.0.0.1:__MODEL__/v1/models';
 const article = byId('articleBody'), toc = byId('toc'), modal = byId('searchModal');
 const query = byId('query'), results = byId('results'), links = new Map();
 const groups = {'tutorials':'Tutorials','how-to':'How-To Guides','reference':'Reference',
@@ -182,6 +207,7 @@ async function init() {
   const catalog = await (await fetch('/api/catalog')).json();
   for (const [category,title] of Object.entries(groups)) {
     const heading = document.createElement('h2');
+    heading.id = category;
     heading.textContent = title;
     byId('sidebar').append(heading);
     for (const doc of catalog) {
@@ -205,7 +231,8 @@ init().catch(() => byId('docTitle').textContent = 'Unable to load catalog');
 
 byId('openSearch').onclick = () => modal.showModal();
 document.addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+  if ((event.key === '/' && !modal.open && !event.target.closest('input,textarea,[contenteditable]')) ||
+      (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     if (!modal.open) modal.showModal();
     query.focus();
@@ -216,11 +243,20 @@ query.oninput = async () => {
   const version = ++searchVersion;
   results.replaceChildren();
   if (!query.value.trim()) return;
+  for (const step of byId('onboarding').querySelectorAll('label')) {
+    if (!step.textContent.toLowerCase().includes(query.value.trim().toLowerCase())) continue;
+    const button = document.createElement('button');
+    button.textContent = step.textContent;
+    button.setAttribute('role','option');
+    button.setAttribute('aria-selected',String(!results.children.length));
+    button.onclick = () => { modal.close(); step.querySelector('input').focus(); };
+    results.append(button);
+  }
   try {
     const response = await fetch('/api/search?q=' + encodeURIComponent(query.value));
     const data = await response.json();
     if (version !== searchVersion) return;
-    if (!data.results.length) results.textContent = 'No results';
+    if (!data.results.length && !results.children.length) results.textContent = 'No results';
     for (const doc of data.results) {
       const button = document.createElement('button');
       button.setAttribute('role','option');
@@ -236,7 +272,11 @@ query.oninput = async () => {
       results.append(button);
     }
   } catch {
-    if (version === searchVersion) results.textContent = 'Search unavailable';
+    if (version !== searchVersion) return;
+    const status = document.createElement('small');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Live document search unavailable';
+    results.append(status);
   }
 };
 modal.onkeydown = event => {
@@ -264,7 +304,8 @@ def markdown_to_html(md_text: str) -> str:
     in_table = False
     in_list = False
 
-    for line in lines:
+    for raw_line in lines:
+        line = raw_line
         if line.strip().startswith("```"):
             if in_code_block:
                 html_lines.append("</code></pre>")
@@ -289,16 +330,14 @@ def markdown_to_html(md_text: str) -> str:
             parts = [p.strip() for p in line.split("|")[1:-1]]
             if not in_table:
                 html_lines.append("<table><thead><tr>")
-                for p in parts:
-                    html_lines.append(f"<th>{p}</th>")
+                html_lines.extend(f"<th>{p}</th>" for p in parts)
                 html_lines.append("</tr></thead><tbody>")
                 in_table = True
             elif all(set(p).issubset({"-", ":", " "}) for p in parts):
                 continue
             else:
                 html_lines.append("<tr>")
-                for p in parts:
-                    html_lines.append(f"<td>{p}</td>")
+                html_lines.extend(f"<td>{p}</td>" for p in parts)
                 html_lines.append("</tr>")
             continue
         elif in_table:
@@ -354,14 +393,55 @@ def markdown_to_html(md_text: str) -> str:
 
 
 def cli_reference():
-    lines = ["# Ouros CLI reference"]
+    sources: dict[str, Path | None] = {path.name: path for path in sorted((REPO_ROOT / "scripts").rglob("ouros-*"))
+               if not path.is_symlink() and path.is_file() and os.access(path, os.X_OK)}
+    package = REPO_ROOT / "nix/modules/core/ouros-cli.nix"
     latest = 0
-    for path in sorted((REPO_ROOT / "scripts").rglob("ouros-*")):
-        if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
+    nix = ""
+    if package.is_file():
+        latest = package.stat().st_mtime
+        nix = package.read_text()
+        installed: dict[str, Path | None] = {}
+        wrapper_name = None
+        for line in nix.splitlines():
+            install = re.search(r'install -\S+ (?:\d+ )?\$\{\.\./\.\./\.\./(scripts/[^}]+)\} "\$out/bin/([\w-]+)"', line)
+            wrapper = re.search(r'cat > "\$out/bin/([\w-]+)"', line)
+            if install:
+                installed[install[2]] = REPO_ROOT / install[1]
+            elif wrapper:
+                installed[wrapper[1]] = None
+            elif line.strip().startswith("exec ") and wrapper_name and 'scripts/' in line:
+                target = re.search(r'\{\.\./\.\./\.\./(scripts/[^}]+)\}', line)
+                if target:
+                    installed[wrapper_name] = REPO_ROOT / target[1]
+            if wrapper:
+                wrapper_name = wrapper[1]
+            elif line.strip() == "EOF":
+                wrapper_name = None
+        for name, path in installed.items():
+            if name.startswith("ouros-"):
+                sources[name] = path or sources.get(name)
+            elif name.startswith("aq-") and 'alias="$out/bin/ouros-' in nix:
+                sources.setdefault("ouros-" + name[3:], path)
+        for target, name in re.findall(r'ln -sf (aq-[\w-]+) "\$out/bin/(ouros-[\w-]+)"', nix):
+            sources[name] = installed.get(target)
+        for names in re.findall(r'for cmd in ([\w -]+); do', nix):
+            if 'cat > "$out/bin/ouros-$cmd"' in nix:
+                for name in names.split():
+                    target = "aq-pm-tracker" if name == "tracker" else "aq-" + name
+                    sources["ouros-" + name] = REPO_ROOT / "scripts/ai" / target
+    summaries = {}
+    lines = ["# Ouros CLI reference", "",
+             "Legacy aq-* aliases remain supported for backward compatibility.", ""]
+    for name, path in sorted(sources.items()):
+        if path is None or not path.is_file():
+            summaries[name] = ""
             continue
         with path.open("rb") as stream:
             header = stream.read(4096).decode(errors="replace")
         if not header.startswith("#!"):
+            if name in nix:
+                summaries[name] = ""
             continue
         latest = max(latest, path.stat().st_mtime)
         summary = ""
@@ -375,7 +455,9 @@ def cli_reference():
                     break
             else:
                 break
-        lines.append(f"- {path.name} — {summary}")
+        summaries[name] = summary
+    for command, summary in summaries.items():
+        lines.append(f"- {command} — {summary}" if summary else f"- {command}")
     return "\n".join(lines), latest
 
 
@@ -437,7 +519,7 @@ def search(docs, query):
 
 
 class HelpHandler(http.server.BaseHTTPRequestHandler):
-    DOC_MAP = {
+    DOC_MAP: ClassVar = {
         "sota-manual": {
             "title": "Ouros Sovereign AI Workstation Manual",
             "path": USER_GUIDES_DIR / "AQ-OS-SOTA-USER-MANUAL.md",
@@ -495,9 +577,14 @@ class HelpHandler(http.server.BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         params = parse_qs(url.query, keep_blank_values=True)
         content_type = "application/json"
-        if url.path in ("/", "/index.html"):
+        if url.path in ("/assets/ouros-tokens.css", "/assets/ouros-command-palette.js"):
+            content_type = "text/css" if url.path.endswith(".css") else "text/javascript"
+            payload = (REPO_ROOT / url.path[1:]).read_bytes()
+        elif url.path in ("/", "/index.html"):
             content_type = "text/html; charset=utf-8"
-            payload = HELP_HTML_TEMPLATE.encode()
+            import os
+            page = HELP_HTML_TEMPLATE.replace("__DASH__", str(int(os.environ.get("DASHBOARD_PORT", "8889"))))
+            payload = page.replace("__MODEL__", str(int(os.environ.get("LLAMA_PORT", "8080")))).encode()
         elif url.path in ("/health", "/api/catalog", "/api/search", "/api/doc"):
             docs = discover_docs()
             if url.path == "/health":
@@ -564,8 +651,8 @@ def run_server(port: int = 8890, open_browser: bool = True):
     if open_browser:
         try:
             subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"Browser launch failed: {exc}", file=sys.stderr)
     if server is None:
         return 0
     try:
@@ -588,7 +675,7 @@ def main():
         q = args.search.lower()
         print(f"Searching docs for: '{q}'\n")
         hits = 0
-        for doc_id, doc in HelpHandler.DOC_MAP.items():
+        for doc in HelpHandler.DOC_MAP.values():
             p = doc["path"]
             if p.is_file():
                 lines = p.read_text(encoding="utf-8").splitlines()

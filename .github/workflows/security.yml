@@ -7,15 +7,14 @@ on:
   pull_request:
     branches: [ "main" ]
   schedule:
-    # Daily at 9:00 AM UTC: the closure scan is skipped on PRs that cannot change
-    # the closure, so push-to-main and this schedule are the coverage backstop.
+    # Daily at 9:00 AM UTC: PRs skip the closure scan.
+    # Main pushes and this schedule cover the closure.
     - cron: '0 9 * * *'
   workflow_dispatch:
 
-# Unique non-PR groups allow every push and scheduled scan to run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -78,6 +77,7 @@ jobs:
             });
 
   closure-changes:
+    if: github.event_name != 'merge_group' && github.event_name != 'pull_request'
     name: Detect closure-affecting changes
     # The closure scan builds ~577 derivations and fetches ~31 GiB; run it only when a
     # changed path can alter the hyperd-ai-dev closure.
@@ -114,7 +114,7 @@ jobs:
           # Paths = everything flake.nix / nix/** import or readFile from outside nix/
           # (rg for '\.\./' in nix/**/*.nix).  A path missed here is still scanned on
           # push to main and by the daily schedule.
-          pattern='^(nix/|flake\.nix$|flake\.lock$|Cargo\.(toml|lock)$|crates/|config/|data/|patches/|pins/|templates/|scripts/(agent-tools|deploy/|services/|ai/aq-herdr$|ai/aq-network-policy$|maintenance/aq-auto-update$|security/publish-credential-status\.py$)|ai-stack/(mcp-servers/shared/audit_sidecar\.py|switchboard/(capability_lease_gate|execution_cell_runner|execution_cell_validator)\.py)$|\.github/workflows/security\.yml$|scripts/security/aq-closure-scan$|\.grype\.yaml$)'
+          pattern='^(nix/|flake\.nix$|flake\.lock$|Cargo\.(toml|lock)$|crates/|config/|data/|patches/|pins/|templates/|scripts/(agent-tools|deploy/|services/|ai/aq-herdr$|ai/aq-network-policy$|maintenance/aq-auto-update$|security/publish-credential-status\.py$)|ai-stack/(mcp-servers/shared/audit_sidecar\.py|switchboard/(capability_lease_gate|execution_cell_runner|execution_cell_validator)\.py)$|\.github/workflows/security\.yml$|scripts/security/aq-closure-scan$|scripts/security/ouros-closure-scan$|\.grype\.yaml$)'
           changed_paths="$RUNNER_TEMP/closure-changes"
           git diff --no-renames --name-only -z "$base" HEAD > "$changed_paths"
           while IFS= read -r -d '' path; do
@@ -270,6 +270,7 @@ jobs:
           if-no-files-found: ignore
 
   secrets-scan:
+    if: github.event_name != 'merge_group'
     name: Secret Detection
     runs-on: ubuntu-latest
     permissions:

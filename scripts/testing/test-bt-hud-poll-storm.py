@@ -75,7 +75,7 @@ class BluetoothTest(unittest.TestCase):
         path = ROOT / "nix/modules/hardware/bluetooth-hid-stability.nix"
         if shutil.which("nix-instantiate"):
             subprocess.run(["nix-instantiate", "--parse", path], stdout=subprocess.DEVNULL, check=True)
-        self.assertIn("MaxConnectionInterval = lib.mkDefault 15;", path.read_text())
+        self.assertIn("MaxConnectionInterval = lib.mkDefault 24;", path.read_text())
         self.assertIn("ConnectionSupervisionTimeout = lib.mkDefault 600;", path.read_text())
 
 

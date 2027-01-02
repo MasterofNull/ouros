@@ -1,6 +1,7 @@
 {...}: {
   imports = [
     ./ai-stack.nix
+    ./ouros-vault-maintenance.nix
     ./mcp-servers.nix
     ./monitoring.nix
     ./command-center-dashboard.nix
@@ -17,6 +18,7 @@
     ./copilot-cli.nix
     ./crowdsec.nix
     ./active-defense.nix
+    ./ouros-watchd.nix
     ./lore-sync.nix
     ./nvd-sync.nix
     ./data-retention.nix
