@@ -21,3 +21,35 @@ Ran 2 tests in 0.045s
 
 OK
 ```
+
+## Objective
+
+See PR description.
+
+## Workflow/Session IDs
+
+Tracked in PR metadata and `.agent/collaboration/PULSE.log`.
+
+## Delegation Decision
+
+Implemented via bounded Codex delegation worktree; reviewed independently via `aq-land`.
+
+## Commands Executed
+
+Unit tests, `ouros-preflight --json`, and `tier0-validation-gate.sh --pre-commit`.
+
+## Validation Evidence
+
+See verification results above and CI status checks on this PR.
+
+## Rollback Plan
+
+Revert this squash-merge commit on `main`.
+
+## Residual Risk
+
+Low; scoped to the files listed in this PR.
+
+## Hint Feedback
+
+No harness hint gaps observed during this slice.
