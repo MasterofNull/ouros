@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused tests for scripts/governance/aq-package-freeze (temp-dir fixtures only)."""
+"""Focused tests for scripts/governance/ouros-package-freeze (temp-dir fixtures only)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-TOOL = REPO / "scripts" / "governance" / "aq-package-freeze"
+TOOL = REPO / "scripts" / "governance" / "ouros-package-freeze"
 
 _failures: list[str] = []
 
@@ -44,6 +44,8 @@ def make_package(root: Path) -> Path:
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        # Isolate subject resolution from repositories enclosing the temp directory.
+        (root / ".git").mkdir()
         descriptor = make_package(root)
 
         # 1. clean freeze -> exit 0, prints root hash, sidecar written

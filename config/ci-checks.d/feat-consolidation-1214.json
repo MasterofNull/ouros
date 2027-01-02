@@ -1,0 +1,15 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-consol-governance.py",
+        "scripts/governance/ouros-gate-checkout",
+        "scripts/governance/ouros-guard-fast",
+        "scripts/governance/ouros-package-freeze"
+      ],
+      "tests": [
+        "scripts/testing/test-consol-governance.py"
+      ]
+    }
+  }
+}

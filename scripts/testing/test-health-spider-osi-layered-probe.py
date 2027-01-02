@@ -3,7 +3,7 @@
 import sys, re
 from pathlib import Path
 
-SPIDER = Path(__file__).resolve().parents[2] / "scripts" / "ai" / "aq-health-spider"
+SPIDER = Path(__file__).resolve().parents[2] / "scripts" / "ai" / "ouros-health-spider"
 src = SPIDER.read_text()
 
 checks = [

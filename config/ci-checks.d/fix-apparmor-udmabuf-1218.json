@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-llama-apparmor-udmabuf.py"
+      ],
+      "tests": [
+        "scripts/testing/test-llama-apparmor-udmabuf.py"
+      ]
+    }
+  }
+}

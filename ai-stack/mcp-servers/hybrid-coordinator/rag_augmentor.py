@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional
@@ -42,6 +43,24 @@ _aidb_key: str = ""
 _augmentor: Optional["RagAugmentor"] = None
 
 RAG_TIMEOUT_S = 0.5  # hard cap — skip augmentation on timeout
+
+
+def rank_hits(query: str, hits: list, limit: int) -> list:
+    from eval_runner import canonical_text
+
+    terms = set(re.findall(r"\w+", query.casefold()))
+    candidates = {}
+    for hit in hits:
+        content = canonical_text(hit)
+        if not content:
+            continue
+        normalized = " ".join(content.casefold().split())
+        overlap = terms.intersection(re.findall(r"\w+", normalized))
+        score = (hit.get("score") or 0.0) + 0.1 * len(overlap) / max(1, len(terms))
+        if normalized not in candidates or score > candidates[normalized][0]:
+            candidates[normalized] = (score, hit)
+    ranked = sorted(candidates.values(), key=lambda pair: pair[0], reverse=True)
+    return [hit for _, hit in ranked[:limit]]
 
 
 def init(aidb_client: Any, aidb_api_key: str = "") -> None:
@@ -142,8 +161,7 @@ class RagAugmentor:
             for res in results:
                 all_hits.extend(res.get("results", res.get("hits", [])))
             
-            all_hits.sort(key=lambda h: h.get("score", 0.0), reverse=True)
-            hits = all_hits[:k]
+            hits = rank_hits(query, all_hits, k)
 
             if not hits:
                 # Fallback: retry without project filter to pick up any indexed data
@@ -151,15 +169,17 @@ class RagAugmentor:
                     self._search(query, None, k),
                     timeout=max(RAG_TIMEOUT_S, (RAG_TIMEOUT_S * 2 - (time.perf_counter() - start))),
                 )
-                all_hits = fallback_results.get("results", [])
-                hits = all_hits[:k]
+                all_hits = fallback_results.get("results", fallback_results.get("hits", []))
+                hits = rank_hits(query, all_hits, k)
                 if not hits:
                     _augmentation_window.append(False)
                     return {**_skip_result("no_hits", ",".join(projects), len(projects)), "latency_ms": latency_ms}
 
+            from eval_runner import canonical_text
+
             context_parts = []
             for i, hit in enumerate(hits, 1):
-                content = (hit.get("content") or hit.get("text") or "").strip()
+                content = canonical_text(hit)
                 p_origin = hit.get("project", "unknown")
                 if content:
                     context_parts.append(f"[{i}] (Source: {p_origin}) {content[:800]}")
