@@ -1,0 +1,15 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/governance/ouros-namespace-audit",
+        "scripts/governance/tier0.d/check-no-new-aq-scripts.sh",
+        "config/aq-namespace-baseline.json",
+        "scripts/testing/test-no-new-aq-scripts.py"
+      ],
+      "tests": [
+        "scripts/testing/test-no-new-aq-scripts.py"
+      ]
+    }
+  }
+}
