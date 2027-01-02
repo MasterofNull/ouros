@@ -19,12 +19,14 @@ The assigned Codex worker implemented the shared snapshot, CLI integration and C
 
 ## Validation Evidence
 
-Six tests passed (OK), covering author filtering, cache fallback, title sanitization, tracker flags and prime warnings. Git check-ignore returned .agents/state/github-issues-cache.json. Preflight returned ok=true with seven empty check lists.
+Seven tests passed, including REST filtering and CLI packaging. The live query returned eight trusted issues, including #1273, #1269 and #1268. Preflight passed all seven checks.
 
 2027-01-02 — Deferred aq-loop --from-backlog integration to the tracked follow-up.
 
 ```text
-Ran 3 tests in 1.320s
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 3.424s
 
 OK
 ```
@@ -43,7 +45,7 @@ Revert the integrated slice together with its CI drop-in. The local snapshot can
 
 ## Residual Risk
 
-Live GitHub access remains unverified. A smaller successful request replaces the previous snapshot. Cached results may be stale and carry the original fetch time and failure reason.
+The query covers the first 100 open entries. A smaller successful request replaces the previous snapshot. Cached results may be stale and carry the original fetch time and failure reason.
 
 ## Hint Feedback
 

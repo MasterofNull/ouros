@@ -239,6 +239,7 @@
       install -m 0755 ${../../../scripts/ai/ouros-dev-tracker} "$out/bin/ouros-dev-tracker"
       ln -sf ouros-dev-tracker "$out/bin/aq-dev-tracker"
       install -m 0644 ${../../../scripts/ai/lib/dev_tracker.py} "$out/bin/lib/dev_tracker.py"
+      install -m 0644 ${../../../scripts/ai/lib/github_issues_sync.py} "$out/bin/lib/github_issues_sync.py"
       install -m 0755 ${../../../scripts/ai/ouros-owner-brief} "$out/bin/ouros-owner-brief"
       ln -sf ouros-owner-brief "$out/bin/aq-owner-brief"
       install -m 0644 ${../../../scripts/ai/lib/owner_brief.py} "$out/bin/lib/owner_brief.py"

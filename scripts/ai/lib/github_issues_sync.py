@@ -21,9 +21,18 @@ def _issues(data: Any, limit: int, include_untrusted: bool) -> list[dict[str, An
     ):
         raise ValueError("Invalid issue list")
     return [
-        dict(item, title="".join(c if c.isprintable() else " " for c in item["title"]))
+        {
+            "number": item["number"],
+            "title": "".join(c if c.isprintable() else " " for c in item["title"]),
+            "labels": [label["name"] if isinstance(label, dict) else label
+                       for label in item.get("labels", [])],
+            "url": item.get("html_url", item.get("url")),
+            "updatedAt": item.get("updated_at", item.get("updatedAt")),
+            "authorAssociation": item.get("author_association", item.get("authorAssociation")),
+        }
         for item in data
-        if include_untrusted or item.get("authorAssociation") in TRUSTED
+        if "pull_request" not in item
+        and (include_untrusted or item.get("author_association", item.get("authorAssociation")) in TRUSTED)
     ][:limit]
 
 
@@ -48,13 +57,12 @@ def fetch_open_github_issues(
         return _fallback(path, "gh_unavailable", limit, include_untrusted)
     try:
         output = subprocess.run(
-            ["gh", "issue", "list", "--state", "open", "--limit", str(limit),
-             "--json", "number,title,labels,url,updatedAt,authorAssociation"],
+            ["gh", "api", "repos/{owner}/{repo}/issues?state=open&per_page=100"],
             cwd=repo_root, capture_output=True, stdin=subprocess.DEVNULL,
             timeout=timeout, check=True, env={**os.environ, "GH_PROMPT_DISABLED": "1"},
         )
         issues = _issues(json.loads(output.stdout), limit, include_untrusted)
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
         return _fallback(path, "gh_error", limit, include_untrusted)
 
     snapshot = {"untrusted_external_data": True, "warning": WARNING, "ok": True, "issues": issues, "fetched_at": datetime.now(UTC).isoformat()}

@@ -13,7 +13,10 @@ AI = Path(__file__).resolve().parents[1] / "ai"
 sys.path.insert(0, str(AI / "lib"))
 from github_issues_sync import fetch_open_github_issues
 
-ISSUE = {"authorAssociation": "MEMBER", "number": 1265, "title": "Sync", "labels": [], "url": "", "updatedAt": ""}
+ISSUE = {"author_association": "MEMBER", "number": 1265, "title": "Sync",
+         "labels": [{"name": "bug"}], "html_url": "issue-url", "updated_at": "2027-01-02T00:00:00Z"}
+SNAPSHOT = {"number": 1265, "title": "Sync", "labels": ["bug"], "url": ISSUE["html_url"],
+            "updatedAt": ISSUE["updated_at"], "authorAssociation": "MEMBER"}
 
 
 class GitHubIssues(unittest.TestCase):
@@ -29,7 +32,7 @@ class GitHubIssues(unittest.TestCase):
     def test_snapshot_and_fallback(self, run, _which):
         run.return_value.stdout = json.dumps([ISSUE])
         result = fetch_open_github_issues(self.root)
-        self.assertEqual(result["issues"], [ISSUE])
+        self.assertEqual(result["issues"], [SNAPSHOT])
         self.assertEqual(json.loads(self.cache.read_text()), result)
         self.assertTrue(result["fetched_at"])
         with patch.dict(os.environ, OUROS_OFFLINE="1"):
@@ -52,7 +55,7 @@ class GitHubIssues(unittest.TestCase):
         self.cache.write_text(json.dumps({"issues": [ISSUE, ISSUE], "fetched_at": "snapshot"}))
         result = self.cli("ouros-dev-tracker", "--repo-root", self.root,
                           "gh-issues", "--limit", "1", "--json")
-        self.assertEqual(result["issues"], [ISSUE])
+        self.assertEqual(result["issues"], [SNAPSHOT])
         self.assertTrue(result["cached"])
 
     @patch.dict(os.environ, OUROS_OFFLINE="0")
@@ -60,14 +63,26 @@ class GitHubIssues(unittest.TestCase):
     @patch("github_issues_sync.subprocess.run")
     def test_authors(self, run, _which):
         run.return_value.stdout = json.dumps([
-            dict(ISSUE, authorAssociation=role)
+            dict(ISSUE, number=1, pull_request={}),
+            *[dict(ISSUE, author_association=role)
             for role in ("NONE", "FIRST_TIME_CONTRIBUTOR", "OWNER")
+            ],
         ])
-        self.assertEqual(len(fetch_open_github_issues(self.root)["issues"]), 1)
-        self.assertIn("authorAssociation", run.call_args.args[0][-1])
+        issues = fetch_open_github_issues(self.root, limit=1)["issues"]
+        self.assertEqual([issue["number"] for issue in issues], [1265])
+        self.assertEqual(run.call_args.args[0], [
+            "gh", "api", "repos/{owner}/{repo}/issues?state=open&per_page=100",
+        ])
         self.assertEqual(len(fetch_open_github_issues(self.root, include_untrusted=True)["issues"]), 3)
         with patch.dict(os.environ, OUROS_OFFLINE="1"):
             self.assertEqual(len(fetch_open_github_issues(self.root)["issues"]), 1)
+
+    def test_cli_package_installs_sync(self):
+        module = AI.parents[1] / "nix/modules/core/ouros-cli.nix"
+        self.assertIn(
+            'install -m 0644 ${../../../scripts/ai/lib/github_issues_sync.py} "$out/bin/lib/github_issues_sync.py"',
+            module.read_text(),
+        )
 
     @patch.dict(os.environ, OUROS_OFFLINE="1")
     def test_cache(self):
