@@ -47,6 +47,8 @@
       exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-grade} "\$@"
       EOF
       chmod 0755 "$out/bin/ouros-grade"
+      install -m 0755 ${../../../scripts/ai/ouros-workspace-dispatch} "$out/bin/ouros-workspace-dispatch"
+      patchShebangs "$out/bin/ouros-workspace-dispatch"
       install -m 0755 ${../../../scripts/security/ouros-cbom-audit} "$out/bin/ouros-cbom-audit"
       patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
@@ -109,6 +111,7 @@
       install -m 0755 ${../../../scripts/system/ouros-dns} "$out/bin/ouros-dns"
       install -m 0755 ${../../../scripts/system/ouros-power} "$out/bin/ouros-power"
       install -m 0755 ${../../../scripts/system/aq-battery-mode} "$out/bin/aq-battery-mode"
+      install -m 0755 ${../../../scripts/system/ouros-battery-mode} "$out/bin/ouros-battery-mode"
       install -m 0755 ${../../../scripts/system/ouros-init} "$out/bin/ouros-init"
       install -m 0755 ${../../../scripts/deploy/ouros-host-init} "$out/bin/ouros-host-init"
       mkdir -p "$out/share/ouros/host-init/_example"
@@ -123,26 +126,30 @@
       install -m 0755 ${../../../scripts/system/ouros-notification-tap} "$out/bin/ouros-notification-tap"
       install -m 0755 ${../../../scripts/system/ouros-hud-switch} "$out/bin/ouros-hud-switch"
       ln -sf aq-research "$out/bin/ouros-research"
-      ln -sf aq-guard-fast "$out/bin/ouros-guard"
-      ln -sf aq-bwrap-sandbox "$out/bin/ouros-sandbox"
+      ln -sf ouros-guard-fast "$out/bin/ouros-guard"
+      ln -sf ouros-bwrap-sandbox "$out/bin/ouros-sandbox"
       ln -sf aq-live-oracle "$out/bin/ouros-oracle"
       ln -sf aq-owner-brief "$out/bin/ouros-brief"
       ln -sf aq-worktree-gc "$out/bin/ouros-worktree-gc"
-      ln -sf aq-model-bench "$out/bin/ouros-bench"
+      ln -sf ouros-model-bench "$out/bin/ouros-bench"
       ln -sf aq-cred-radar "$out/bin/ouros-cred-radar"
       ln -sf aq-advisory-sync "$out/bin/ouros-advisory-sync"
       ln -sf aq-backup-verify "$out/bin/ouros-backup-verify"
-      ln -sf aq-battery-mode "$out/bin/ouros-battery-mode"
 
       scripts="$out/share/ouros/scripts/ai"
       mkdir -p "$scripts"
       cp -R ${../../../scripts/ai/lib} "$scripts/lib"
       install -m 0755 ${../../../scripts/ai/_aq-qa-bash} "$scripts/_aq-qa-bash"
-      for cmd in workspace land alerts approve review reject defer rsi qa report hints resume session-start tracker; do
+      for cmd in workspace land alerts health-spider approve review reject defer rsi qa report hints resume session-start tracker; do
         command="aq-$cmd"
         if [ "$cmd" = tracker ]; then
           command=aq-pm-tracker
         fi
+        case "$cmd" in
+          alerts|rsi|health-spider)
+            install -m 0755 "${../../../scripts/ai}/ouros-$cmd" "$scripts/ouros-$cmd"
+            ;;
+        esac
         source="${../../../scripts/ai}/$command"
         if [ -f "$source" ]; then
           install -m 0755 "$source" "$scripts/$command"
@@ -158,7 +165,7 @@
         exec "\$repo/scripts/ai/$command" "\$@"
       fi
       case "$cmd" in
-        alerts|reject|defer)
+        alerts|rsi|health-spider|reject|defer)
           exec "$scripts/$command" "\$@"
           ;;
       esac
@@ -170,26 +177,32 @@
 
       install -m 0755 ${../../../scripts/ai/aq-research} "$out/bin/aq-research"
       install -m 0755 ${../../../scripts/ai/aq-skill-audit} "$out/bin/aq-skill-audit"
-      install -m 0755 ${../../../scripts/security/aq-bwrap-sandbox} "$out/bin/aq-bwrap-sandbox"
-      install -m 0755 ${../../../scripts/governance/aq-guard-fast} "$out/bin/aq-guard-fast"
+      install -m 0755 ${../../../scripts/security/ouros-bwrap-sandbox} "$out/bin/ouros-bwrap-sandbox"
+      ln -sf ouros-bwrap-sandbox "$out/bin/aq-bwrap-sandbox"
+      install -m 0755 ${../../../scripts/governance/ouros-guard-fast} "$out/bin/ouros-guard-fast"
+      ln -sf ouros-guard-fast "$out/bin/aq-guard-fast"
       install -m 0755 ${../../../scripts/testing/ouros-vet} "$out/bin/ouros-vet"
       install -m 0755 ${../../../scripts/testing/aq-live-oracle} "$out/bin/aq-live-oracle"
       install -m 0755 ${../../../scripts/testing/aq-dr-drill} "$out/bin/aq-dr-drill"
       install -m 0755 ${../../../scripts/ai/aq-alert-to-drop} "$out/bin/aq-alert-to-drop"
       install -m 0755 ${../../../scripts/ai/aq-notify-rsi-watch} "$out/bin/aq-notify-rsi-watch"
-      install -m 0755 ${../../../scripts/ai/aq-boot-reconcile} "$out/bin/aq-boot-reconcile"
+      install -m 0755 ${../../../scripts/ai/ouros-boot-reconcile} "$out/bin/ouros-boot-reconcile"
+      ln -s ouros-boot-reconcile "$out/bin/aq-boot-reconcile"
       install -m 0755 ${../../../scripts/ai/aq-worktree-gc} "$out/bin/aq-worktree-gc"
-      install -m 0755 ${../../../scripts/ai/aq-pkg-upgrade} "$out/bin/aq-pkg-upgrade"
-      cat > "$out/bin/aq-llama-warm" <<'EOF'
+      install -m 0755 ${../../../scripts/ai/ouros-pkg-upgrade} "$out/bin/ouros-pkg-upgrade"
+      ln -sf ouros-pkg-upgrade "$out/bin/aq-pkg-upgrade"
+      cat > "$out/bin/ouros-llama-warm" <<'EOF'
       #!${pkgs.bash}/bin/bash
       export PYTHONPATH="${../../../ai-stack/mcp-servers}''${PYTHONPATH:+:$PYTHONPATH}"
       export HARNESS_GROUNDING_FILE="''${HARNESS_GROUNDING_FILE:-${../../../config/local-agent-grounding-micro.md}}"
-      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/aq-llama-warm} "$@"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-llama-warm} "$@"
       EOF
-      chmod 0755 "$out/bin/aq-llama-warm"
+      chmod 0755 "$out/bin/ouros-llama-warm"
+      ln -sf ouros-llama-warm "$out/bin/aq-llama-warm"
       install -m 0755 ${../../../scripts/security/aq-advisory-sync} "$out/bin/aq-advisory-sync"
       install -m 0755 ${../../../scripts/security/aq-cred-radar} "$out/bin/aq-cred-radar"
-      install -m 0755 ${../../../scripts/security/aq-foundation-c-audit} "$out/bin/aq-foundation-c-audit"
+      install -m 0755 ${../../../scripts/security/ouros-foundation-c-audit} "$out/bin/ouros-foundation-c-audit"
+      ln -sf ouros-foundation-c-audit "$out/bin/aq-foundation-c-audit"
       install -m 0755 ${../../../scripts/security/aq-owner-sign} "$out/bin/aq-owner-sign"
       install -m 0755 ${../../../scripts/deploy/aq-backup-verify} "$out/bin/aq-backup-verify"
       mkdir -p "$out/bin/lib" "$out/bin/lib/telemetry"
@@ -197,8 +210,10 @@
       install -m 0644 ${../../../scripts/ai/lib/dev_tracker.py} "$out/bin/lib/dev_tracker.py"
       install -m 0755 ${../../../scripts/ai/aq-owner-brief} "$out/bin/aq-owner-brief"
       install -m 0644 ${../../../scripts/ai/lib/owner_brief.py} "$out/bin/lib/owner_brief.py"
-      install -m 0755 ${../../../scripts/ai/aq-model-bench} "$out/bin/aq-model-bench"
-      install -m 0755 ${../../../scripts/ai/aq-model-adopt} "$out/bin/aq-model-adopt"
+      install -m 0755 ${../../../scripts/ai/ouros-model-bench} "$out/bin/ouros-model-bench"
+      ln -sf ouros-model-bench "$out/bin/aq-model-bench"
+      install -m 0755 ${../../../scripts/ai/ouros-model-adopt} "$out/bin/ouros-model-adopt"
+      ln -sf ouros-model-adopt "$out/bin/aq-model-adopt"
       install -m 0644 ${../../../scripts/ai/lib/model_registry.py} "$out/bin/lib/model_registry.py"
       mkdir -p "$out/share/ouros"
       install -m 0644 ${../../../config/model-registry.json} "$out/share/ouros/model-registry.json"
@@ -218,21 +233,27 @@
       install -m 0755 ${../../../scripts/deploy/aq-hw-profile} "$out/bin/aq-hw-profile"
       install -m 0755 ${../../../scripts/deploy/aq-install-remote} "$out/bin/aq-install-remote"
       mkdir -p "$out/share/ouros/opa"
-      install -m 0755 ${../../../scripts/ai/aq-autonomy} "$out/bin/aq-autonomy"
-      install -m 0755 ${../../../scripts/ai/aq-flywheels} "$out/bin/aq-flywheels"
+      install -m 0755 ${../../../scripts/ai/ouros-autonomy} "$out/bin/ouros-autonomy"
+      ln -s ouros-autonomy "$out/bin/aq-autonomy"
+      install -m 0755 ${../../../scripts/ai/ouros-flywheels} "$out/bin/ouros-flywheels"
+      ln -s ouros-flywheels "$out/bin/aq-flywheels"
       install -m 0644 ${../../../config/opa/autonomy-tiers.rego} "$out/share/ouros/opa/autonomy-tiers.rego"
-      install -m 0755 ${../../../scripts/ai/aq-race} "$out/bin/aq-race"
+      install -m 0755 ${../../../scripts/ai/ouros-race} "$out/bin/ouros-race"
+      ln -s ouros-race "$out/bin/aq-race"
       install -m 0644 ${../../../scripts/ai/lib/speculative_race.py} "$out/bin/lib/speculative_race.py"
       install -m 0755 ${../../../scripts/system/aq-firmware} "$out/bin/aq-firmware"
+      install -m 0755 ${../../../scripts/system/ouros-firmware} "$out/bin/ouros-firmware"
       install -m 0755 ${../../../scripts/ai/aq-voice} "$out/bin/aq-voice"
+      install -m 0755 ${../../../scripts/security/ouros-redteam-drill} "$out/bin/ouros-redteam-drill"
       install -m 0755 ${../../../scripts/security/ouros-pi-redteam} "$out/bin/ouros-pi-redteam"
-      install -m 0755 ${../../../scripts/security/aq-redteam-drill} "$out/bin/aq-redteam-drill"
+      ln -sf ouros-redteam-drill "$out/bin/aq-redteam-drill"
       install -m 0755 ${../../../scripts/ai/aq-mtp-autotune} "$out/bin/aq-mtp-autotune"
       install -m 0755 ${../../../scripts/ai/aq-win-harvest} "$out/bin/aq-win-harvest"
       install -m 0755 ${../../../scripts/ai/aq-scaffold} "$out/bin/aq-scaffold"
       install -m 0755 ${../../../scripts/ai/aq-lora-manager} "$out/bin/aq-lora-manager"
       install -m 0755 ${../../../scripts/ai/aq-inference-sweep} "$out/bin/aq-inference-sweep"
-      install -m 0755 ${../../../scripts/security/aq-landlock-probe} "$out/bin/aq-landlock-probe"
+      install -m 0755 ${../../../scripts/security/ouros-landlock-probe} "$out/bin/ouros-landlock-probe"
+      ln -sf ouros-landlock-probe "$out/bin/aq-landlock-probe"
       install -m 0755 ${../../../scripts/testing/aq-mutate-gate} "$out/bin/aq-mutate-gate"
 
       for bin in "$out"/bin/aq-*; do
@@ -257,7 +278,7 @@
       feedback-loop gap-auto-remediate gap-import gaps \
       git-status-agent index insights integrity-scan \
       introspection-validate llama-debug llama-set-active-model llm-monitor \
-      local-surface-scan maint-brief memory meta-optimize \
+      local-surface-scan memory meta-optimize \
       mine network-policy nft-dashboard operational-perspective \
       optimizer patterns prime prompt-eval \
       prsi-review rag-prewarm rate report-agent \

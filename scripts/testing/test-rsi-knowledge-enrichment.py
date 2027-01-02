@@ -275,7 +275,7 @@ class RsiKnowledgeEnrichmentTests(unittest.TestCase):
             self.assertEqual(raw["remediation_sources"]["anti_pattern_guards"], "ok")
 
     def test_aq_rsi_enrich_and_report_cli(self) -> None:
-        cli = REPO / "scripts" / "ai" / "aq-rsi"
+        cli = REPO / "scripts" / "ai" / "ouros-rsi"
         with tempfile.TemporaryDirectory() as td:
             t = Path(td)
             env = {
@@ -366,7 +366,7 @@ class RsiKnowledgeEnrichmentTests(unittest.TestCase):
             self.assertIn("aq-rsi enrich ", rep_data["remediation_enrich_cmd"])
 
     def test_health_spider_passes_remediation_context_available(self) -> None:
-        hs = _load_script_module("aq_health_spider_enrich_test", "scripts/ai/aq-health-spider")
+        hs = _load_script_module("aq_health_spider_enrich_test", "scripts/ai/ouros-health-spider")
         captured_push: dict[str, Any] = {}
         captured_env: dict[str, str] = {}
 
