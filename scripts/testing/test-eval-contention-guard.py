@@ -61,7 +61,7 @@ def test_queue_depth_contention():
 
 
 def test_regression_excludes_infra_runs():
-    hs = _load("aq-health-spider")
+    hs = _load("ouros-health-spider")
     # Two real evals with a big drop, but a deferred run interleaved last.
     results = [
         {"run_id": "r1", "pass_rate": 0.92, "status": "healthy"},
@@ -75,7 +75,7 @@ def test_regression_excludes_infra_runs():
 
 
 def test_no_false_regression_from_contention_zero():
-    hs = _load("aq-health-spider")
+    hs = _load("ouros-health-spider")
     # A healthy run then a degraded_infra run must NOT read as a collapse.
     results = [
         {"run_id": "r1", "pass_rate": 0.9, "status": "healthy"},
