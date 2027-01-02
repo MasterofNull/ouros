@@ -211,7 +211,8 @@ PYEOF
 # (config/remote-lane-egress.json) before launching the external CLI.
 egress_gate_eval() {
     local lane="$1" target_host="${2:-}" target_port="${3:-443}"
-    local egress_tool="$(dirname "${BASH_SOURCE[0]}")/lib/remote_lane_egress.py"
+    local egress_tool
+    egress_tool="$(dirname "${BASH_SOURCE[0]}")/lib/remote_lane_egress.py"
     local verdict rc=0
     if [[ -f "$egress_tool" ]]; then
         verdict="$(python3 "$egress_tool" "$lane" "$target_host" "$target_port" 2>/dev/null)" || rc=$?

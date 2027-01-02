@@ -17,7 +17,7 @@ set +e
 full_prompt=""
 for ((i = 1; i < $#; i++)); do
     if [[ "${!i}" == -p ]]; then
-        full_prompt="${@:i+1:1}"
+        full_prompt="${*:i+1:1}"
         break
     fi
 done
