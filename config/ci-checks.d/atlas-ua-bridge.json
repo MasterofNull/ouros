@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-atlas-ua-bridge.py"
+      ],
+      "paths": [
+        "scripts/ai/aq-wiki",
+        "scripts/testing/test-atlas-ua-bridge.py"
+      ]
+    }
+  }
+}
