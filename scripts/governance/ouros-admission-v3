@@ -36,8 +36,8 @@ def verify(args):
         return False
     if any(not isinstance(doc[k], str) or not doc[k].strip() for k in keys - {"never_a_review_receipt"}):
         return False
-    for key in ("candidate_sha", "tree_sha"):
-        if not re.fullmatch("[0-9a-f]{40}", doc[key]) or doc[key] != getattr(args, key):
+    for key, expected in (("candidate_sha", args.candidate_sha), ("tree_sha", args.tree_sha)):
+        if not re.fullmatch("[0-9a-f]{40}", doc[key]) or doc[key] != expected:
             return False
     if timestamp(doc["expires_at"]) <= timestamp(args.now):
         return False

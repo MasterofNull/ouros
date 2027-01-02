@@ -102,3 +102,9 @@ test_relative_non_git_dotfiles_still_allowed_at_tier1 if {
 		d.allow
 	}
 }
+
+test_autonomy_scripts_immutable if {
+	every path in ["scripts/ai/aq-autonomy", "scripts/ai/ouros-autonomy", "/repo/scripts/ai/aq-autonomy", "/repo/scripts/ai/ouros-autonomy"] {
+		touches_immutable_policy with actor as "agent" with paths as [path]
+	}
+}

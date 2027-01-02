@@ -20,7 +20,7 @@ import time
 OWNER_DECISION = re.compile(
     r"aq-approve\s+(?:approve|deny|dismiss|attn-)"
     r"|prsi-orchestrator(?:\.py)?\s+(?:verify|approve|reject|rsi-requeue)\b"
-    r"|aq-rsi\s+approve\b"
+    r"|(?:aq-rsi|ouros(?:-|\s+)rsi)\s+approve\b"
 )
 
 

@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-SPIDER = Path(__file__).resolve().parents[2] / "scripts" / "ai" / "aq-health-spider"
+SPIDER = Path(__file__).resolve().parents[2] / "scripts" / "ai" / "ouros-health-spider"
 health_spider = importlib.machinery.SourceFileLoader("aq_health_spider", str(SPIDER)).load_module()
 
 

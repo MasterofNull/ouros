@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-GUARD_FAST = REPO_ROOT / "scripts" / "governance" / "aq-guard-fast"
+GUARD_FAST = REPO_ROOT / "scripts" / "governance" / "ouros-guard-fast"
 AQ_RSI = REPO_ROOT / "scripts" / "ai" / "aq-rsi"
 
 DIAG_RE = re.compile(r"^(FAIL|WARN) \| .+:\d+ \| [a-z0-9_/-]+ \| .+ \| Fix: .+$")

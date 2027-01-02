@@ -1365,6 +1365,18 @@
       };
 
       llamaCpp = {
+        slotSavePath = lib.mkOption {
+          type = lib.types.str;
+          default = "/var/lib/llama-cpp/kv-cache";
+          description = "Root directory for build-specific llama.cpp KV slot files.";
+        };
+
+        requestTimeoutSeconds = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 300;
+          description = "llama-server --timeout socket read/write timeout in seconds.";
+        };
+
         enable = lib.mkOption {
           type = lib.types.bool;
           default = true;
