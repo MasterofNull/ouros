@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = "config/aq-namespace-baseline.json"
-UNIT = re.compile(r'\bsystemd\.(?:user\.)?(?:services|timers|paths)\."?(aq-[a-zA-Z0-9_-]+)')
+UNIT = re.compile(r'\bsystemd\.(?:user\.)?(?:services|timers|paths|sockets)\."?(aq-[a-zA-Z0-9_-]+)')
 
 
 def scan(root):
@@ -18,8 +18,9 @@ def scan(root):
                    and p.suffix not in {".pyc", ".pyo"}
                    and len(p.relative_to(scripts).parts) <= 3 and p.is_file())
     units = set()
-    for module in (root / "nix/modules").rglob("*.nix"):
-        units.update(UNIT.findall(module.read_text()))
+    for directory in ("nix/modules", "nix/home"):
+        for module in (root / directory).rglob("*.nix"):
+            units.update(UNIT.findall(module.read_text()))
     return {"scripts": paths, "units": sorted(units)}
 
 

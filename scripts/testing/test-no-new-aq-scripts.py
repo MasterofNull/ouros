@@ -14,7 +14,12 @@ def main():
         subprocess.run(["python3", AUDIT, flag], cwd=ROOT, check=True)
     subprocess.run(["bash", "scripts/governance/tier0.d/check-no-new-aq-scripts.sh"],
                    cwd=ROOT, check=True)
-    for fixture in ("scripts/aq-fake-sprawl", "nix/modules/test.nix"):
+    for fixture, unit in (
+        ("scripts/aq-fake-sprawl", ""),
+        ("nix/modules/test.nix", "systemd.services.aq-fake-sprawl = {};"),
+        ("nix/home/base.nix", "systemd.user.services.aq-foo = {};"),
+        ("nix/modules/socket.nix", "systemd.sockets.aq-fake-sprawl = {};"),
+    ):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / AUDIT).parent.mkdir(parents=True)
@@ -27,9 +32,10 @@ def main():
             subprocess.run(["python3", AUDIT, "--check"], cwd=root, check=True)
             target = root / fixture
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("systemd.services.aq-fake-sprawl = {};" if target.suffix else "")
+            target.write_text(unit)
+            expected = b"aq-foo" if fixture == "nix/home/base.nix" else b"aq-fake-sprawl"
             result = subprocess.run(["python3", AUDIT, "--check"], cwd=root, capture_output=True)
-            if result.returncode != 1 or b"aq-fake-sprawl" not in result.stdout:
+            if result.returncode != 1 or expected not in result.stdout:
                 raise SystemExit(f"Expected rejection of {fixture}")
 
 
