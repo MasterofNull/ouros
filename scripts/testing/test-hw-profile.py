@@ -18,7 +18,7 @@ from pathlib import Path
 from types import ModuleType
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT_PATH = REPO_ROOT / "scripts" / "deploy" / "aq-hw-profile"
+SCRIPT_PATH = REPO_ROOT / "scripts" / "deploy" / "ouros-hw-profile"
 HOST_CLASSES_DIR = REPO_ROOT / "nix" / "modules" / "host-classes"
 CLI_NIX = REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix"
 ACTIVATION_MANIFEST = REPO_ROOT / "config" / "activation-manifest.json"

@@ -26,7 +26,7 @@ CANONICAL_NIX_STATE_PATH = "${mutableOptimizerDir}/prsi/runtime-state.json"
 
 # Files to check and their extraction patterns for queue paths
 QUEUE_FILES_TO_CHECK = {
-    SCRIPTS_DIR / "ai" / "aq-rsi": r'PRSI_ACTION_QUEUE_PATH",\s*"([^"]+)"',
+    SCRIPTS_DIR / "ai" / "ouros-rsi": r'PRSI_ACTION_QUEUE_PATH",\s*"([^"]+)"',
     SCRIPTS_DIR / "ai" / "aq-rsi-pending": r'PRSI_ACTION_QUEUE_PATH",\s*"([^"]+)"',
     SCRIPTS_DIR / "automation" / "prsi-orchestrator.py": r'PRSI_ACTION_QUEUE_PATH",\s*"([^"]+)"',
     SCRIPTS_DIR / "ai" / "aq-prsi-review": r'PRSI_ACTION_QUEUE_PATH",\s*"([^"]+)"',
