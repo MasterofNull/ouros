@@ -213,7 +213,7 @@
       chmod 0755 "$out/bin/ouros-advisory-sync"
       install -m 0644 ${../../../scripts/ai/lib/advisory_records.py} "$out/bin/advisory_records.py"
       install -m 0644 ${../../../scripts/ai/lib/advisory_origins.py} "$out/bin/advisory_origins.py"
-      install -m 0755 ${../../../scripts/security/aq-advisory-sync} "$out/bin/aq-advisory-sync"
+      ln -sf ouros-advisory-sync "$out/bin/aq-advisory-sync"
       install -Dm 0644 ${../../../config/advisory-origins.json} "$out/share/ouros/config/advisory-origins.json"
       install -m 0755 ${../../../scripts/security/ouros-cred-radar} "$out/bin/ouros-cred-radar"
       install -m 0755 ${../../../scripts/security/aq-cred-radar} "$out/bin/aq-cred-radar"

@@ -105,12 +105,23 @@ class SecurityCommands(unittest.TestCase):
                 canonical = f"ouros-{name}"
                 self.assertNotRegex(package, rf"ln\s+[^\n]*aq-{name}\s+[^\n]*{canonical}")
                 for filename in (canonical, f"aq-{name}"):
-                    if filename != "ouros-advisory-sync":
+                    target = Path(directory) / filename
+                    if filename == "ouros-advisory-sync":
+                        target.write_text(
+                            '#!/usr/bin/env bash\n'
+                            'export PYTHONPATH="$PWD"\n'
+                            f'exec python3 "{SCRIPTS / "security" / canonical}" "$@"\n'
+                        )
+                        target.chmod(0o755)
+                    elif filename == "aq-advisory-sync":
+                        self.assertIn('ln -sf ouros-advisory-sync "$out/bin/aq-advisory-sync"', package)
+                        target.symlink_to(canonical)
+                    else:
                         self.assertIn(
                             f'install -m 0755 ${{../../../scripts/security/{filename}}} "$out/bin/{filename}"',
                             package,
                         )
-                    shutil.copy2(SCRIPTS / "security" / filename, directory)
+                        shutil.copy2(SCRIPTS / "security" / filename, directory)
                     result = subprocess.run(
                         [Path(directory) / filename, "--help"],
                         cwd=directory, capture_output=True, text=True,
