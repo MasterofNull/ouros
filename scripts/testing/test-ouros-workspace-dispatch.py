@@ -72,6 +72,7 @@ class Dispatch(unittest.TestCase):
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(linked)],
                        cwd=repo, check=True)
         admin = repo / ".git/worktrees/linked"
+        (admin / "config.worktree").touch()
         for label, extra in (("main", []), ("linked", ["--worktree", str(linked)])):
             with self.subTest(label=label):
                 argv: list[str] = json.loads(
@@ -82,6 +83,18 @@ class Dispatch(unittest.TestCase):
                         self.assertTrue(any(
                             argv[i:i+3] == [flag, str(path), str(path)] for i in range(len(argv))
                         ))
+                    overlays = [(linked / ".git", "/workspace/.git")]
+                    for name in ("commondir", "gitdir", "config.worktree"):
+                        overlays.append((admin / name, str(admin / name)))
+                else:
+                    overlays = [(repo / ".git" / name, f"/workspace/.git/{name}")
+                                for name in ("config", "hooks")]
+                last_bind = max(i for i, arg in enumerate(argv) if arg == "--bind")
+                for source, dest in overlays:
+                    self.assertTrue(any(
+                        argv[i:i+3] == ["--ro-bind", str(source), dest]
+                        for i in range(last_bind + 3, len(argv))
+                    ), dest)
                 git_path = os.path.realpath(shutil.which("git") or "")
                 bwrap_path = shutil.which("bwrap")
                 if not bwrap_path or not git_path.startswith("/nix/store/"):
@@ -92,6 +105,23 @@ class Dispatch(unittest.TestCase):
                 )
                 print(f"{label} bwrap git status exit {result.returncode}", flush=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
+                if extra:
+                    probe = """
+import errno, os, sys
+for path in sys.argv[1:]:
+    try:
+        os.close(os.open(path, os.O_WRONLY))
+    except OSError as error:
+        if error.errno != errno.EROFS:
+            raise
+    else:
+        raise SystemExit(f"Writable control file: {path}")
+"""
+                    subprocess.run(
+                        [*argv, os.path.realpath(sys.executable), "-c", probe,
+                         "/workspace/.git", str(admin / "commondir")],
+                        check=True,
+                    )
 
     def test_reject(self) -> None:
         (self.root / "escape").symlink_to(self.root.parent)
