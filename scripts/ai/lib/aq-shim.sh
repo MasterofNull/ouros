@@ -30,7 +30,9 @@ _aq_shim_record() {
         host="$(readlink -f "$host" 2>/dev/null)" || return 0
         dir="${host%/*}"
     fi
-    repo="${dir%/scripts/ai}"
+    self="${self#.}"
+    self="${self%-wrapped}"
+    repo="${OUROS_REPO_ROOT:-${dir%/scripts/ai}}"
     ledger="${AQ_USAGE_LEDGER:-$repo/.agents/telemetry/aq-usage.jsonl}"
     name="${self#aq-}"; name="${name%.sh}"; name="${name%.py}"
     # djb2 hash of cwd: correlate without recording paths.

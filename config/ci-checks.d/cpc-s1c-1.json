@@ -1,0 +1,18 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-upstream-register.py"
+      ],
+      "paths": [
+        "scripts/testing/test-upstream-register.py",
+        "scripts/governance/ouros-upstream-register",
+        "config/upstream-register.json",
+        "contracts/upstream-register-v1.json",
+        "config/harness-first-platform-owners.txt",
+        "nix/overlays/**",
+        "nix/lib/overlays/**"
+      ]
+    }
+  }
+}
