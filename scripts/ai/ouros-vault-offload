@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+# Purpose: Archive memory snapshots in an isolated Git vault.
+# Usage: ouros-vault-offload init --vault-dir PATH --apply
+# Security: Reject detected secrets unless explicitly redacting.
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+MARK = "OUROS_VAULT_SCRUBBED"
+URL = re.compile(r"""(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]*+://)([^\s"'<>]*)""")
+HOST = re.compile(r"[^/@]+(?:/|$)")
+TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
+KEY = re.compile(r"""[*_~]{0,3}((?i:api key|private key|secret key|access token|client secret|auth token)|[\w-]+)\\?["'`]?\]?[*_~]{0,3}([ \t]*)(:=|=>|=|:)?""")
+SECRET = re.compile(r"(?:^|[_ -])(?:pass|pwd)(?=$|[_ -])|password|passwd|secret|token|api[-_ ]?key|private[-_ ]?key|authorization", re.I)
+COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
+
+
+def redact_url(match):
+    address = match[2]
+    authority = re.split(r"[/?#]", address, 1)[0]
+    user, at, host = authority.rpartition("@")
+    if not at:
+        user, at, host = address.rpartition("@")
+        if not at or ":" not in user:
+            return match[0]
+        port, slash, _ = user.partition(":")[2].partition("/")
+        if slash and port.isdecimal():
+            return match[0]
+        authority = address
+    if user and not user.endswith("/") and at and HOST.match(host):
+        return match[1] + MARK + at + host + address[len(authority):]
+    return match[0]
+
+
+def redact_pem(text):
+    parts = []
+    cursor = 0
+    for match in re.finditer(r"-----BEGIN ([^\r\n]*)", text):
+        if match.start() < cursor:
+            continue
+        offset = match.start()
+        for header in match[1].split("-----BEGIN "):
+            key = header.find("PRIVATE KEY")
+            end = header.find("-----", key + 11) if key >= 0 else -1
+            if end >= 0:
+                break
+            offset += len(header) + len("-----BEGIN ")
+        else:
+            continue
+        parts.extend((text[cursor:offset], MARK))
+        footer = "-----END " + header[:end] + "-----"
+        end = text.find(footer, offset + len("-----BEGIN ") + end + 5)
+        cursor = end + len(footer) if end >= 0 else len(text)
+    return "".join(parts) + text[cursor:]
+
+
+def ambiguous(value, following, indent):
+    value = value.strip()
+    if re.fullmatch(r"[\s*_~]*", value) or value.startswith(("```", "~~~", '"""', "'''", 'r"""', "r'''")) or value == "`":
+        return True
+    if (not value or value.startswith("#") or "<<" in value or value.endswith("\\")
+            or re.match(r"(?:[!&]\S+\s+)*[|>]", value)):
+        return True
+    if following is None:
+        return False
+    if len(following) - len(following.lstrip()) > indent:
+        return True
+    stack = []
+    quote = None
+    escaped = False
+    for index, char in enumerate(value):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"" and (not index or not value[index-1].isalnum()):
+            quote = char
+        elif char in "([{":
+            stack.append(char)
+        elif char in ")]}" and stack and "([{".index(stack[-1]) == ")]}".index(char):
+            stack.pop()
+    return bool(stack or quote)
+
+
+def scrub(text):
+    text = redact_pem(text)
+    text = TOKEN.sub(MARK, URL.sub(redact_url, text) if "://" in text else text)
+    lines = text.splitlines(keepends=True)
+    following = None
+    for index in reversed(range(len(lines))):
+        line = lines[index]
+        body = line.rstrip("\r\n")
+        indent = len(body) - len(body.lstrip())
+        if not body.strip():
+            continue
+        for match in KEY.finditer(body):
+            key, space, operator = match.groups()
+            if not SECRET.search(key):
+                continue
+            if (operator in ("=", ":") and key.lower().endswith(("tokens", "token_count"))
+                    and COUNT.fullmatch(body, match.end())):
+                continue
+            start = match.start()
+            if start and body[start - 1] in "'\"`":
+                start -= 1
+            if not operator and not (key.startswith("--") and space):
+                if start == match.start() or not following or not following.lstrip().startswith(":"):
+                    continue
+                value = following.lstrip()[1:]
+            else:
+                value = body[match.end():]
+            if (not operator and not key.startswith("--")) or ambiguous(value, following, indent):
+                raise ValueError(f"Ambiguous multiline secret shape on line {index + 1}; redact manually before offloading")
+            lines[index] = body[:start] + MARK + line[len(body):]
+            break
+        following = body
+    return "".join(lines)
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
+
+
+def isolate(root):
+    if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
+        sys.exit("Vault must be its own Git toplevel, not a subdirectory")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["init", "offload", "publish", "gc-worktrees"])
+    parser.add_argument("--vault-dir", type=Path)
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--redact", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if args.command == "gc-worktrees":
+        repo_top = Path(git(args.repo, "rev-parse", "--show-toplevel")).resolve()
+        records = git(args.repo, "worktree", "list", "--porcelain", "-z").split("\0\0")
+        for record in records[1:]:
+            fields = record.split("\0")
+            if "detached" not in fields or any(f.startswith(("locked", "prunable")) for f in fields):
+                continue
+            path = Path(fields[0][9:])
+            if path.resolve() == repo_top:
+                continue
+            if (path / ".keep").exists() or "keep" in path.name.lower():
+                continue
+            if git(path, "status", "--porcelain", "--untracked-files=all", "--ignored"):
+                continue
+            if subprocess.call(["git", "-C", args.repo, "merge-base", "--is-ancestor", git(path, "rev-parse", "HEAD"), "HEAD"]):
+                continue
+            print("remove", path)
+            if args.apply:
+                git(args.repo, "worktree", "remove", "--", path)
+        return
+    if not args.vault_dir:
+        parser.error("--vault-dir required")
+    root = args.vault_dir.resolve()
+    if args.command == "init":
+        if args.apply:
+            root.mkdir(parents=True, exist_ok=True)
+            if not (root / ".git").exists():
+                if any(root.iterdir()):
+                    sys.exit("Expected empty directory")
+                git(root, "init")
+            isolate(root)
+            for name, content in [("INDEX.jsonl", ""), (".gitignore", "*.tmp\n"), ("README.md", "# Private memory vault\n")]:
+                target = root / name
+                if not target.exists():
+                    target.write_text(content)
+        return
+    isolate(root)
+    if args.command == "publish":
+        if args.apply:
+            git(root, "push")
+        return
+    if not args.source:
+        parser.error("--source required")
+    source = args.source.read_text()
+    clean = scrub(source)
+    if clean != source and not args.redact:
+        sys.exit("Secret detected. Use --redact to scrub.")
+    digest = hashlib.sha256(clean.encode()).hexdigest()
+    archive = root / (digest + ".zst")
+    index = root / "INDEX.jsonl"
+    print(archive.name)
+    if not args.apply:
+        return
+    if archive.exists():
+        git(root, "ls-files", "--error-unmatch", archive.name)
+        git(root, "cat-file", "-e", f"HEAD:{archive.name}")
+        if git(root, "status", "--porcelain", "--", archive.name, index.name):
+            sys.exit("Commit pending vault changes first")
+        return
+    if index.is_symlink() or not index.is_file():
+        sys.exit("Initialize vault first")
+    if git(root, "diff", "--cached", "--name-only") or git(root, "diff", "--name-only", "--", index.name):
+        sys.exit("Commit pending vault changes first")
+    data = subprocess.check_output(["zstd", "-q", "-c"], input=clean.encode())
+    has_head = subprocess.call(["git", "-C", root, "rev-parse", "--verify", "--quiet", "HEAD"],
+                               stdout=subprocess.DEVNULL) == 0
+    original = index.read_bytes()
+    output = archive.open("xb")
+    try:
+        with output:
+            output.write(data)
+        with index.open("a") as output:
+            print(json.dumps({"archive": archive.name, "sha256": digest}), file=output)
+        git(root, "add", "--", index.name, archive.name)
+        git(root, "commit", "-m", "Archive memory snapshot", "--", index.name, archive.name)
+    except BaseException:
+        index.write_bytes(original)
+        archive.unlink()
+        if has_head:
+            git(root, "restore", "--staged", "--", index.name, archive.name)
+        else:
+            git(root, "update-index", "--force-remove", "--", index.name, archive.name)
+        raise
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError, UnicodeError, ValueError) as error:
+        sys.exit(str(error))

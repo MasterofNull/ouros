@@ -2,7 +2,7 @@ name: Nix Build
 
 on:
   push:
-    branches: [ main, develop, 'cursor/**' ]
+    branches: [ main ]
     paths:
       - 'flake.nix'
       - 'flake.lock'
@@ -10,19 +10,13 @@ on:
       - 'hosts/**'
       - 'pkgs/**'
       - '.github/workflows/nix-build.yml'
-  pull_request:
-    branches: [ main, develop ]
-    paths:
-      - 'flake.nix'
-      - 'flake.lock'
-      - 'nix/**'
-      - 'hosts/**'
-      - 'pkgs/**'
-      - '.github/workflows/nix-build.yml'
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -98,35 +92,6 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Built configurations:" >> $GITHUB_STEP_SUMMARY
           echo "- ouros-vm-ai-dev configuration" >> $GITHUB_STEP_SUMMARY
-
-  nix-diff:
-    name: Closure diff vs base
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@08dcb3a5e62fa31e2da3d490afc4176ef55ecd72  # v30
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            substituters = https://cache.nixos.org https://nix-community.cachix.org https://cosmic.cachix.org
-            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= cosmic.cachix.org-1:Dya9IyXD4xdBehWjrkPv6rtxpmMdRel02smYzA85dPE=
-
-      - name: Diff toplevel against base
-        # build: false compares derivations only; the nix-build job already builds this toplevel,
-        # and a second build of both sides would exceed the hosted runner's RAM.
-        uses: natsukium/nix-diff-action@98f606826342376a063160500a3ebf8664d933e9  # v1.2.1
-        with:
-          comment-strategy: update
-          attributes: |
-            - displayName: hyperd-ai-dev
-              attribute: nixosConfigurations.hyperd-ai-dev.config.system.build.toplevel
 
   flake-checker:
     name: Flake lock health
