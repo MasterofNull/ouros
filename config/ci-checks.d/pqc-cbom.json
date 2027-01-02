@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ouros-cbom-audit.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ouros-cbom-audit.py",
+        "scripts/security/ouros-cbom-audit"
+      ]
+    }
+  }
+}

@@ -2,6 +2,92 @@
   "schema_version": 1,
   "features": [
     {
+      "feature": "ouros-vault-offload",
+      "entrypoint": "scripts/ai/ouros-vault-offload",
+      "live_caller": "scripts/testing/test-ouros-vault-offload.py",
+      "enable": null,
+      "health_signal": "scripts/testing/test-ouros-vault-offload.py:run",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Timer deferred to VAULT-OFFLOAD-2",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-1.md",
+        "review_by": "2027-02-01"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-vault-offload.py",
+          "kind": "test-only",
+          "ref": "ouros-vault-offload"
+        }
+      ],
+      "unfinished_reason": "Manual CLI pending timer integration",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
+      "feature": "Weekly memory vault maintenance",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "mySystem.memoryVault.maintenance.enable",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "The weekly preview requires user opt-in and an existing checkout at maintenance.repoPath.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
+      "feature": "Weekly memory vault maintenance apply",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "mySystem.memoryVault.maintenance.apply",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "The destructive --apply toggle for weekly worktree and branch GC requires explicit opt-in.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
+      "feature": "ouros-merge-train",
+      "entrypoint": "scripts/governance/ouros-merge-train",
+      "live_caller": "scripts/testing/test-ouros-merge-train.py",
+      "enable": "Manual CLI invocation",
+      "health_signal": "scripts/governance/ouros-merge-train:plan_merge_train",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Test-only consumer pending live operator integration.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-ci-merge-train-1.md",
+        "review_by": "2027-01-15"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-merge-train.py",
+          "kind": "test-only",
+          "ref": "ouros-merge-train"
+        }
+      ],
+      "unfinished_reason": "Manual CLI; scheduled merge-train timer deferred to CI-MERGE-TRAIN-2.",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
       "feature": "Private factory CI runner for Ouroboros",
       "entrypoint": "nix/modules/roles/factory-runner.nix",
       "live_caller": "nix/hosts/hyperd/default.nix",
@@ -303,6 +389,28 @@
       "unfinished_reason": "No production caller: tier0 check-archive-size.sh only names it in an error message; scheduled housekeeping timer is not wired.",
       "owner_next_step": "wire",
       "review_by": "2027-01-31"
+    },
+    {
+      "feature": "ouros-preflight",
+      "entrypoint": "scripts/governance/ouros-preflight",
+      "live_caller": "scripts/testing/test-ouros-preflight.py",
+      "enable": "manual",
+      "health_signal": "scripts/governance/ouros-preflight:workflow_groups",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Manual CLI pending landing integration.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-pre-land-preflight-1.md"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-preflight.py",
+          "kind": "test-only",
+          "ref": "ouros-preflight"
+        }
+      ],
+      "unfinished_reason": "The landing workflow does not invoke preflight.",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
     },
     {
       "feature": "workflow-deviation receipt broker (aq-workflow-deviation client, workflowDeviationBroker socket)",

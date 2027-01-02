@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-dashboard-a2a-route.py"
+      ],
+      "paths": [
+        "scripts/testing/test-dashboard-a2a-route.py"
+      ]
+    }
+  }
+}
