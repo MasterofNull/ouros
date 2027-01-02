@@ -78,7 +78,7 @@ class SecurityCommands(unittest.TestCase):
         self.assertIn('export OUROS_REPO_ROOT=', wrapper)
         self.assertIn('${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}', wrapper)
         self.assertIn('export PYTHONPATH="$out/bin"', wrapper)
-        self.assertIn('exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-advisory-sync}', wrapper)
+        self.assertIn('exec ${cliPython}/bin/python3 ${../../../scripts/security/ouros-advisory-sync}', wrapper)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             script = shutil.copy2(SCRIPTS / "security/ouros-advisory-sync", directory)
@@ -96,7 +96,13 @@ class SecurityCommands(unittest.TestCase):
 
     def test_packaged_help(self):
         package = (SCRIPTS.parent / "nix/modules/core/ouros-cli.nix").read_text()
-        with tempfile.TemporaryDirectory() as directory:
+        self.assertIn(
+            "cliPython = pkgs.python3.withPackages (import ../../lib/cli-python-packages.nix);",
+            package,
+        )
+        wrapper = package.split('cat > "$out/bin/ouros-advisory-sync" <<EOF', 1)[1].split("EOF", 1)[0]
+        self.assertIn("exec ${cliPython}/bin/python3 ${../../../scripts/security/ouros-advisory-sync}", wrapper)
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as repo:
             self.assertIn('install -m 0644 ${../../../scripts/ai/lib/advisory_records.py} "$out/bin/advisory_records.py"', package)
             self.assertIn('install -m 0644 ${../../../scripts/ai/lib/advisory_origins.py} "$out/bin/advisory_origins.py"', package)
             shutil.copy2(SCRIPTS / "ai/lib/advisory_records.py", directory)
@@ -124,6 +130,7 @@ class SecurityCommands(unittest.TestCase):
                         shutil.copy2(SCRIPTS / "security" / filename, directory)
                     result = subprocess.run(
                         [Path(directory) / filename, "--help"],
+                        env=dict(os.environ, OUROS_REPO_ROOT=repo, PYTHONPATH=directory),
                         cwd=directory, capture_output=True, text=True,
                     )
                     self.assertNotIn("RecursionError", result.stderr)

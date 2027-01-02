@@ -5,6 +5,7 @@
   ...
 }: let
   cfg = config.mySystem.branding;
+  cliPython = pkgs.python3.withPackages (import ../../lib/cli-python-packages.nix);
   attentionDir = "${config.mySystem.mcpServers.repoPath}/.agents/attention";
   ourosCliPkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "ouros-cli-suite";
@@ -208,7 +209,7 @@
       #!${pkgs.bash}/bin/bash
       export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
       export PYTHONPATH="$out/bin"
-      exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-advisory-sync} "\$@"
+      exec ${cliPython}/bin/python3 ${../../../scripts/security/ouros-advisory-sync} "\$@"
       EOF
       chmod 0755 "$out/bin/ouros-advisory-sync"
       install -m 0644 ${../../../scripts/ai/lib/advisory_records.py} "$out/bin/advisory_records.py"
