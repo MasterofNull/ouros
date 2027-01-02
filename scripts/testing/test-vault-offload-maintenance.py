@@ -2,6 +2,7 @@
 """Verify weekly vault maintenance and post-merge worktree cleanup."""
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -19,6 +20,12 @@ def run(*args):
 def main():
     run("nix-instantiate", "--parse", module)
     source = module.read_text()
+    match = re.search(r"[$][{]([^{}]+/ouros-post-merge-gc)[}]", source)
+    assert match, "Missing GC helper path"
+    rel_path = Path(match.group(1))
+    assert not rel_path.is_absolute()
+    resolved = (module.parent / rel_path).resolve()
+    assert resolved.is_file() and os.access(resolved, os.X_OK), resolved
     assert "options.mySystem.memoryVault.maintenance.enable" in source
     assert "./ouros-vault-maintenance.nix" in module.with_name("default.nix").read_text().split()
     assert "unitConfig.ConditionPathIsDirectory" in source
