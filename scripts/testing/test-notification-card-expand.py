@@ -4,19 +4,31 @@ from pathlib import Path
 import runpy
 import subprocess
 import unittest
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class HistoryCards(unittest.TestCase):
     def test_notification_limits(self):
-        parser = runpy.run_path(str(ROOT / "scripts/system/ouros-notification-tap"))["NotifyStreamParser"]()
+        tap = runpy.run_path(str(ROOT / "scripts/system/ouros-notification-tap"))
+        parser = tap["NotifyStreamParser"]()
         parser.active = True
         parser.top_strings = ["Example", "", "T" * 512, "B" * 4096]
         item = parser._finalize()
         self.assertEqual(item["title"], "T" * 512)
         self.assertEqual(item["body"], "B" * 4096)
         self.assertTrue({"id", "ts", "source", "severity"} <= item.keys())
+
+        telemetry = runpy.run_path(str(ROOT / "scripts/system/ouros-quickshell-telemetry"))
+        load = telemetry["_load_notifications_state"]
+        with TemporaryDirectory() as directory:
+            state = Path(directory) / "history.json"
+            self.assertTrue(tap["append_notification_item"](item, state))
+            load.__globals__["NOTIFICATIONS_STATE_FILE"] = state
+            saved = load()["items"][0]
+            self.assertEqual(saved["title"], item["title"])
+            self.assertEqual(saved["body"], item["body"])
 
     def test_hud(self):
         module = ROOT / "nix/home/base.nix"
@@ -28,7 +40,7 @@ class HistoryCards(unittest.TestCase):
             self.assertIn("notifMenu." + field + ' = expanded ? "" : itemId', card)
         for token in ("MouseArea", "Qt.PointingHandCursor", "onClicked: card.toggle()",
                       "activeFocusOnTab: true", "Keys.onReturnPressed: toggle()",
-                      "Keys.onSpacePressed: toggle()", "Text.WordWrap", "Text.ElideNone"):
+                      "Keys.onEnterPressed: toggle()", "Keys.onSpacePressed: toggle()", "Text.WordWrap", "Text.ElideNone"):
             self.assertIn(token, card)
         for flag in ("true", "false"):
             self.assertIn("delegate: HistoryCard { resolved: " + flag + " }", source)

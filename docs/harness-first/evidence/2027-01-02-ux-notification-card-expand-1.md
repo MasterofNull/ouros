@@ -23,7 +23,9 @@ The headless Codex slice covers the parser, Home Manager HUD module, dashboard a
 
 ## Validation Evidence
 
-The regression suite reported `Ran 3 tests in 0.754s` and `OK`. It checked 512-character titles, 4096-character bodies, HUD wiring and dashboard click, keyboard and refresh behavior. Syntax and diff checks exited 0.
+The regression suite reported `Ran 3 tests in 0.871s` and `OK`. The tap wrote a notification to temporary history and telemetry loaded its full title and body. The suite checked 512-character titles, 4096-character bodies, HUD wiring and dashboard click, keyboard and refresh behavior. Syntax and diff checks exited 0.
+
+Live HUD activation was deferred on 2027-01-02. Verify expansion, keyboard controls and unread borders on the next batched host switch.
 
 Preflight returned
 

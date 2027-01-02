@@ -1108,9 +1108,10 @@ in {
           implicitHeight: content.implicitHeight + 14
           radius: 6
           color: root.colCard
-          border.color: activeFocus ? root.colGold : root.colCardBorder
+          border.color: activeFocus ? root.colAccent : (modelData.read ? root.colCardBorder : root.notifSeverityColor(modelData.severity))
           activeFocusOnTab: true
           Keys.onReturnPressed: toggle()
+          Keys.onEnterPressed: toggle()
           Keys.onSpacePressed: toggle()
           MouseArea {
             anchors.fill: parent

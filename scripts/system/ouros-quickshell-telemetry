@@ -1484,8 +1484,8 @@ def _load_notifications_state(pending_ids: set[str] | None = None) -> dict[str, 
             if not nid or (pending_ids is not None and nid.startswith("attn:") and nid[5:] not in pending_ids):
                 continue
             source = str(it.get("source", "system"))[:60]
-            title = str(it.get("title", ""))[:120]
-            body = str(it.get("body", ""))[:260]
+            title = str(it.get("title", ""))[:512]
+            body = str(it.get("body", ""))[:4096]
             if nid.startswith(("jnl:", "sysjnl:")) and _is_benign_journal_notification(source, f"{title}\n{body}"):
                 continue
             clean_items.append(
@@ -1703,7 +1703,7 @@ def _collect_resolved_alerts(
             collected.append(
                 {
                     "id": rid,
-                    "title": (title or "Resolved alert")[:120],
+                    "title": (title or "Resolved alert")[:512],
                     "source": str(a.get("source") or "attention-queue")[:60],
                     "status": status,
                     "resolved_how": _format_resolved_how(a, status),
@@ -1760,8 +1760,8 @@ def _collect_attention_notifications() -> tuple[list[dict[str, Any]], set[str] |
                     "ts": ts,
                     "source": str(a.get("source") or "attention-queue")[:60],
                     "severity": _normalize_severity(str(a.get("severity") or "warning")),
-                    "title": (title or "Attention alert")[:120],
-                    "body": detail[:260],
+                    "title": (title or "Attention alert")[:512],
+                    "body": detail[:4096],
                     "read": status != "pending",
                 }
             )
@@ -1784,7 +1784,7 @@ def _collect_attention_notifications() -> tuple[list[dict[str, Any]], set[str] |
                         "ts": ts,
                         "source": "attention-mirror",
                         "severity": "warning",
-                        "title": title[:120],
+                        "title": title[:512],
                         "body": "Pending human gate alert",
                         "read": False,
                     }
@@ -1893,8 +1893,8 @@ def _parse_journal_entries(
         seen_ids.add(nid)
 
         first_line = msg.splitlines()[0].strip()
-        title = first_line[:90]
-        body = msg[:260] if len(msg) > 90 or "\n" in msg else ""
+        title = first_line[:512]
+        body = msg[:4096] if len(msg) > 512 or "\n" in msg else ""
         collected.append(
             {
                 "id": nid,
@@ -2071,8 +2071,8 @@ def add_notification(severity: str, source: str, title: str, body: str) -> dict[
         "ts": int(now_ms // 1000),
         "source": str(source or "ouros")[:60],
         "severity": _normalize_severity(severity),
-        "title": str(title or "Notification")[:120],
-        "body": str(body or "")[:260],
+        "title": str(title or "Notification")[:512],
+        "body": str(body or "")[:4096],
         "read": False,
     }
     with _notifications_lock():
