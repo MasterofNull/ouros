@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(dir=root) as directory:
         for line in (work / "zone").read_text().splitlines()
         if line.strip() and not line.lstrip().startswith(";")
     }
-    assert "statsig.anthropic.com" in zone_hosts
+    assert zone_hosts.issuperset({"statsig.anthropic.com"})
     print("PASS RPZ")
     argv = json.loads(subprocess.check_output([root / "scripts/security/ouros-ai-jail",
                                                "--dry-run", "--workdir", work, "--", "true"]))
