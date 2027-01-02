@@ -145,8 +145,8 @@ class DashboardSafeOsiLayeredTests(unittest.TestCase):
         self.assertNotEqual(end, -1, "missing closing profile delimiter")
         profile_block = mcp_nix[idx:end]
         for rule in (
-            "/var/lib/llama-cpp/kv-cache/ r,",
-            "/var/lib/llama-cpp/kv-cache/** r,",
+            "${llama.slotSavePath}/ r,",
+            "${llama.slotSavePath}/** r,",
             "/var/lib/ai-stack/maintenance/ r,",
             "/var/lib/ai-stack/maintenance/** r,",
             "deny ptrace (read) peer=mcp-*,",

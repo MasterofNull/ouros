@@ -18,6 +18,7 @@
     ./copilot-cli.nix
     ./crowdsec.nix
     ./active-defense.nix
+    ./ouros-watchd.nix
     ./lore-sync.nix
     ./nvd-sync.nix
     ./data-retention.nix

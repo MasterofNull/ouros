@@ -149,13 +149,14 @@ let
   singleLineValue = value:
     lib.replaceStrings ["\r" "\n"] [" " " "] value;
   mcpServerDir = "${repoSource}/ai-stack/mcp-servers";
-  mcpIntegrityBaseline = pkgs.runCommand "ai-mcp-source-baseline.sha256" {
-    nativeBuildInputs = [pkgs.findutils];
-  } ''
-    set -o pipefail
-    find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
-    test -s "$out"
-  '';
+  mcpIntegrityBaseline =
+    pkgs.runCommand "ai-mcp-source-baseline.sha256" {
+      nativeBuildInputs = [pkgs.findutils];
+    } ''
+      set -o pipefail
+      find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
+      test -s "$out"
+    '';
   migrationsIni = "${toString repoSource}/ai-stack/migrations/alembic.ini";
   aidbConfig = pkgs.writeText "aidb-config.yaml" ''
     server:
@@ -1139,6 +1140,17 @@ in {
         serviceConfig =
           commonServiceConfig
           // {
+            MemoryHigh =
+              lib.mkDefault
+              {
+                nano = "192M";
+                micro = "384M";
+                small = "768M";
+                medium = "1536M";
+                large = "3G";
+              }.${
+                cfg.hardwareTier
+              };
             User = aidbUser;
             ExecStart = lib.escapeShellArgs [
               "${aidbPython}/bin/python3"
@@ -1259,6 +1271,17 @@ in {
         serviceConfig =
           commonServiceConfig
           // {
+            MemoryHigh =
+              lib.mkDefault
+              {
+                nano = "192M";
+                micro = "384M";
+                small = "768M";
+                medium = "1536M";
+                large = "3G";
+              }.${
+                cfg.hardwareTier
+              };
             User = hybridUser;
             # Phase 72.x — attach AppArmor profile (complain mode; enforce after May-30 soak)
             AppArmorProfile = "ai-hybrid-coordinator";
@@ -1889,10 +1912,12 @@ in {
           pkgs.jq
           pkgs.nodejs
           (pkgs.pip-audit.overridePythonAttrs (old: {
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace pyproject.toml \
-                --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2,<5'
-            '';
+            postPatch =
+              (old.postPatch or "")
+              + ''
+                substituteInPlace pyproject.toml \
+                  --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2,<5'
+              '';
           }))
           pkgs.python3
           pkgs.rage
@@ -2056,18 +2081,18 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
-        path = with pkgs; [bash coreutils curl gh gnugrep python3];
+        path = with pkgs; [bash coreutils curl gh gnugrep procps python3];
         serviceConfig =
           commonServiceConfig
           // {
             Type = "simple";
             User = svcUser;
-            # aq-health-spider is a Python script; explicit interpreter bypasses the
+            # ouros-health-spider is a Python script; explicit interpreter bypasses the
             # noexec bind-mount ProtectHome="read-only" places on /home.
             # Script from repoSource (Nix store copy) — world-readable, in ReadOnlyPaths.
             ExecStart = lib.escapeShellArgs [
               "${pkgs.python3}/bin/python3"
-              "${toString repoSource}/scripts/ai/aq-health-spider"
+              "${toString repoSource}/scripts/ai/ouros-health-spider"
               "--interval"
               "900"
             ];
@@ -3176,8 +3201,8 @@ in {
             /var/lib/nixos-ai-stack/model-imports/ rwk,
             /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
-            /var/lib/llama-cpp/kv-cache/ r,
-            /var/lib/llama-cpp/kv-cache/** r,
+            ${llama.slotSavePath}/ r,
+            ${llama.slotSavePath}/** r,
             /var/lib/ai-stack/maintenance/ r,
             /var/lib/ai-stack/maintenance/** r,
             # auto-added by apparmor-fix-agent 2026-05-30

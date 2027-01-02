@@ -118,8 +118,6 @@ in {
       ctxSize = lib.mkDefault 8192;
       # --flash-attn and --cache-type-{k,v} are emitted by roles/ai-stack.nix from kvCacheType.
       extraArgs = lib.mkDefault [
-        "--timeout"
-        "3600"
         "--parallel"
         "2"
         "--batch-size"

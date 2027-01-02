@@ -374,7 +374,7 @@ class Wiring(unittest.TestCase):
         orch = (ROOT / "scripts" / "automation" / "prsi-orchestrator.py").read_text()
         self.assertIn("rsi_convene.tick(", orch)
         self.assertRegex(orch, r"args\.func is cmd_rsi_dispatch:\s+_convene_tick\(\)")
-        self.assertIn("rsi_convene.summary()", (ROOT / "scripts" / "ai" / "aq-rsi").read_text())
+        self.assertIn("rsi_convene.summary()", (ROOT / "scripts" / "ai" / "ouros-rsi").read_text())
 
 
 if __name__ == "__main__":

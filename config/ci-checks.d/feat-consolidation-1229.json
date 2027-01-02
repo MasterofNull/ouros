@@ -1,0 +1,21 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/ai/ouros-alert-to-drop",
+        "scripts/ai/ouros-notify-rsi-watch",
+        "scripts/ai/ouros-skill-audit",
+        "scripts/data/ouros-qdrant-optimize",
+        "scripts/testing/test-consol-ai-ops.py"
+      ],
+      "tests": [
+        "scripts/testing/test-consol-ai-ops.py"
+      ]
+    },
+    "tests-context": {
+      "paths": [
+        "scripts/ai/ouros-alert-to-drop"
+      ]
+    }
+  }
+}
