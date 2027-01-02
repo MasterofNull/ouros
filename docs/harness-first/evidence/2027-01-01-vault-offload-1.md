@@ -60,10 +60,13 @@ Session codex-20270101-165137-4zd54p verified four multiline rejections and two 
 - `python3 scripts/testing/test-ouros-vault-offload.py` returned `PASS vault offload`.
 - `python3 scripts/governance/ouros-preflight --json` returned `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
 
+The URL and password variable regression returned `PASS vault offload`. Preflight returned `"ok": true`.
+
 ## Rollback Plan
 Revert the slice and retain the private vault.
 
 ## Residual Risk
+Unsupported formats include bare JWTs, `Bearer <token>` without `Authorization:`, `Cookie:`, `curl -u`, Markdown tables, XML `<password>` and netrc.
 Pattern matching cannot identify every credential. Timer integration awaits VAULT-OFFLOAD-2.
 
 ## Hint Feedback

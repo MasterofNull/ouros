@@ -16,16 +16,22 @@ URL = re.compile(r"""(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]*+://)([^\s"'<>]*
 HOST = re.compile(r"[^/@]+(?:/|$)")
 TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
 KEY = re.compile(r"""[*_~]{0,3}((?i:api key|private key|secret key|access token|client secret|auth token)|[\w-]+)\\?["'`]?\]?[*_~]{0,3}([ \t]*)(:=|=>|=|:)?""")
-SECRET = re.compile(r"password|passwd|secret|token|api[-_ ]?key|private[-_ ]?key|authorization", re.I)
+SECRET = re.compile(r"(?:^|[_ -])(?:pass|pwd)(?=$|[_ -])|password|passwd|secret|token|api[-_ ]?key|private[-_ ]?key|authorization", re.I)
 COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
 
 
 def redact_url(match):
     address = match[2]
     authority = re.split(r"[/?#]", address, 1)[0]
-    if ":" in authority and "@" not in authority:
-        authority = re.split(r"[?#]", address, 1)[0]
     user, at, host = authority.rpartition("@")
+    if not at:
+        user, at, host = address.rpartition("@")
+        if not at or ":" not in user:
+            return match[0]
+        port, slash, _ = user.partition(":")[2].partition("/")
+        if slash and port.isdecimal():
+            return match[0]
+        authority = address
     if user and not user.endswith("/") and at and HOST.match(host):
         return match[1] + MARK + at + host + address[len(authority):]
     return match[0]

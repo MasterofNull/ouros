@@ -70,9 +70,17 @@ authorization: Token TOKEN_VALUE
         elapsed = time.perf_counter() - started
         assert elapsed < 5.0, elapsed
         print(f"20,000 {wrapper} characters in {elapsed:.6f}s")
-    for secret in secrets:
+    for line in ("https://localhost:3000/users/a@b.com", "bypass=true", "compass=north"):
+        assert scrub(line) == line
+    new_secrets = [
+        "postgresql://app:Ab#9xSYNTH@db:5432/x", "postgres://u:SYN?TH@host/db",
+        "SMTP_PASS=SYNTH", "DB_PASS=SYNTH", "export DB_PWD=SYNTH", "PASS=SYNTH", "PWD=SYNTH",
+    ]
+    for secret in secrets + new_secrets:
         expected = mark
-        if "://" in secret:
+        if secret.startswith("export "):
+            expected = "export " + mark
+        elif "://" in secret:
             expected = secret.split("://")[0] + "://" + mark + "@" + secret.rsplit("@", 1)[1]
         elif secret.startswith("{"):
             expected = "{" + mark
