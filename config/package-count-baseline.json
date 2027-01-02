@@ -10,6 +10,7 @@
     "ouros-install-vm-plain": 355,
     "ouros-vm": 356,
     "ouros-vm-ai-dev": 524,
+    "ouros-vm-core": 394,
     "ouros-vm-gaming": 304,
     "ouros-vm-minimal": 181
   },
@@ -31,16 +32,17 @@
     "ouros-install-vm-plain": 436,
     "ouros-vm": 437,
     "ouros-vm-ai-dev": 605,
+    "ouros-vm-core": 475,
     "ouros-vm-gaming": 385,
     "ouros-vm-minimal": 262
   },
   "summary": {
-    "nixosTargetCount": 12,
+    "nixosTargetCount": 13,
     "homeTargetCount": 5,
     "systemPackages": {
       "min": 179,
       "max": 550,
-      "avg": 349.42
+      "avg": 352.85
     },
     "homePackages": {
       "min": 81,
@@ -50,7 +52,7 @@
     "combinedPackages": {
       "min": 260,
       "max": 632,
-      "avg": 430.67
+      "avg": 434.08
     }
   }
 }

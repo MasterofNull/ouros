@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ouros-vm-core-target.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ouros-vm-core-target.py",
+        "scripts/system/ouros-vm"
+      ]
+    }
+  }
+}
