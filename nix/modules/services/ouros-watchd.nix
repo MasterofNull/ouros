@@ -87,6 +87,7 @@ in {
         environment = {
           ATTENTION_QUEUE_DIR = queue;
           AQ_LIB_DIR = "${scripts}/ai/lib";
+          OUROS_SECURITY_WATCH_STATE = "/var/lib/ouros-security-watch";
           OUROS_WATCHD_STATE = "/var/lib/ouros-watchd";
         };
         serviceConfig =
@@ -102,11 +103,21 @@ in {
       ouros-security-watch =
         security
         // {
-          environment = security.environment // {OUROS_REPO_ROOT = "${../../../.}";};
+          environment =
+            security.environment
+            // {
+              OUROS_REPO_ROOT = "${../../../.}";
+              OUROS_WATCHD_STATE = "/var/lib/ouros-security-watch";
+              AQ_ACTIVE_DEFENSE_STATE_DIR = "/var/lib/ouros-security-watch/shadow-defense";
+              ATTENTION_QUEUE_DIR = "/var/lib/ouros-security-watch/shadow-attention";
+              MCP_INTEGRITY_ALERT_DIR = "/var/lib/ouros-security-watch/integrity-alerts";
+              ALERT_DIR = "/var/lib/ouros-security-watch/alerts";
+            };
           serviceConfig =
             security.serviceConfig
             // {
               User = "ai-audit";
+              StateDirectory = "ouros-security-watch";
               ExecStart = "${cli} security-sweep --once --hourly";
             };
         };

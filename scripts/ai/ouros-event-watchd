@@ -67,10 +67,16 @@ def alert(event, unit, push):
 def forward():
     sys.path.insert(0, os.environ["AQ_LIB_DIR"])
     from attention_queue import push
-    cursor = Path(os.environ["STATE_DIRECTORY"]) / "offset"
-    if not PENDING.exists():
+    directory = Path(os.environ["STATE_DIRECTORY"])
+    forward_log(PENDING, directory / "offset", push)
+    if hourly := os.getenv("OUROS_SECURITY_WATCH_STATE"):
+        forward_log(Path(hourly) / PENDING.name, directory / "hourly-offset", push)
+
+
+def forward_log(pending, cursor, push):
+    if not pending.exists():
         return
-    with PENDING.open("rb") as stream:
+    with pending.open("rb") as stream:
         stream.seek(int(cursor.read_text()) if cursor.exists() else 0)
         while line := stream.readline():
             if not line.endswith(b"\n"):
@@ -110,7 +116,10 @@ def anomalous(name, output):
     temp = snapshot.with_suffix(".tmp")
     temp.write_text(json.dumps(totals))
     temp.replace(snapshot)
-    return any(value > previous.get(key, 0) for key, value in current.items())
+    tarpit = data.get("tarpit", {})
+    return (current.get("trips_total", 0) > 0
+            or any(tarpit.get(key) for key in ("connections", "connections_total", "active_connections"))
+            or current.get("active_bans", 0) > previous.get("active_bans", 0))
 
 
 def run(command):

@@ -9,7 +9,7 @@ import sys
 import unittest
 import tempfile
 import os
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,7 +63,13 @@ class Watchd(unittest.TestCase):
         for group, key in (("canary_vault", "trips_total"), ("crowdsec", "active_bans")):
             results = [watch["anomalous"]("active-defense", json.dumps({group: {key: n}}))
                        for n in (1, 1, 0, 1)]
-            self.assertEqual(results, [True, False, False, True])
+            self.assertEqual(results, [True, group == "canary_vault", False, True])
+
+    def test_sliding_window_and_tarpit(self):
+        for trip in ("first", "replacement"):
+            data = {"canary_vault": {"trips_total": 1, "latest_trip_id": trip}}
+            self.assertTrue(watch["anomalous"]("active-defense", json.dumps(data)))
+        self.assertTrue(watch["anomalous"]("active-defense", '{"tarpit":{"connections_total":1}}'))
 
     def test_npm_findings(self):
         for marker in ("critical", "high"):
@@ -105,6 +111,19 @@ class Watchd(unittest.TestCase):
             self.assertFalse(list(queue.glob("tmp*.json")))
             self.assertIn(name, (queue / "ATTENTION.json").read_text())
 
+    def test_forward_both_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hourly = Path(tmp, "hourly")
+            hourly.mkdir()
+            pending = watch["forward"].__globals__["PENDING"]
+            for path in (pending, hourly / pending.name):
+                path.write_text(json.dumps([{"host": "test"}, path.parent.name]) + "\n")
+            with patch.dict(os.environ, STATE_DIRECTORY=tmp, OUROS_SECURITY_WATCH_STATE=str(hourly),
+                            AQ_LIB_DIR=str(CLI.parent / "lib")), patch.dict(sys.modules, attention_queue=Mock()):
+                watch["forward"]()
+                watch["forward"]()
+                self.assertEqual(sys.modules["attention_queue"].push.call_count, 2)
+
     def test_module(self):
         module = (ROOT / "nix/modules/services/ouros-watchd.nix").read_text()
         for token in ("pkgs.jq", "pkgs.util-linux", "MCP_INTEGRITY_BASELINE",
@@ -121,6 +140,10 @@ class Watchd(unittest.TestCase):
         hourly = module.split("ouros-security-watch =", 1)[1].split("ouros-active-defense =", 1)[0]
         self.assertNotIn('User = "root"', shared + hourly)
         self.assertNotIn("repoPath", shared + hourly)
+        self.assertIn('StateDirectory = "ouros-watchd"', module)
+        self.assertIn('StateDirectory = "ouros-security-watch"', hourly)
+        self.assertIn('OUROS_WATCHD_STATE = "/var/lib/ouros-security-watch"', hourly)
+        self.assertNotIn("/var/lib/ouros-watchd", hourly)
         self.assertIn('User = "ai-audit"', hourly)
         self.assertIn('OUROS_REPO_ROOT = "${../../../.}"', hourly)
 

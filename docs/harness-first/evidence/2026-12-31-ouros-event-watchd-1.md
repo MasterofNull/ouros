@@ -24,10 +24,10 @@ The validation transcript lists each command and exit code.
 
 ```text
 $ python3 scripts/testing/test-ouros-event-watchd.py
-......self-test passed
-..
+.......self-test passed
+...
 ----------------------------------------------------------------------
-Ran 8 tests in 0.787s
+Ran 10 tests in 0.492s
 
 OK
 exit 0
@@ -36,11 +36,13 @@ exit 0
 $ ./scripts/governance/ouros-preflight --json
 {"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
 exit 0
+$ python3 -m py_compile scripts/ai/ouros-event-watchd scripts/testing/test-ouros-event-watchd.py
+exit 0
 ```
 
 ## Verification
 
-The tests exercise JSON severity counts, repeated totals, decreases and renewed increases, and forwarding twice. Nix checks cover module syntax and configuration strings. The hourly unit uses ai-audit and the Nix store source.
+The tests exercise JSON severity counts, equal-count canary replacements, tarpit connections, ban increases and independent forwarding cursors. Nix checks cover module syntax and configuration strings. The hourly unit uses ai-audit and the Nix store source.
 
 ## Rollback Plan
 
