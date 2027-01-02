@@ -110,10 +110,9 @@ def plan(
     if admin is not None:
         common_dir = str(repo / ".git")
         argv.extend(["--ro-bind", common_dir, common_dir, "--ro-bind", str(admin), str(admin)])
-    argv.extend(["--ro-bind", str(target / ".git"), "/workspace/.git"])
     # Pin each checkout so renaming its parent cannot replace the marker.
     ancestors = set()
-    protected = []
+    protected = [target / ".git"]
     pending = [target]
     remaining = 500_000
     while pending:
@@ -156,6 +155,8 @@ def plan(
         ancestors.update(parent for parent in path.parents
                          if parent != target and parent.is_relative_to(target))
     for path in sorted(ancestors):
+        if any(path.is_relative_to(root) for root in protected):
+            continue
         argv.extend(["--bind", str(path), str(Path("/workspace") / path.relative_to(target))])
     for path in protected:
         argv.extend(["--ro-bind", str(path), str(Path("/workspace") / path.relative_to(target))])

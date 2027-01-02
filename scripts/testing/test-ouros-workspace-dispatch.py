@@ -65,6 +65,11 @@ class Dispatch(unittest.TestCase):
     def test_worktree(self) -> None:
         repo = self.root / "repo-a"
         vendor = repo / "vendor"
+        (repo / ".git/modules").mkdir()
+        subprocess.run(
+            ["git", "init", "-q", "--separate-git-dir=.git/modules/sub", "sub"],
+            cwd=repo, check=True,
+        )
         subprocess.run(["git", "init", "-q", str(vendor / "lib")], check=True)
         linked = repo / "linked"
         subprocess.run(
@@ -81,6 +86,9 @@ class Dispatch(unittest.TestCase):
                 )
                 overlays = []
                 if not extra:
+                    for i, arg in enumerate(argv):
+                        if arg == "--bind":
+                            self.assertFalse(Path(argv[i + 2]).is_relative_to("/workspace/.git"))
                     self.assertIn(["--bind", str(vendor), "/workspace/vendor"],
                                   [argv[i:i+3] for i in range(len(argv))])
                     overlays.extend([
@@ -122,6 +130,10 @@ def blocked(expected, operation, *args):
 
 git = "/workspace/.git"
 if sys.argv[1] == "main":
+    blocked(errno.EROFS, os.open, git + "/config", os.O_WRONLY)
+    blocked(errno.EROFS, os.open, git + "/hooks/pre-commit", os.O_WRONLY | os.O_CREAT)
+    blocked(errno.EROFS, os.open, "/workspace/sub/.git", os.O_WRONLY)
+    blocked(errno.EBUSY, os.rename, "/workspace/sub", "/workspace/sub.old")
     blocked(errno.EBUSY, os.rename, git, git + "old")
     vendor = "/workspace/vendor"
     blocked(errno.EBUSY, os.rename, vendor, vendor + ".old")
