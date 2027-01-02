@@ -256,7 +256,7 @@
       "entrypoint": "scripts/ai/lib/rsi_convene.py",
       "live_caller": "scripts/automation/prsi-orchestrator.py",
       "enable": null,
-      "health_signal": "scripts/ai/aq-rsi:cmd_convene",
+      "health_signal": "scripts/ai/ouros-rsi:cmd_convene",
       "deferral": {
         "date": "2026-11-06",
         "reason": "Code default is off (RSI_CONVENE unset). The ai-prsi-rsi-dispatch unit sets RSI_CONVENE=1, the ~/.gemini write path, pkgs.nodejs on PATH and a 2G memory cap in nix/modules/roles/ai-stack.nix, so rounds run only after the next rebuild (nixos-rebuild switch). Until then no seat runs.",
@@ -897,23 +897,23 @@
       ]
     },
     {
-      "feature": "Battery charge threshold status & mode CLI (aq-battery-mode)",
-      "entrypoint": "scripts/system/aq-battery-mode",
+      "feature": "Battery charge threshold status & mode CLI (ouros-battery-mode)",
+      "entrypoint": "scripts/system/ouros-battery-mode",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/system/aq-battery-mode:read_status",
+      "health_signal": "scripts/system/ouros-battery-mode:read_status",
       "state": "on: packaged in ourosCliPkg inside nix/modules/core/ouros-cli.nix (zero package-count drift); inspects BAT0 charge thresholds and switches between conservation (75%/80%) and travel (95%/100%) modes without invoking sudo.",
-      "observed_by": "aq-battery-mode status --json; scripts/testing/test-battery-care.py",
+      "observed_by": "ouros-battery-mode status --json; scripts/testing/test-battery-care.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-battery-mode"
+          "ref": "ouros-battery-mode"
         },
         {
           "path": "scripts/testing/test-battery-care.py",
           "kind": "test-only",
-          "ref": "aq-battery-mode"
+          "ref": "ouros-battery-mode"
         }
       ]
     },

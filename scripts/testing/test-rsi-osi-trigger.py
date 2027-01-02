@@ -34,7 +34,7 @@ prsi_orchestrator = importlib.util.module_from_spec(prsi_spec)
 prsi_loader.exec_module(prsi_orchestrator)
 
 # Dynamically import aq-health-spider
-spider_loader = SourceFileLoader("aq_health_spider", str(REPO_ROOT / "scripts" / "ai" / "aq-health-spider"))
+spider_loader = SourceFileLoader("aq_health_spider", str(REPO_ROOT / "scripts" / "ai" / "ouros-health-spider"))
 spider_spec = importlib.util.spec_from_loader(spider_loader.name, spider_loader)
 aq_health_spider = importlib.util.module_from_spec(spider_spec)
 spider_loader.exec_module(aq_health_spider)
