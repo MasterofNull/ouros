@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Purpose: Verify fail-closed GGUF provenance gate in aq-model-adopt --apply."""
+"""Purpose: Verify fail-closed GGUF provenance gate in ouros-model-adopt --apply."""
 import json
 import io
 import struct
@@ -11,7 +11,7 @@ from subprocess import CompletedProcess
 from runpy import run_path
 from unittest.mock import patch
 
-adopt = run_path(str(Path(__file__).resolve().parents[1] / "ai/aq-model-adopt"))
+adopt = run_path(str(Path(__file__).resolve().parents[1] / "ai/ouros-model-adopt"))
 verify = adopt["_verify_model_provenance"]
 
 

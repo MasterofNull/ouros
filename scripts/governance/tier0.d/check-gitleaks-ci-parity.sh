@@ -2,7 +2,7 @@
 # tier0.d/check-gitleaks-ci-parity.sh — run the exact CI secret-detection
 # command (security.yml "Run Gitleaks") locally so tier0 cannot pass what CI blocks.
 set -euo pipefail
-REPO_ROOT="${GITLEAKS_PARITY_ROOT:-$(git rev-parse --show-toplevel)}"
+REPO_ROOT="${GITLEAKS_PARITY_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 cd "${REPO_ROOT}"
 
 if ! command -v gitleaks >/dev/null 2>&1; then

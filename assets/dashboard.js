@@ -170,8 +170,17 @@ function updateSpark(svgId, arr) {
 }
 
 // ─── LENS MANAGEMENT ─────────────────────────────────────────────────────────
+const lenses = { topology: "overview", security: "security", tools: "intelligence", queue: "operations" };
+
+function syncMissionTabs(id) {
+  document.querySelectorAll("[data-ouros-tab]").forEach(tab => {
+    tab.setAttribute("aria-pressed", String(lenses[tab.dataset.ourosTab] === id));
+  });
+}
+
 function setLens(id, options = {}) {
   activeLens = id;
+  syncMissionTabs(id);
   document.querySelectorAll(".panel").forEach((p) => {
     p.classList.remove("on");
     p.hidden = true;
@@ -13623,10 +13632,19 @@ if (typeof window !== "undefined") {
 }
 
 // Global hotkeys for operator cockpit
+function hotkeysBlocked() {
+  const activeElement = document.activeElement;
+  return document.querySelector("dialog[open], [role=dialog]:not([hidden]):not([aria-hidden=true]), .ouros-cmd-palette[open]") ||
+    (typeof document.getElementById === "function" && document.getElementById("ouros-forensics-drawer")?.open) ||
+    (typeof activeElement?.closest === "function" && activeElement.closest("input,textarea,select,[contenteditable=true]"));
+}
+
 document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open], [role=dialog]:not([hidden]):not([aria-hidden=true]), .ouros-cmd-palette[open]")) return;
-  // Ignore hotkeys when typing in inputs or textareas
-  if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (hotkeysBlocked()) return;
+  const activeElement = document.activeElement;
+  if ((e.code === "Space" || e.key === "Enter") &&
+      typeof activeElement?.closest === "function" &&
+      activeElement.closest("button,a[href],[role=tab],[role=button],[role=link]")) return;
   if (e.code === "Space") {
     e.preventDefault();
     toggleGlobalPauseUI();
@@ -13635,4 +13653,124 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "s" || e.key === "S") {
     steerAgentUI("orchestrator");
   }
+});
+
+async function loadPrivacyConsole() {
+  const anchor = document.getElementById("section-active-defense");
+  if (!anchor) return;
+  const panel = document.createElement("section");
+  panel.className = "card";
+  panel.innerHTML = `<div class="card-hd"><span class="card-title">Security &amp; Privacy Console</span>
+    <span role="status">OFFLINE</span></div>
+    <ul></ul><h3>Per-App Privacy Scorecard</h3>
+    <table style="font-variant-numeric:tabular-nums"><thead><tr>
+    <th>App</th><th>CrowdSec bans</th><th>Reads denied</th><th>Canaries</th><th>SSH traps</th>
+    <th>Confinement</th><th>Telemetry opt-out</th></tr></thead><tbody></tbody></table>
+    <button type="button">Export Forensic Report</button>`;
+  anchor.after(panel);
+  const status = panel.querySelector('[role="status"]');
+  const list = panel.querySelector("ul");
+  const button = panel.querySelector("button");
+  button.onclick = async () => {
+    const report = await apiFetch("/security/forensic-report");
+    if (!report?.sha256) {
+      status.textContent = "Export unavailable";
+      return;
+    }
+    const link = document.createElement("a");
+    link.download = "forensic-report.json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(report)], {type: "application/json"}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  async function refresh() {
+    try {
+      const data = await apiFetch("/security/privacy-scorecard");
+      if (!data) throw new Error();
+      status.textContent = data.freshness + (data.truncated ? " · TRUNCATED (200+)" : "") + (data.timestamp ? " " + new Date(data.timestamp * 1000).toLocaleString() : "");
+      if (!list.matches(":hover")) {
+        list.replaceChildren(...data.events.slice(0, 10).map(event => {
+          const item = document.createElement("li");
+          item.textContent = [event.severity, event.app, event.kind || event.action, event.target, event.count, event.age_seconds == null ? null : event.age_seconds + 's ago'].join(" · ");
+          return item;
+        }));
+      }
+      const body = panel.querySelector("tbody");
+      body.replaceChildren();
+      for (const [app, row] of Object.entries(data.apps)) {
+        const tr = body.insertRow();
+        for (const value of [app, row.crowdsec_bans, row.denied_reads, row.canary_trips, row.ssh_traps,
+          row.confinement, row.telemetry_opt_out]) tr.insertCell().textContent = value;
+      }
+    } catch {
+      status.textContent = "OFFLINE";
+    } finally {
+      setTimeout(refresh, 10000);
+    }
+  }
+  refresh();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", loadPrivacyConsole);
+} else {
+  loadPrivacyConsole();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const get = id => document.getElementById("ouros-" + id);
+  const drawer = get("forensics-drawer");
+  if (!drawer) return;
+  const tabs = [...document.querySelectorAll("[data-ouros-tab]")];
+  syncMissionTabs(activeLens);
+  function select(tab) {
+    setLens(lenses[tab.dataset.ourosTab]);
+  }
+  tabs.forEach(tab => tab.onclick = () => select(tab));
+  document.addEventListener("keydown", event => {
+    if (hotkeysBlocked() || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+        event.target.isContentEditable || (typeof event.target.closest === "function" && event.target.closest("input,textarea,select"))) return;
+    if (/^[1-4]$/.test(event.key)) select(tabs[Number(event.key) - 1]);
+  });
+  let latest;
+  function eventTime(value) {
+    const time = value?.timestamp ?? value?.ts;
+    if (typeof time !== "number") return Date.parse(time);
+    return time < 1e12 ? time * 1000 : time;
+  }
+  function freshness() {
+    const age = Date.now() - eventTime(latest);
+    get("freshness").textContent = age >= 0 ? "Last event " + Math.floor(age / 1000) + "s ago" : "Event time unknown";
+  }
+  window._subscribeAgentState?.(event => {
+    if (event.path !== "agent_events[-1]" || !event.value) return;
+    if (Number.isFinite(eventTime(latest)) && !(eventTime(event.value) > eventTime(latest))) return;
+    latest = event.value;
+    get("open").disabled = false;
+    freshness();
+  }, { replay: true });
+  setInterval(freshness, 1000);
+  get("open").onclick = () => {
+    get("json").textContent = JSON.stringify(latest, null, 2);
+    get("ancestry").textContent = JSON.stringify(latest.ancestry ?? latest.process_ancestry ??
+      (latest.pid ? { ppid: latest.ppid, pid: latest.pid } : "Unavailable"), null, 2);
+    get("result").textContent = "";
+    drawer.showModal();
+  };
+  get("close").onclick = () => drawer.close();
+  get("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(get("json").textContent);
+      get("result").textContent = "Event JSON copied";
+    } catch {
+      get("result").textContent = "Copy failed";
+    }
+  };
+  get("export").onclick = () => {
+    const link = document.createElement("a");
+    link.download = "forensics.json";
+    link.href = URL.createObjectURL(new Blob([get("json").textContent], { type: "application/json" }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
 });

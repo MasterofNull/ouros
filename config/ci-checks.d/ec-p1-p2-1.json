@@ -1,0 +1,20 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-experience-rollup-and-priors.py"
+      ],
+      "paths": [
+        "scripts/testing/test-experience-rollup-and-priors.py"
+      ]
+    },
+    "tests-misc-i-m": {
+      "tests": [
+        "scripts/testing/test-experience-rollup-and-priors.py"
+      ],
+      "paths": [
+        "scripts/testing/test-experience-rollup-and-priors.py"
+      ]
+    }
+  }
+}

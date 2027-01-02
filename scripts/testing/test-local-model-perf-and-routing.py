@@ -27,7 +27,7 @@ from shared.llm_config import (
 
 
 def _load_aq_llama_warm():
-    script_path = REPO_ROOT / "scripts" / "ai" / "aq-llama-warm"
+    script_path = REPO_ROOT / "scripts" / "ai" / "ouros-llama-warm"
     loader = importlib.machinery.SourceFileLoader("aq_llama_warm", str(script_path))
     spec = importlib.util.spec_from_loader("aq_llama_warm", loader)
     assert spec is not None and spec.loader is not None
@@ -155,7 +155,7 @@ class TestLocalModelPerfAndRouting(unittest.TestCase):
 
     def test_aq_llama_warm_dry_run_cli(self) -> None:
         proc = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "scripts" / "ai" / "aq-llama-warm"), "--dry-run", "--bench", "--json"],
+            [sys.executable, str(REPO_ROOT / "scripts" / "ai" / "ouros-llama-warm"), "--dry-run", "--bench", "--json"],
             capture_output=True,
             text=True,
             check=False,
@@ -270,7 +270,7 @@ class TestLocalModelPerfAndRouting(unittest.TestCase):
         self.assertIn('"ngram-mod"', ai_stack_nix)
 
         cli_nix = (REPO_ROOT / "nix" / "modules" / "core" / "ouros-cli.nix").read_text(encoding="utf-8")
-        self.assertIn("aq-llama-warm", cli_nix)
+        self.assertIn("ouros-llama-warm", cli_nix)
 
         facts_nix = (REPO_ROOT / "nix" / "hosts" / "hyperd" / "facts.nix").read_text(encoding="utf-8")
         self.assertIn('llamaCpp.specType = "draft-mtp";', facts_nix)
