@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check operator dispatch, legacy forwarding and the spider service."""
-import json
+import sys
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +8,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/governance/lib"))
+from ci_checks_loader import load_merged_ci_checks
 AI = ROOT / "scripts/ai"
 CLI = ROOT / "scripts/system/ouros"
 
@@ -34,7 +36,7 @@ class CoreOps(unittest.TestCase):
         self.assertNotIn("/scripts/ai/aq-health-spider", source)
 
     def test_registry(self):
-        checks = json.loads((ROOT / "config/ci-checks.json").read_text())["checks"]
+        checks = load_merged_ci_checks(ROOT / "config/ci-checks.json")["checks"]
         ids = [check["id"] for check in checks]
         self.assertEqual(len(ids), len(set(ids)))
         group = next(check for check in checks if check["id"] == "tests-aq")
