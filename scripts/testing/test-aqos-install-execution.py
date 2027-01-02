@@ -76,7 +76,8 @@ def artifacts() -> tuple[dict, dict, dict]:
     # Re-pinned 2026-12-25: platform.cachyos-perf entry added to the module catalog.
     # Re-pinned 2026-12-25: hw.platform.battery-care entry added to the module catalog.
     # Re-pinned 2026-12-26: hw.platform.peripherals entry added to the module catalog.
-    assert receipt["mac_hmac_sha256"] == "d5453324449867a7fe920830d9e96b95de4d489f596bd97bb6564e68c563eece"
+    # Re-pinned 2027-01-02: profile.lite entry added to the module catalog.
+    assert receipt["mac_hmac_sha256"] == "63feef2618bfca1d59c6a253ae3ecdacb9ed079d10d60c092a0d8d43dd811690"
     return lock, projection, receipt
 
 
