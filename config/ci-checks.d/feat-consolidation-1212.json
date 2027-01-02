@@ -1,0 +1,16 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/security/ouros-bwrap-sandbox",
+        "scripts/security/ouros-foundation-c-audit",
+        "scripts/security/ouros-landlock-probe",
+        "scripts/security/ouros-redteam-drill",
+        "scripts/testing/test-consol-security-2.py"
+      ],
+      "tests": [
+        "scripts/testing/test-consol-security-2.py"
+      ]
+    }
+  }
+}
