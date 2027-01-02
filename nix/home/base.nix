@@ -3673,10 +3673,6 @@ in {
 
   # ---- Session variables --------------------------------------------------
   home.sessionVariables = {
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-    DISABLE_TELEMETRY = "1";
-    DO_NOT_TRACK = "1";
-    OTEL_SDK_DISABLED = "true";
     EDITOR = "micro";
     VISUAL = "micro";
     PAGER = "less";
@@ -3696,6 +3692,7 @@ in {
     DISABLE_TELEMETRY = "1";
     DISABLE_ERROR_REPORTING = "1";
     DO_NOT_TRACK = "1";
+    OTEL_SDK_DISABLED = "true";
     # Rule 22 budget = 50k of GROWTH above the fixed first-request baseline. Measured baseline
     # is ~55k input tokens (system prompt + CLAUDE.md + tools), so 55% of a 200k window
     # (110k) is baseline + ~55k. Derived, UNVERIFIED until after home-manager switch: check
@@ -3715,6 +3712,7 @@ in {
     DISABLE_TELEMETRY = "1";
     DISABLE_ERROR_REPORTING = "1";
     DO_NOT_TRACK = "1";
+    OTEL_SDK_DISABLED = "true";
     CLAUDE_CODE_AUTO_COMPACT_WINDOW = "200000";
     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "55"; # see the derivation above
     DOCKER_HOST = "unix://\${XDG_RUNTIME_DIR}/podman/podman.sock";

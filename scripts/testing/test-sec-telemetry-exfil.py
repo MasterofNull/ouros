@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify Claude telemetry settings and outbound transfer limits."""
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,11 @@ from remote_lane_egress import check_egress_volume_anomaly
 
 
 class TelemetryExfilTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("nix-instantiate"), "Nix unavailable")
+    def test_nix_parse(self):
+        subprocess.run(["nix-instantiate", "--parse", ROOT / "nix/home/base.nix"],
+                       stdout=subprocess.DEVNULL, check=True)
+
     def test_telemetry(self):
         nix = (ROOT / "nix/home/base.nix").read_text()
         launcher = (ROOT / "scripts/ai/delegate-to-claude").read_text()
@@ -23,10 +29,12 @@ class TelemetryExfilTests(unittest.TestCase):
             self.assertIn(f"export {name}=1", launcher.split('local cmd=("$CLAUDE_BIN"', 1)[0].splitlines())
 
     def test_volume(self):
-        mib = 1024 ** 2
+        # Claude passes the prompt as one argument. Leave 8 KiB below
+        # Linux MAX_ARG_STRLEN on 4 KiB pages, including the terminating NUL.
+        limit = 120 * 1024
         for tx, rx, hold in [
-            (32767, 0, False), (32768, 0, True), (10 * mib, mib // 2, False),
-            (10 * mib + 1, 10 * mib, True), (5 * mib, 100_000, True),
+            (32767, 0, False), (32768, 0, True), (limit, limit // 2, False),
+            (limit + 1, limit, True), (limit, 1000, True),
             (5_000_000_000, 192_000, True), (-1, 0, True),
         ]:
             with self.subTest(tx=tx, rx=rx):
