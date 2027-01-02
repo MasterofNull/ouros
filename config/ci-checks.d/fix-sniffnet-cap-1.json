@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "nix/modules/roles/desktop.nix",
+        "scripts/testing/test-desktop-raw-net-wrappers.py"
+      ],
+      "tests": [
+        "scripts/testing/test-desktop-raw-net-wrappers.py"
+      ]
+    }
+  }
+}
