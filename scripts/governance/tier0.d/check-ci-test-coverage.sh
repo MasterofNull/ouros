@@ -11,11 +11,13 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 export CI_TEST_ROOT="${CI_TEST_ROOT:-$REPO}"
 export CI_MANIFEST_FILE="${CI_MANIFEST_FILE:-$REPO/config/ci-checks.json}"
 export CI_WORKFLOW_DIR="${CI_WORKFLOW_DIR:-$CI_TEST_ROOT/.github/workflows}"
-python3 - <<'PY'
+python3 - "$REPO" <<'PY'
 import glob, json, os, re, sys
+sys.path.insert(0, os.path.join(sys.argv[1], "scripts/governance/lib"))
+from ci_checks_loader import load_merged_ci_checks
 TAG = "[tier0.d/check-ci-test-coverage]"
 root = os.environ["CI_TEST_ROOT"]
-m = json.load(open(os.environ["CI_MANIFEST_FILE"]))
+m = load_merged_ci_checks(os.environ["CI_MANIFEST_FILE"])
 pat = re.compile(r"scripts/testing/test-[\w.-]+\.(?:py|sh)")
 declared = set()
 for c in m["checks"]:

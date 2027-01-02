@@ -51,8 +51,22 @@ class TestGoldenPatternsCatalog(unittest.TestCase):
 
 
 class TestAqWinHarvest(unittest.TestCase):
+    def _init_repo(self, tmp_repo: Path) -> None:
+        subprocess.run(["git", "init"], cwd=tmp_repo, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Test Agent"], cwd=tmp_repo, check=True)
+        (tmp_repo / "cache.py").write_text("# cache\n", encoding="utf-8")
+        subprocess.run(["git", "add", "cache.py"], cwd=tmp_repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "perf(dashboard): mtime cache gives 147x speedup (11.2s -> 76ms)"],
+            cwd=tmp_repo,
+            check=True,
+            capture_output=True,
+        )
     def test_dry_run_json_against_repo(self) -> None:
-        proc = _run_py(WIN_HARVEST, "--repo", str(REPO_ROOT), "--limit", "10", "--dry-run", "--json")
+        with tempfile.TemporaryDirectory() as tmp:
+            self._init_repo(Path(tmp))
+            proc = _run_py(WIN_HARVEST, "--repo", tmp, "--limit", "10", "--dry-run", "--json")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         data = json.loads(proc.stdout)
 
@@ -73,6 +87,7 @@ class TestAqWinHarvest(unittest.TestCase):
             "source_ref",
         }
         first = data["exemplars"][0]
+        self.assertEqual(first["scope"], "dashboard")
         self.assertTrue(required_keys.issubset(first.keys()), f"Missing keys in {first}")
 
         # Verify Positive Momentum Metrics schema
@@ -91,19 +106,7 @@ class TestAqWinHarvest(unittest.TestCase):
     def test_deduplication_and_benchmark_harvest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_repo = Path(tmp)
-            # Initialize a tiny isolated git repo with 2 commits
-            subprocess.run(["git", "init"], cwd=tmp_repo, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_repo, check=True)
-            subprocess.run(["git", "config", "user.name", "Test Agent"], cwd=tmp_repo, check=True)
-
-            (tmp_repo / "cache.py").write_text("# cache\n", encoding="utf-8")
-            subprocess.run(["git", "add", "cache.py"], cwd=tmp_repo, check=True)
-            subprocess.run(
-                ["git", "commit", "-m", "perf(dashboard): mtime cache gives 147x speedup (11.2s -> 76ms)"],
-                cwd=tmp_repo,
-                check=True,
-                capture_output=True,
-            )
+            self._init_repo(tmp_repo)
 
             # Add a synthetic .reports/*.json benchmark
             reports_dir = tmp_repo / ".reports"
