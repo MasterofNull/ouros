@@ -733,6 +733,11 @@
           "ref": "ai-boot-reconcile"
         },
         {
+          "path": "nix/modules/roles/ai-stack.nix",
+          "kind": "timer",
+          "ref": "ai-journal-retention"
+        },
+        {
           "path": "scripts/testing/test-agent-work-durability.py",
           "kind": "test-only",
           "ref": "aq-boot-reconcile"
