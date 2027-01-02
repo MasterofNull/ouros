@@ -1,6 +1,6 @@
 ## Objective
 
-Track the weekly opt-in vault timer and verify post-merge worktree cleanup with `scripts/ai/ouros-post-merge-gc`.
+Verify merged delegate branch cleanup and the post-merge hook. Track the weekly opt-in vault timer and verify post-merge worktree cleanup with `scripts/ai/ouros-post-merge-gc`.
 
 ## Workflow/Session IDs
 
@@ -12,34 +12,32 @@ The delegate owns the manifest, evidence and commit. Activation depends on user 
 
 ## Commands Executed
 
-- `alejandra -c nix/modules/services/default.nix nix/modules/services/ouros-vault-maintenance.nix`
+- `bash -n .githooks/post-merge`
+
+- `alejandra -c nix/modules/services/ouros-vault-maintenance.nix`
 - `python3 scripts/testing/test-vault-offload-maintenance.py`
 - `python3 scripts/governance/ouros-preflight --json`
 
 ## Validation Evidence
 
-Alejandra passed both modules. The maintenance test exited 0 and checked the services import and directory condition.
+Alejandra passed the maintenance module. Hook syntax passed. The maintenance test exited 0 and checked the services import and directory condition.
 
 ```text
 PASS Nix parse and weekly opt-in timer
-PASS dry-run skips prunable missing worktree and preserves existing worktrees
+PASS hook preview preserves merged branch and worktrees
+PASS hook apply preserves active and unmerged branches, main, master and prunable records
 PASS apply removes only clean merged detached worktree
 ```
 
-Preflight exited 0.
-
-```json
-{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
-```
-
+Preflight exited 1 with `"ok": false`. The activation manifest requires a dated deferral for mySystem.memoryVault.maintenance.apply to remain disabled by default.
 
 ## Rollback Plan
 
-Disable mySystem.memoryVault.maintenance.enable and revert the manifest entry. Use dry-run before applying cleanup.
+Disable mySystem.memoryVault.maintenance.enable and unset OUROS_POST_MERGE_GC_APPLY. Use dry-run before applying cleanup.
 
 ## Residual Risk
 
-The weekly preview requires opt-in and an existing checkout at mySystem.memoryVault.maintenance.repoPath. Review by 2027-03-01.
+The hook previews by default. Set OUROS_POST_MERGE_GC_APPLY=1 or enable mySystem.memoryVault.maintenance.apply for the timer to apply cleanup. The weekly preview requires opt-in and an existing checkout at mySystem.memoryVault.maintenance.repoPath. Review by 2027-03-01.
 
 ## Hint Feedback
 

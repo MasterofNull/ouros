@@ -16,6 +16,15 @@ def main():
     args = parser.parse_args()
     repo = Path(os.fsdecode(git(args.repo, "rev-parse", "--show-toplevel").rstrip(b"\n"))).resolve()
     records = git(repo, "worktree", "list", "--porcelain", "-z").split(b"\0\0")
+    branches = git(repo, "for-each-ref", "--merged=HEAD",
+                   "--format=%(refname:lstrip=2)", "refs/heads/delegate/")
+    for branch in branches.splitlines():
+        if any(b"branch refs/heads/" + branch in record.split(b"\0") for record in records):
+            continue
+        if args.apply:
+            git(repo, "branch", "-d", "--", branch)
+        print("removed" if args.apply else "would remove", os.fsdecode(branch))
+
     for record in records[1:]:
         fields = record.split(b"\0")
         if b"detached" not in fields or any(f.startswith((b"locked", b"prunable")) for f in fields):
