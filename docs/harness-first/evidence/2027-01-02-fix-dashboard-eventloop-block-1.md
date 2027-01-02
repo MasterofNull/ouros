@@ -16,28 +16,27 @@ Eliminate live Command Center Dashboard (`:8889`, Issue `#1260`) asyncio event-l
 
 ## Commands Executed
 
-- `python3 scripts/testing/test-dashboard-no-blocking-subprocess.py` (before fix: exit 1, 11 blocking calls; after fix: exit 0, 0 blocking calls)
+- `python3 scripts/testing/test-dashboard-no-blocking-subprocess.py` (before fix: exit 1, 8 blocking calls; after fix: exit 0, 0 blocking calls)
 - `python3 -m py_compile` on all 7 modified `dashboard/backend/` Python files and the new test script
 - `python3 scripts/governance/ouros-preflight --json`
 
 ## Validation Evidence
 
+The R2 guard follows same-module and same-class synchronous helpers. The original live probe timed out after 15.004s on `curl http://127.0.0.1:8889/api/health` while `http://127.0.0.1:8003/eval/trend` returned HTTP 200 in 0.003487s. `ps -L` showed the main uvicorn thread at 41.8%–53.0% CPU during 28s and 111s journal gaps.
+
 ### Before (fails without the fix, exit 1)
 
 ```text
 $ python3 scripts/testing/test-dashboard-no-blocking-subprocess.py
-dashboard/backend/api/routes/security.py:166 subprocess.run
-dashboard/backend/api/routes/security.py:454 subprocess.run
-dashboard/backend/api/services/ai_service_health.py:227 subprocess.run
-dashboard/backend/api/services/ai_service_health.py:235 subprocess.run
-dashboard/backend/api/services/ai_service_health.py:243 subprocess.run
-dashboard/backend/api/services/container_manager.py:50 subprocess.run
-dashboard/backend/api/services/metrics_collector.py:618 subprocess.run
-dashboard/backend/api/services/metrics_collector.py:628 subprocess.run
-dashboard/backend/api/services/service_manager.py:110 subprocess.run
-dashboard/backend/api/services/service_manager.py:140 subprocess.run
-dashboard/backend/api/services/service_manager.py:149 subprocess.run
-11 blocking calls
+dashboard/backend/api/routes/adk.py:95 subprocess.run
+dashboard/backend/api/routes/security.py:98 subprocess.run
+dashboard/backend/api/services/container_manager.py:96 subprocess.run
+dashboard/backend/api/services/container_manager.py:73 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:593 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:288 subprocess.run
+dashboard/backend/api/services/metrics_collector.py:324 subprocess.run
+dashboard/backend/api/services/service_manager.py:175 subprocess.run
+8 blocking calls
 ```
 
 ### After (exit 0)

@@ -16,7 +16,7 @@ class ContainerManager:
         ai_units = get_ai_runtime_units()
         entries: List[Dict[str, Any]] = []
         for unit in ai_units:
-            state = self._unit_state(unit)
+            state = await asyncio.to_thread(self._unit_state, unit)
             entries.append(
                 {
                     "id": unit,
@@ -38,24 +38,27 @@ class ContainerManager:
         return await self._batch("restart")
 
     async def start_container(self, container_id: str) -> Dict[str, Any]:
-        return self._unit_action(container_id, "start")
+        return await asyncio.to_thread(self._unit_action, container_id, "start")
 
     async def stop_container(self, container_id: str) -> Dict[str, Any]:
-        return self._unit_action(container_id, "stop")
+        return await asyncio.to_thread(self._unit_action, container_id, "stop")
 
     async def restart_container(self, container_id: str) -> Dict[str, Any]:
-        return self._unit_action(container_id, "restart")
+        return await asyncio.to_thread(self._unit_action, container_id, "restart")
 
     async def get_logs(self, container_id: str, tail: int = 100) -> str:
         unit = self._to_unit(container_id)
-        result = await asyncio.to_thread(
-            subprocess.run,
-            ["journalctl", "-u", unit, "-n", str(tail), "--no-pager"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
+        try:
+            result = await asyncio.to_thread(
+                subprocess.run,
+                ["journalctl", "-u", unit, "-n", str(tail), "--no-pager"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+        except subprocess.TimeoutExpired:
+            return "Log request timed out"
         if result.returncode != 0:
             return (result.stderr or result.stdout).strip()
         return result.stdout
@@ -64,7 +67,7 @@ class ContainerManager:
         ai_units = get_ai_runtime_units()
         results: List[Dict[str, Any]] = []
         for unit in ai_units:
-            results.append(self._unit_action(unit, action))
+            results.append(await asyncio.to_thread(self._unit_action, unit, action))
         return {"action": f"{action}_ai_stack", "results": results}
 
     def _unit_action(self, container_id: str, action: str) -> Dict[str, Any]:
@@ -74,6 +77,7 @@ class ContainerManager:
                 ["systemctl", action, unit],
                 capture_output=True,
                 text=True,
+                timeout=10,
                 check=False,
             )
             return {
@@ -93,12 +97,16 @@ class ContainerManager:
 
     def _unit_state(self, unit_name: str) -> str:
         unit = self._to_unit(unit_name)
-        result = subprocess.run(
-            ["systemctl", "is-active", unit],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                ["systemctl", "is-active", unit],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return "unknown"
         return "running" if result.returncode == 0 else "stopped"
 
     @staticmethod

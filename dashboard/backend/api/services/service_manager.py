@@ -108,15 +108,17 @@ class ServiceManager:
     async def _run_unit_action(self, service_id: str, action: str) -> Dict[str, Any]:
         unit = self._to_unit(service_id)
         try:
-            result = await asyncio.to_thread(
-                subprocess.run,
-                self._systemctl_action_command(action, unit),
-                capture_output=True,
-                text=True,
-                check=False,
-                shell=False,
-                timeout=5,
-            )
+            def run_action():
+                return subprocess.run(
+                    self._systemctl_action_command(action, unit),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    shell=False,
+                    timeout=5,
+                )
+
+            result = await asyncio.to_thread(run_action)
             message = (result.stdout or result.stderr).strip()
             if result.returncode == 0 and not message:
                 message = f"{action} submitted for {unit}"
@@ -140,25 +142,28 @@ class ServiceManager:
 
     async def _get_service_status(self, service_id: str) -> Dict[str, str]:
         unit = self._to_unit(service_id)
-        active = await asyncio.to_thread(
-            subprocess.run,
-            [SYSTEMCTL_BIN, "is-active", unit],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
-        if active.returncode == 0:
-            return {"status": "running"}
+        try:
+            active = await asyncio.to_thread(
+                subprocess.run,
+                [SYSTEMCTL_BIN, "is-active", unit],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+            if active.returncode == 0:
+                return {"status": "running"}
 
-        exists = await asyncio.to_thread(
-            subprocess.run,
-            [SYSTEMCTL_BIN, "status", unit],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
+            exists = await asyncio.to_thread(
+                subprocess.run,
+                [SYSTEMCTL_BIN, "status", unit],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+        except subprocess.TimeoutExpired:
+            return {"status": "unknown"}
         if exists.returncode == 4:
             return {"status": "missing"}
         return {"status": "stopped"}
@@ -172,12 +177,16 @@ class ServiceManager:
         """
         if not SUDO_BIN:
             return False
-        probe = subprocess.run(
-            [SUDO_BIN, "-n", "-l"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            probe = subprocess.run(
+                [SUDO_BIN, "-n", "-l"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+        except subprocess.TimeoutExpired:
+            return False
         if probe.returncode != 0:
             return False
         return listing_allows_nopasswd(probe.stdout, command)

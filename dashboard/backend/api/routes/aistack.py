@@ -1644,13 +1644,16 @@ async def _run_full_health_probe() -> Dict[str, Any]:
     ``"healthy"``.
     """
     def _systemd_state(unit_name: str) -> str:
-        result = subprocess.run(
-            ["systemctl", "is-active", f"{unit_name}.service"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
+        try:
+            result = subprocess.run(
+                ["systemctl", "is-active", f"{unit_name}.service"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+        except subprocess.TimeoutExpired:
+            return "unknown"
         return (result.stdout or "").strip().lower() or "unknown"
 
     def _map_systemd(raw: str) -> str:

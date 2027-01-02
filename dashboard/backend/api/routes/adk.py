@@ -165,7 +165,7 @@ async def get_parity_status():
         return _PARITY_CACHE["payload"]
 
     # Load fresh data
-    scorecard = load_parity_scorecard()
+    scorecard = await asyncio.to_thread(load_parity_scorecard)
 
     if not scorecard:
         return ParityStatusResponse(
@@ -238,7 +238,7 @@ async def get_integrations():
 
     Returns adopted, adapted, deferred, and not applicable integrations.
     """
-    scorecard = load_parity_scorecard()
+    scorecard = await asyncio.to_thread(load_parity_scorecard)
 
     if not scorecard:
         return IntegrationResponse(adopted=[], adapted=[], deferred=[], not_applicable=[])

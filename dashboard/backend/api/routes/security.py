@@ -291,7 +291,7 @@ async def get_audit_events(
     """Query audit events with filtering"""
     try:
         # Use audit logger query
-        result = run_audit_logger(
+        result = await asyncio.to_thread(run_audit_logger,
             "query",
             event_type=event_type,
             actor=actor,
@@ -331,7 +331,7 @@ async def get_audit_events(
 async def get_audit_statistics():
     """Get audit log statistics"""
     try:
-        result = run_audit_logger("stats")
+        result = await asyncio.to_thread(run_audit_logger, "stats")
 
         if "error" in result:
             raise HTTPException(status_code=500, detail=result["error"])
@@ -541,7 +541,7 @@ async def get_security_summary(deployment_id: Optional[str] = None):
         summary["compliance"] = compliance_status
 
         # Get recent audit events
-        audit_stats = run_audit_logger("stats")
+        audit_stats = await asyncio.to_thread(run_audit_logger, "stats")
         summary["audit"] = {
             "total_events": audit_stats.get("total_events", 0),
             "recent_events": audit_stats.get("type_counts", {})

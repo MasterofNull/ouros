@@ -95,7 +95,7 @@ class MetricsCollector:
                 "usage_percent": cpu_percent,
                 "count": psutil.cpu_count(),
                 "temperature": cpu_temp,
-                "model": self._get_cpu_model(),
+                "model": await asyncio.to_thread(self._get_cpu_model),
                 "arch": platform.machine(),
             },
             "memory": {
@@ -207,11 +207,11 @@ class MetricsCollector:
 
     async def _get_gpu_info(self) -> Dict[str, Any]:
         # Prefer sysfs counters for amdgpu/radeonsi systems; fall back to radeontop.
-        gpu_info = self._get_gpu_info_from_sysfs()
+        gpu_info = await asyncio.to_thread(self._get_gpu_info_from_sysfs)
         if gpu_info:
             return gpu_info
 
-        gpu_info = self._get_gpu_info_from_radeontop()
+        gpu_info = await asyncio.to_thread(self._get_gpu_info_from_radeontop)
         if gpu_info:
             return gpu_info
 
@@ -615,30 +615,37 @@ class MetricsCollector:
 
         for unit in monitored_units:
             systemd_unit = f"{unit}.service"
-            state_proc = await asyncio.to_thread(
-                subprocess.run,
-                ["systemctl", "is-active", systemd_unit],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=5,
-            )
+            try:
+                state_proc = await asyncio.to_thread(
+                    subprocess.run,
+                    ["systemctl", "is-active", systemd_unit],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=5,
+                )
+            except subprocess.TimeoutExpired:
+                stats[unit] = {"status": "unknown", "memory_bytes": "0"}
+                continue
             state = "running" if state_proc.returncode == 0 else "stopped"
             if state == "running":
                 running.append(unit)
 
-            mem_proc = await asyncio.to_thread(
-                subprocess.run,
-                ["systemctl", "show", systemd_unit, "--property=MemoryCurrent", "--value"],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=5,
-            )
-            stats[unit] = {
-                "status": state,
-                "memory_bytes": (mem_proc.stdout or "0").strip() or "0",
-            }
+            try:
+                mem_proc = await asyncio.to_thread(
+                    subprocess.run,
+                    ["systemctl", "show", systemd_unit, "--property=MemoryCurrent", "--value"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=5,
+                )
+                stats[unit] = {
+                    "status": state,
+                    "memory_bytes": (mem_proc.stdout or "0").strip() or "0",
+                }
+            except subprocess.TimeoutExpired:
+                stats[unit] = {"status": state, "memory_bytes": "0"}
 
         return {
             "count": len(monitored_units),

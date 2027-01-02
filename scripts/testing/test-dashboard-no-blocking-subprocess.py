@@ -11,27 +11,54 @@ BLOCKING = {"subprocess.run", "subprocess.check_output", "time.sleep",
 class Check(ast.NodeVisitor):
     def __init__(self, path):
         self.path = path
-        self.active = False
         self.errors = 0
+        self.seen = set()
+
+    def visit_Module(self, node):
+        self.module = self.helpers(node)
+        self.methods = {}
+        self.generic_visit(node)
+
+    @staticmethod
+    def helpers(node):
+        return {fn.name: fn for fn in node.body if isinstance(fn, ast.FunctionDef)}
+
+    def visit_ClassDef(self, node):
+        previous = self.methods
+        self.methods = self.helpers(node)
+        self.generic_visit(node)
+        self.methods = previous
 
     def visit_AsyncFunctionDef(self, node):
-        previous = self.active
-        self.active = True
-        self.generic_visit(node)
-        self.active = previous
+        for statement in node.body:
+            self.visit(statement)
 
     def visit_FunctionDef(self, node):
-        previous = self.active
-        self.active = False
-        self.generic_visit(node)
-        self.active = previous
+        # Nested coroutines are checked independently.
+        for child in ast.walk(node):
+            if isinstance(child, ast.AsyncFunctionDef):
+                self.visit(child)
 
-    visit_Lambda = visit_FunctionDef
+    def visit_Lambda(self, node):
+        pass
 
     def visit_Call(self, node):
-        if self.active and ast.unparse(node.func) in BLOCKING:
-            print(f"{self.path}:{node.lineno} {ast.unparse(node.func)}")
+        name = ast.unparse(node.func)
+        if name in BLOCKING and node not in self.seen:
+            print(f"{self.path}:{node.lineno} {name}")
             self.errors += 1
+            self.seen.add(node)
+        helper = self.module.get(name)
+        if name.startswith(("self.", "cls.")):
+            helper = self.methods.get(name.split(".", 1)[1])
+        if helper and helper not in self.seen:
+            self.seen.add(helper)
+            methods = self.methods
+            if helper in self.module.values():
+                self.methods = {}
+            for statement in helper.body:
+                self.visit(statement)
+            self.methods = methods
         self.generic_visit(node)
 
 
