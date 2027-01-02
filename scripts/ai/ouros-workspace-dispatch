@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Discover projects and prepare isolated workspace launch arguments.
+
+Contract: config/schemas/agent-dispatch-envelope.schema.json
+"""
+
+import argparse
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def repository(path: Path) -> dict[str, str]:
+    if not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", path.name):
+        raise ValueError("invalid project")
+    git = path / ".git"
+    if path.is_symlink() or not path.is_dir() or git.resolve() != git:
+        raise ValueError("unsafe project")
+    for entry in ("HEAD", "objects", "refs"):
+        item = git / entry
+        if item.resolve() != item or not item.exists():
+            raise ValueError("invalid repository")
+    head = (git / "HEAD").read_text().strip()
+    if not head.startswith("ref: refs/") and not re.fullmatch(r"[0-9a-f]{40,64}", head):
+        raise ValueError("invalid HEAD")
+    return {
+        "project_id": path.name,
+        "repo_path": str(path),
+        "branch_hint": head.removeprefix("ref: refs/heads/"),
+    }
+
+
+def discover(root: Path) -> list[dict[str, str]]:
+    projects: list[dict[str, str]] = []
+    for child in sorted(root.iterdir()):
+        try:
+            projects.append(repository(child))
+        except (OSError, ValueError, RuntimeError):
+            continue
+    return projects
+
+
+def target_for(repo: Path, worktree: Path | None) -> tuple[Path, Path | None]:
+    if worktree is None:
+        return repo, None
+    target = worktree.resolve(strict=True)
+    if target == repo:
+        return repo, None
+    if not target.is_relative_to(repo) or target.is_relative_to(repo / ".git"):
+        raise ValueError("worktree outside project")
+    marker = target / ".git"
+    if marker.resolve() != marker or not marker.is_file():
+        raise ValueError("invalid worktree")
+    pointer = marker.read_text().strip()
+    if not pointer.startswith("gitdir: "):
+        raise ValueError("invalid gitdir")
+    admin = (target / pointer[8:]).resolve(strict=True)
+    if (
+        admin.parent != repo / ".git/worktrees"
+        or (admin / "gitdir").resolve() != admin / "gitdir"
+    ):
+        raise ValueError("foreign worktree")
+    if (admin / "gitdir").read_text().strip() != str(marker):
+        raise ValueError("invalid worktree backlink")
+    common = admin / "commondir"
+    if common.is_symlink() or (common.exists() and (
+        admin / common.read_text().strip()
+    ).resolve(strict=True) != repo / ".git"):
+        raise ValueError("foreign commondir")
+    return target, admin
+
+
+def plan(
+    root: Path, project: str, task: str, lane: str, worktree: Path | None
+) -> list[str]:
+    if not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", project) or not re.fullmatch(
+        r"[a-zA-Z0-9_.-]+", task
+    ):
+        raise ValueError("invalid identifier")
+    repo = root / project
+    repository(repo)
+    target, admin = target_for(repo, worktree)
+    argv = [
+        "bwrap",
+        "--dev",
+        "/dev",
+        "--ro-bind",
+        "/nix/store",
+        "/nix/store",
+        "--bind",
+        str(target),
+        "/workspace",
+        "--chdir",
+        "/workspace",
+        "--unshare-pid",
+        "--die-with-parent",
+        "--new-session",
+        "--tmpfs",
+        "/tmp",  # noqa: S108 - private sandbox tmpfs
+        "--clearenv",
+        "--setenv",
+        "OUROS_PROJECT_ID",
+        project,
+        "--setenv",
+        "OUROS_LEASE_KEY",
+        f"{project}:{task}",
+        "--setenv",
+        "OUROS_A2A_SUBJECT",
+        f"ouros.a2a.{project}.{lane}.task",
+    ]
+    if admin is not None:
+        common_dir = str(repo / ".git")
+        argv.extend(["--ro-bind", common_dir, common_dir, "--ro-bind", str(admin), str(admin)])
+    # Pin each checkout so renaming its parent cannot replace the marker.
+    ancestors = set()
+    protected = [target / ".git"]
+    pending = [target]
+    remaining = 500_000
+    while pending:
+        directory = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                remaining -= 1
+                if remaining < 0:
+                    raise ValueError("workspace scan limit exceeded")
+                path = Path(entry.path)
+                if entry.name != ".git":
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                    continue
+                if directory == target:
+                    continue
+                protected.extend([directory, path])
+                if entry.is_dir(follow_symlinks=False):
+                    continue
+                if not entry.is_file(follow_symlinks=False) or entry.stat().st_size > 4096:
+                    raise ValueError("unsafe nested marker")
+                pointer = path.read_text().rstrip("\r\n")
+                if not pointer.startswith("gitdir: ") or "\n" in pointer:
+                    raise ValueError("invalid nested gitdir")
+                gitdir = (directory / pointer[8:]).resolve(strict=True)
+                common = gitdir / "commondir"
+                if common.is_symlink():
+                    raise ValueError("unsafe commondir")
+                roots = [gitdir]
+                if common.exists():
+                    if not common.is_file() or common.stat().st_size > 4096:
+                        raise ValueError("invalid commondir")
+                    roots.append((gitdir / common.read_text().rstrip("\r\n")).resolve(strict=True))
+                for root in roots:
+                    if not root.is_dir() or not root.is_relative_to(target):
+                        raise ValueError("external nested metadata")
+                    protected.append(root)
+    # A descendant mount alone does not prevent renaming its ancestors.
+    for path in protected:
+        ancestors.update(parent for parent in path.parents
+                         if parent != target and parent.is_relative_to(target))
+    for path in sorted(ancestors):
+        if any(path.is_relative_to(root) for root in protected):
+            continue
+        argv.extend(["--bind", str(path), str(Path("/workspace") / path.relative_to(target))])
+    for path in protected:
+        argv.extend(["--ro-bind", str(path), str(Path("/workspace") / path.relative_to(target))])
+    for key in ("HYBRID_URL", "OUROS_NATS_URL"):  # contract: coordinator-http
+        value = os.getenv(key)
+        if value:
+            url = urlsplit(value)
+            if (
+                url.hostname not in {"localhost", "127.0.0.1", "::1"}
+                or url.username is not None
+            ):
+                raise ValueError("expected loopback endpoint")
+            argv.extend(["--setenv", key, value])
+    return argv
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    scan = commands.add_parser("discover")
+    launch = commands.add_parser("plan")
+    for command in (scan, launch):
+        command.add_argument("--projects-root", type=Path, required=True)
+        command.add_argument("--json", action="store_true")
+    launch.add_argument("--project", required=True)
+    launch.add_argument("--task-id", required=True)
+    launch.add_argument(
+        "--lane", choices=["codex", "gemini", "local-qwen"], default="codex"
+    )
+    launch.add_argument("--worktree", type=Path)
+    args = parser.parse_args()
+    try:
+        root = args.projects_root.resolve(strict=True)
+        result = (
+            discover(root)
+            if args.command == "discover"
+            else plan(root, args.project, args.task_id, args.lane, args.worktree)
+        )
+        print(json.dumps(result, indent=None if args.json else 2))
+    except (ValueError, RuntimeError, OSError):
+        parser.error("invalid project, workspace or endpoint")
+
+
+if __name__ == "__main__":
+    main()

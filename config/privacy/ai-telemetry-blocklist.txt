@@ -1,0 +1,9 @@
+statsig.anthropic.com
+o4506667565776896.ingest.sentry.io
+ingest.sentry.io
+api.segment.io
+browser-intake-datadoghq.com
+ab.chatgpt.com
+telemetry.individual.githubcopilot.com
+us.i.posthog.com
+api-js.mixpanel.com

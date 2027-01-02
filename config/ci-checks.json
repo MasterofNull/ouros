@@ -21,6 +21,10 @@
     "scripts/testing/test-aq-land.py": {
       "timeout_s": 450,
       "reason": "161 subprocess-heavy landing tests: 104.9 s and 112.2 s unloaded-to-moderate, and still running at the 225 s cap (killed, wall=225.4 s) in a 4-worker tests-aq run at load 21 on 16 cores. Allow twice the worst observed wall time; follow-up: split or virtual-clock the file."
+    },
+    "scripts/testing/test-hyperd-unattended-sudo-wildcards.py": {
+      "timeout_s": 300,
+      "reason": "Run 52864702181 hit the 120s limit on a 2-core ubuntu-latest runner (wall=120.1s, rc=124). Allow 300s for fixture setup and checks."
     }
   },
   "checks": [
@@ -1083,6 +1087,7 @@
         "scripts/testing/test-aq-qa-delegate-window.py",
         "scripts/testing/test-aq-qa-progress-heartbeat.py",
         "scripts/testing/test-aq-race.py",
+        "scripts/testing/test-consol-ai-runtime.py",
         "scripts/testing/test-aq-rag-prewarm-selection.sh",
         "scripts/testing/test-aq-report-attention-contention.py",
         "scripts/testing/test-aq-report-continuation-downshift.py",
@@ -1115,6 +1120,11 @@
         "scripts/testing/test-aq-update.py",
         "scripts/testing/test-aistack-slow-endpoint-cache.py",
         "scripts/testing/test-aq-usage-logging.py",
+        "scripts/ai/ouros-model-bench",
+        "scripts/ai/ouros-model-adopt",
+        "scripts/ai/ouros-llama-warm",
+        "scripts/ai/ouros-pkg-upgrade",
+        "scripts/testing/test-consol-ai-model.py",
         "scripts/testing/test-aq-workspace.py",
         "scripts/testing/test-aq-worktree-reap.py",
         "scripts/testing/test-ci-runner-diet.py",
@@ -1136,6 +1146,15 @@
         "scripts/testing/test-aq-research-v2.py",
         "scripts/testing/test-aq-topbar-tray.py",
         "scripts/ai/aq-race",
+        "scripts/testing/test-consol-ai-runtime.py",
+        "scripts/ai/aq-autonomy",
+        "scripts/ai/aq-flywheels",
+        "scripts/ai/aq-boot-reconcile",
+        "scripts/ai/ouros-autonomy",
+        "scripts/ai/ouros-flywheels",
+        "scripts/ai/ouros-race",
+        "scripts/ai/ouros-boot-reconcile",
+        "nix/modules/core/ouros-cli.nix",
         "scripts/ai/lib/speculative_race.py",
         "scripts/testing/test-aq-replay-run.py",
         "scripts/ai/aq-replay-run",
@@ -1215,6 +1234,7 @@
         "scripts/testing/test-disproved-ledger.py",
         "scripts/testing/test-hud-benign-filter.py",
         "scripts/testing/test-no-hardcoded-repo-path.py",
+        "scripts/ai/ouros-model-adopt",
         "scripts/testing/test-aq-model-adopt-weight-gate.py",
         "scripts/testing/test-recovery-owner.py",
         "scripts/testing/test-ouros-model-verify.py",
@@ -1308,6 +1328,7 @@
         "scripts/testing/test-aq-qa-delegate-window.py",
         "scripts/testing/test-aq-qa-progress-heartbeat.py",
         "scripts/testing/test-aq-race.py",
+        "scripts/testing/test-consol-ai-runtime.py",
         "scripts/testing/test-aq-rag-prewarm-selection.sh",
         "scripts/testing/test-aq-report-attention-contention.py",
         "scripts/testing/test-aq-report-continuation-downshift.py",
@@ -1342,6 +1363,7 @@
         "scripts/testing/test-aq-update.py",
         "scripts/testing/test-aistack-slow-endpoint-cache.py",
         "scripts/testing/test-aq-usage-logging.py",
+        "scripts/testing/test-consol-ai-model.py",
         "scripts/testing/test-aq-workspace.py",
         "scripts/testing/test-aq-worktree-reap.py",
         "scripts/testing/test-ci-runner-diet.py",
@@ -2442,6 +2464,8 @@
         "dashboard/backend/api/routes/models.py",
         "nix/modules/core/ouros-branding.nix",
         "nix/modules/core/ouros-cli.nix",
+        "scripts/ai/ouros-model-bench",
+        "scripts/ai/ouros-model-adopt",
         "scripts/testing/test-model-bench-and-adopt.py",
         "LICENSE",
         "NOTICE",
@@ -2572,6 +2596,7 @@
         "scripts/testing/test-osint-tools-mcp-contract.py",
         "scripts/testing/test-p14s-gl9750-microsd.py",
         "scripts/testing/test-package-freeze.py",
+        "scripts/ai/ouros-pkg-upgrade",
         "scripts/testing/test-pkg-upgrade-and-flake-hygiene.py",
         "scripts/testing/test-phase0-worktree-state.py",
         "scripts/testing/test-probe-reviewer-lane.py",
@@ -3019,6 +3044,7 @@
         "scripts/testing/test-wave4c-security.py",
         "scripts/testing/test-wave4d-frontier.py",
         "scripts/testing/test-waveB1-os-kernel-mem.py",
+        "scripts/ai/ouros-llama-warm",
         "scripts/testing/test-local-model-perf-and-routing.py",
         "scripts/testing/test-web-research-lane.py"
       ],
@@ -3733,7 +3759,7 @@
     {
       "script": "scripts/testing/test-agent-status-integration.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): ❌ Some tests failed, tracked in backlog"
+      "reason": "fails on main (rc=1): \u274c Some tests failed, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-ai-coordinator.py",
@@ -3743,7 +3769,7 @@
     {
       "script": "scripts/testing/test-ai-insights-dashboard.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-insights-roadmap-surfaces.py",
@@ -3753,7 +3779,7 @@
     {
       "script": "scripts/testing/test-ai-service-health-monitoring.py",
       "class": "live-service",
-      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: ✗ 11 test(s) FAILED"
+      "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: \u2717 11 test(s) FAILED"
     },
     {
       "script": "scripts/testing/test-ai-stack-health.sh",
@@ -3813,7 +3839,7 @@
     {
       "script": "scripts/testing/test-chat-intent.py",
       "class": "known-failing",
-      "reason": "fails on main (rc=1): FAIL  single word 'hello' → agentic (conservative default), tracked in backlog"
+      "reason": "fails on main (rc=1): FAIL  single word 'hello' \u2192 agentic (conservative default), tracked in backlog"
     },
     {
       "script": "scripts/testing/test-check-mcp-health-defaults.sh",
@@ -4018,7 +4044,7 @@
     {
       "script": "scripts/testing/test-llm-router-integration.py",
       "class": "known-failing",
-      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '✗ FAIL'). Needs a routing-policy decision, then conversion to real asserts"
+      "reason": "known-failing (2026-11-07): imports and config now load (path + AI_STRICT_ENV fixed), but the script only prints PASS/FAIL and exits 0, so it cannot gate; the script now exits 1 on a routing mismatch and writes its metrics DB to a temp dir; its Test 2 expects a 'free' tier for 'implement a new REST API endpoint' while the router now returns local (visible '\u2717 FAIL'). Needs a routing-policy decision, then conversion to real asserts"
     },
     {
       "script": "scripts/testing/test-local-agent-offline-resilience.py",
