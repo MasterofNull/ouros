@@ -15,13 +15,13 @@ The delegate owns the manifest, evidence and commit. Activation depends on user 
 - `bash -n .githooks/post-merge`
 
 - `alejandra -c nix/modules/services/ouros-vault-maintenance.nix`
-- `python3 scripts/testing/test-vault-offload-maintenance.py`
+- `GIT_DIR=/nonexistent python3 scripts/testing/test-vault-offload-maintenance.py`
 - `python3 scripts/governance/ouros-preflight --json`
 
 ## Validation Evidence
 Alejandra output: Congratulations! Your code complies with the Alejandra style.
 
-Alejandra passed the maintenance module. Hook syntax passed. The maintenance test exited 0 and verified the executable path relative to the module, the services import and directory condition.
+Alejandra passed the maintenance module. Hook syntax passed. With GIT_DIR=/nonexistent, the maintenance test exited 0 and verified the executable path relative to the module, the services import and directory condition.
 
 ```text
 PASS Nix parse and weekly opt-in timer

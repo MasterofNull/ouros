@@ -18,6 +18,12 @@ def run(*args):
 
 
 def main():
+    local_vars = subprocess.check_output(
+        ["git", "rev-parse", "--local-env-vars"], text=True
+    ).splitlines()
+    for name in [*local_vars, "GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]:
+        os.environ.pop(name, None)
+
     run("nix-instantiate", "--parse", module)
     source = module.read_text()
     match = re.search(r"[$][{]([^{}]+/ouros-post-merge-gc)[}]", source)
