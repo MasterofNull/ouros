@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Check authority decisions exhaustively and optionally compile their Lean proofs."""
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from itertools import product
+from pathlib import Path
+
+
+def can_publish_receipt(
+    author: str, reviewer: str, commit_sha: str, receipt_sha: str
+) -> bool:
+    return (
+        all((author, reviewer, commit_sha, receipt_sha))
+        and author != reviewer
+        and commit_sha == receipt_sha
+    )
+
+
+def can_execute(actor: str, action: str) -> bool:
+    if actor not in ("owner", "agent") or action not in ("routine", "irreversible"):
+        return False
+    return action == "routine" or actor == "owner"
+
+
+def can_enable_capability(admitted: bool) -> bool:
+    return admitted
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--run-lean", action="store_true")
+    root = Path(__file__).resolve().parents[1]
+    source = (
+        root / "share/ouros/Authority.lean"
+        if (root / "share/ouros/Authority.lean").is_file()
+        else root.parent / "formal/ouros-authority/Authority.lean"
+    )
+    parser.add_argument("--source", type=Path, default=source)
+    args = parser.parse_args()
+    path = Path(str(args.source))
+    cases = violations = 0
+    checks: list[str] = []
+    run_lean = False
+    lanes = ("codex", "local")
+    flags = (False, True)
+    for author, reviewer, match, actor, action, admitted in product(
+        lanes, lanes, flags, ("owner", "agent"), ("routine", "irreversible"), flags
+    ):
+        cases += 1
+        receipt = "a" if match else "b"
+        violations += can_publish_receipt(author, reviewer, "a", receipt) != (
+            author != reviewer and match
+        )
+        violations += can_execute(actor, action) != (
+            actor == "owner" or action != "irreversible"
+        )
+        violations += can_enable_capability(admitted) != admitted
+
+        checks.extend(
+            [
+                f'_root_.canPublishReceipt "{author}" "{reviewer}" "a" "{receipt}" == {str(author != reviewer and match).lower()}',
+                f"_root_.canExecute .{actor} .{action} == {str(actor == 'owner' or action == 'routine').lower()}",
+                f"_root_.canEnableCapability ⟨{str(admitted).lower()}⟩ == {str(admitted).lower()}",
+            ]
+        )
+    for values in [("", "b", "x", "x"), ("a", "", "x", "x"), ("a", "b", "", "")]:
+        violations += can_publish_receipt(*values)
+        checks.append("_root_.canPublishReceipt " + " ".join(map(json.dumps, values)) + " == false")
+
+    count = 0
+    try:
+        proof = path.read_text()
+        depth = 0
+        parts: list[str] = []
+        position = 0
+        while position < len(proof):
+            if not depth and (raw := re.compile(r'r(#+|)"').match(proof, position)):
+                end = proof.find('"' + raw[1], raw.end())
+                if end < 0:
+                    violations += 1
+                    break
+                parts.append('""')
+                position = end + 1 + len(raw[1])
+            elif not depth and proof[position] == "«":
+                end = proof.find("»", position)
+                if end < 0:
+                    violations += 1
+                    break
+                parts.append(" " + proof[position + 1 : end] + " ")
+                position = end + 1
+            elif not depth and (identifier := re.compile(r"[^\W\d][\w']*").match(proof, position)):
+                parts.append(identifier[0])
+                position = identifier.end()
+            elif not depth and (char := re.compile(r"'(?:\\.|[^'\\])'").match(proof, position)):
+                parts.append(" ")
+                position = char.end()
+            elif not depth and proof[position] == '"':
+                literal = re.compile(r'"(?:\\.|[^"\\])*"').match(proof, position)
+                if literal is None:
+                    violations += 1
+                    break
+                parts.append('""')
+                position = literal.end()
+            elif proof.startswith("/-", position):
+                depth += 1
+                parts.append(" ")
+                position += 2
+            elif depth:
+                if proof.startswith("-/", position):
+                    depth -= 1
+                    position += 2
+                else:
+                    position += 1
+            elif proof.startswith("--", position):
+                position = proof.find("\n", position)
+                if position < 0:
+                    break
+            else:
+                parts.append(proof[position])
+                position += 1
+        clean = "".join(parts)
+        violations += bool(re.search(r"\b(?:s|m|f)!", clean))
+        violations += depth != 0
+        count = len(re.findall(r"\bsorry\b", clean))
+        violations += count + len(
+            re.findall(
+                r"\b(?:axiom|admit|sorryAx|unsafe|implemented_by|extern|native_decide|namespace|"
+                r"macro|macro_rules|syntax|elab|notation|infix|infixl|infixr|prefix|postfix|"
+                r"local|scoped|section|open|import|run_cmd|initialize|builtin_initialize|"
+                r"attribute|instance|declare_syntax_cat|set_option|partial)\b|#(?:eval|check)\b",
+                clean,
+            )
+        )
+        signatures = (
+            "no_self_review {author reviewer commitSha receiptSha : String} : canPublishReceipt author reviewer commitSha receiptSha = true → author ≠ reviewer",
+            "exact_sha_binding {author reviewer commitSha receiptSha : String} : canPublishReceipt author reviewer commitSha receiptSha = true → commitSha = receiptSha",
+            "owner_only_irreversible {actor : Actor} {action : Action} : canExecute actor action = true → isIrreversible action = true → actor = Actor.owner",
+            "deny_by_default_intake {cap : Capability} : canEnableCapability cap = true → cap.admitted = true",
+        )
+        normalized = " ".join(clean.split())
+        for signature in signatures:
+            violations += f"theorem {signature} :=" not in normalized
+        if args.run_lean and not violations:
+            lean = shutil.which("lean")
+            if lean is None:
+                raise FileNotFoundError("lean unavailable")
+            with tempfile.TemporaryDirectory() as folder:
+                wrapper = Path(folder) / "Check.lean"
+                axioms = "".join(
+                    f"#print axioms _root_.{sig.split()[0]}\n" for sig in signatures
+                )
+                bindings = ""
+                for signature in signatures:
+                    name, _, type_body = signature.partition(" ")
+                    qualified = re.sub(
+                        r"\b(String|Actor|Action|Capability|canPublishReceipt|canExecute|isIrreversible|canEnableCapability)\b",
+                        r"_root_.\1",
+                        type_body,
+                    )
+                    bindings += f"example : ∀ {qualified.replace('} : ', '}, ')} := @_root_.{name}\n"
+                assertions = ",\n".join(checks)
+                wrapper.write_text(
+                    f'{proof}\n{bindings}{axioms}#eval if [{assertions}].all _root_.id then _root_.IO.println "authority-ok" else _root_.MonadExceptOf.throw (_root_.IO.userError "policy mismatch")\n'
+                )
+                result = subprocess.run(
+                    [lean, "-DwarningAsError=true", str(wrapper)], capture_output=True, text=True, check=False
+                )
+                run_lean = True
+                print(result.stdout + result.stderr, file=sys.stderr)
+                violations += result.returncode != 0
+                lines = result.stdout.splitlines()
+                violations += "authority-ok" not in lines
+                allowed = {"propext", "Classical.choice", "Quot.sound"}
+                for signature in signatures:
+                    name = signature.split()[0]
+                    prefix = f"'{name}' "
+                    reports = [
+                        line[len(prefix) :] for line in lines if line.startswith(prefix)
+                    ]
+                    if len(reports) != 1:
+                        violations += 1
+                        continue
+                    if reports[0] == "does not depend on any axioms":
+                        continue
+                    report = re.fullmatch(r"depends on axioms: \[([^]]+)\]", reports[0])
+                    if (
+                        not report
+                        or set(map(str.strip, report[1].split(","))) - allowed
+                    ):
+                        violations += 1
+    except (OSError, UnicodeError) as error:
+        print(error, file=sys.stderr)
+        violations += 1
+    verdict = {
+        "status": "fail" if violations else "pass",
+        "lean_checked": run_lean,
+        "cases_checked": cases,
+        "violations": violations,
+        "lean_sorry_count": count,
+    }
+    print(json.dumps(verdict) if args.json else verdict)
+    return 2 if violations else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

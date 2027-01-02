@@ -57,6 +57,8 @@ HELP_HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ouros Help Center</title>
+<link rel="stylesheet" href="/assets/ouros-tokens.css">
+<script defer src="/assets/ouros-command-palette.js"></script>
 <style>
   :root { --ink: oklch(93% .01 150); --accent: #10b981; --wash: #18251f; --canvas: #0a0c0a; color-scheme:dark; background:var(--canvas); }
   body { margin:0; color:var(--ink); font:17px/1.7 system-ui,sans-serif;
@@ -210,13 +212,6 @@ async function init() {
 init().catch(() => byId('docTitle').textContent = 'Unable to load catalog');
 
 byId('openSearch').onclick = () => modal.showModal();
-document.addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault();
-    if (!modal.open) modal.showModal();
-    query.focus();
-  }
-});
 let searchVersion = 0;
 query.oninput = async () => {
   const version = ++searchVersion;
@@ -543,7 +538,10 @@ class HelpHandler(http.server.BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         params = parse_qs(url.query, keep_blank_values=True)
         content_type = "application/json"
-        if url.path in ("/", "/index.html"):
+        if url.path in ("/assets/ouros-tokens.css", "/assets/ouros-command-palette.js"):
+            content_type = "text/css" if url.path.endswith(".css") else "text/javascript"
+            payload = (REPO_ROOT / url.path[1:]).read_bytes()
+        elif url.path in ("/", "/index.html"):
             content_type = "text/html; charset=utf-8"
             payload = HELP_HTML_TEMPLATE.encode()
         elif url.path in ("/health", "/api/catalog", "/api/search", "/api/doc"):

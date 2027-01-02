@@ -209,6 +209,19 @@ in {
   imports = [./fast-lane-staleness-monitor.nix ./auto-update.nix ./kernel-hardening.nix ./microarchitectural-isolation.nix ./ouros-branding.nix ./ouros-cli.nix];
 
   config = {
+    nixpkgs.overlays = [
+      (_: prev: {
+        pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+          (_: ps: {
+            # pytest 9 removed _pytest.python_api used by pytest-test-utils 0.1.0.
+            pytest-test-utils = ps.pytest-test-utils.overridePythonAttrs (_: {
+              doCheck = false;
+            });
+          })
+        ];
+      })
+    ];
+
     networking.hostName = lib.mkDefault cfg.hostName;
     mySystem.hardwareTier = lib.mkDefault hardwareTier;
 
@@ -272,6 +285,8 @@ in {
         then cfg.deployment.nixAllowedUris
         else []
       );
+      sandbox = lib.mkForce true;
+      sandbox-fallback = lib.mkForce false;
       # Phase 11.2.2 — require cryptographic signatures on all substituted
       # store paths.  This is the NixOS default (true) but we set it
       # explicitly here so no host config can accidentally override it to

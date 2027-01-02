@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Calibrate a local routing threshold from exchangeable nonconformity scores."""
+
+import argparse
+import json
+import math
+import sys
+from fractions import Fraction
+from pathlib import Path
+
+
+def finite_number(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (float, int, str)):
+        raise ValueError("expected a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("expected a finite number")
+    return number
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scores-json", type=Path, required=True)
+    parser.add_argument("--alpha", default="0.05")
+    parser.add_argument("--candidate-score")
+    args = parser.parse_args()
+    try:
+        alpha = finite_number(args.alpha)
+        if not 0 < alpha < 1:
+            raise ValueError("alpha must be in (0, 1)")
+        values: object = json.loads(args.scores_json.read_text(encoding="utf-8"))
+        if not isinstance(values, list) or not values:
+            raise ValueError("expected a nonempty array of scores")
+        scores: list[float] = []
+        for value in values:
+            if isinstance(value, str):
+                raise ValueError("scores must be numeric")
+            scores.append(finite_number(value))
+        candidate = None if args.candidate_score is None else finite_number(args.candidate_score)
+    except (OSError, ValueError, OverflowError, RecursionError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    n = len(scores)
+    uncapped_rank = math.ceil((n + 1) * (Fraction(1) - Fraction(str(alpha))))
+    rank = min(n, uncapped_rank)
+    threshold = sorted(scores)[rank - 1]
+    result: dict[str, int | float | str] = {
+        "n": n,
+        "alpha": alpha,
+        "q_hat": threshold,
+        "target_coverage": 1 - alpha,
+        "coverage_lower_bound": rank / (n + 1),
+    }
+    if candidate is not None:
+        result["decision"] = "local_ok" if uncapped_rank <= n and candidate <= threshold else "escalate"
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

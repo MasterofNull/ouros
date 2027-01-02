@@ -2,6 +2,10 @@
   "version": 1,
   "description": "SSOT for CI-hard checks that run in seconds without network/services. CI workflows call scripts/governance/run-ci-checks.sh --all --only <id>; .githooks/pre-push runs --changed. Edit here, never inline the command in a workflow. Slow checks carry paths so --changed skips them; --all (CI) always runs them.",
   "test_timeouts": {
+    "scripts/testing/test-working-memory-state-permissions.py": {
+      "timeout_s": 300,
+      "reason": "Three sequential nix eval calls under parallel load on the 2-vCPU GitHub Actions Shard 3 runner can exceed the 120 s run-test-group.py default."
+    },
     "scripts/testing/test-aq-update.py": {
       "timeout_s": 360,
       "reason": "41 tests that each build a scratch repo plus stub tree and run the real aq-update and pre-push scripts: measured 81 s wall standalone (33 s user + 36 s sys, no sleeps or network) at load 13-20 on 16 cores; the 120 s default leaves too little headroom under load. Allow roughly 4x the measured wall; follow-up: share one fixture repo across tests."
@@ -958,6 +962,10 @@
       "id": "tests-aq",
       "cmd": "scripts/testing/run-test-group.py tests-aq",
       "paths": [
+        "scripts/testing/test-ci-merge-queue-hardening.py",
+        "scripts/testing/test-codex-review-prompt-lint.py",
+        "scripts/testing/test-gemini-review-lint.py",
+        "scripts/testing/test-supply-chain-hardening.py",
         ".github/instructions/nix.instructions.md",
         ".github/instructions/rust.instructions.md",
         ".github/instructions/python.instructions.md",
@@ -972,7 +980,9 @@
         "scripts/testing/test-copilot-sota-config.py",
         "config/ouros-grade-floor.json",
         "dashboard/backend/api/main.py",
+        "scripts/ai/ouros-checkpoint",
         "scripts/ai/aq-threat-attrib",
+        "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/ai/aq-agent-panel",
         "scripts/testing/test-aq-agent-panel.py",
@@ -1040,6 +1050,10 @@
         "scripts/testing/test-aq-gap-import.py",
         "scripts/ai/aq-help-center",
         "scripts/testing/test-aq-help-center-sota.py",
+        "scripts/testing/test-ux-design-tokens.py",
+        "assets/ouros-tokens.css",
+        "assets/ouros-command-palette.js",
+        "dashboard.html",
         "scripts/testing/test-aq-help-center.py",
         "scripts/testing/test-aq-index-knowledge-graph.py",
         "scripts/testing/test-aq-index-logic-patterns-backoff.py",
@@ -1076,6 +1090,7 @@
         "scripts/testing/test-aq-report-editor-state-budgets.py",
         "scripts/testing/test-aq-report-effectiveness-scorecard.py",
         "scripts/testing/test-aq-report-llama-benchmarks.py",
+        "scripts/testing/test-llama-curl-apparmor.py",
         "scripts/testing/test-aq-report-prompt-cache-fallback.py",
         "scripts/testing/test-aq-report-prompt-registry-fallback.py",
         "scripts/testing/test-aq-report-ragas-panel.py",
@@ -1102,6 +1117,7 @@
         "scripts/testing/test-aq-usage-logging.py",
         "scripts/testing/test-aq-workspace.py",
         "scripts/testing/test-aq-worktree-reap.py",
+        "scripts/testing/test-ci-runner-diet.py",
         "scripts/testing/test-rsi-convene-rounds.py",
         "scripts/testing/test-approval-recovery.py",
         "scripts/testing/test-approval-runbook-engine.py",
@@ -1117,8 +1133,6 @@
         "scripts/testing/test-aq-delegate-lanes.py",
         "scripts/ai/aq-delegate",
         "scripts/ai/aq-collab-round",
-        "scripts/testing/test-aq-agent-panel.py",
-        "scripts/testing/test-aq-live-oracle-and-yield.py",
         "scripts/testing/test-aq-research-v2.py",
         "scripts/testing/test-aq-topbar-tray.py",
         "scripts/ai/aq-race",
@@ -1128,6 +1142,7 @@
         "scripts/ai/lib/tape_recorder.py",
         "scripts/testing/test-golden-patterns.py",
         "scripts/testing/test-kernel-containment-and-cred-radar.py",
+        "scripts/testing/test-keyring-single-owner.py",
         "scripts/testing/test-lora-and-sweep.py",
         "scripts/testing/test-mutate-gate.py",
         "scripts/testing/test-property-invariants.py",
@@ -1160,6 +1175,7 @@
         "scripts/testing/test-ouros-grade-m4.py",
         "scripts/ai/ouros-frontier-triage",
         "config/frontier-claim-cards.json",
+        "config/frontier-topic-taxonomy.json",
         "scripts/testing/test-ouros-frontier-triage.py",
         "scripts/testing/test-dashboard-grade-route.py",
         "scripts/testing/test-release-sterility.py",
@@ -1168,7 +1184,45 @@
         "scripts/system/ouros-release-attest",
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
-        "scripts/testing/test-copilot-sota-config.py"
+        "scripts/governance/ouros-state-verify",
+        "scripts/testing/test-ouros-state-verify.py",
+        "scripts/ai/ouros-conformal-gate",
+        "scripts/testing/test-ouros-conformal-gate.py",
+        "formal/ouros-authority/Authority.lean",
+        "scripts/governance/ouros-authority-prove",
+        "scripts/testing/test-ouros-authority-prove.py",
+        "nix/modules/core/base.nix",
+        ".github/workflows/**",
+        "scripts/security/ouros-sanitize",
+        "scripts/testing/test-ouros-sanitize.py",
+        "scripts/ai/ouros-slice-preflight",
+        "scripts/testing/test-ouros-slice-preflight.py",
+        "scripts/governance/ouros-preflight",
+        "scripts/testing/test-ouros-preflight.py",
+        "scripts/testing/test-ouros-holdout-verify.py",
+        "scripts/governance/tier0.d/check-doc-drift.sh",
+        "scripts/testing/test-check-doc-drift.py",
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-ouros-s1-lint.py",
+        "scripts/ai/ouros-s1-lint",
+        "scripts/security/ouros-model-verify",
+        "config/model-trust-policy.json",
+        "scripts/testing/test-security-fixes-overlay-cache-safe.py",
+        "scripts/ai/ouros-recovery-owner",
+        "scripts/testing/test-aq-pivot-brief.py",
+        "scripts/testing/test-disproved-ledger.py",
+        "scripts/testing/test-hud-benign-filter.py",
+        "scripts/testing/test-no-hardcoded-repo-path.py",
+        "scripts/testing/test-aq-model-adopt-weight-gate.py",
+        "scripts/testing/test-recovery-owner.py",
+        "scripts/testing/test-ouros-model-verify.py",
+        ".github/workflows/gitleaks.yml",
+        ".github/workflows/codeql.yml",
+        "scripts/testing/test-codeql-workflow.py",
+        "scripts/testing/test-phase0-obs-fixes.py",
+        "scripts/testing/test-mcp-integrity-declarative.py",
+        "scripts/testing/check-mcp-integrity.sh",
+        "scripts/testing/test-health-spider-deep-crawl.py"
       ],
       "needs": [
         "python3",
@@ -1177,7 +1231,12 @@
       ],
       "ci_workflow": ".github/workflows/test.yml#syntax",
       "tests": [
+        "scripts/testing/test-ci-merge-queue-hardening.py",
+        "scripts/testing/test-codex-review-prompt-lint.py",
+        "scripts/testing/test-gemini-review-lint.py",
+        "scripts/testing/test-supply-chain-hardening.py",
         "scripts/testing/test-aq-help-center-sota.py",
+        "scripts/testing/test-ouros-checkpoint.py",
         "scripts/testing/test-aq-threat-attrib.py",
         "scripts/testing/test-no-tmpfs-guard.py",
         "scripts/testing/test-sterility-leak-guard.py",
@@ -1221,6 +1280,7 @@
         "scripts/testing/test-aq-evidence-collector.py",
         "scripts/testing/test-aq-gap-import.py",
         "scripts/testing/test-aq-greenlight.py",
+        "scripts/testing/test-ux-design-tokens.py",
         "scripts/testing/test-aq-help-center.py",
         "scripts/testing/test-aq-hook-session-start.py",
         "scripts/testing/test-aq-index-knowledge-graph.py",
@@ -1253,6 +1313,7 @@
         "scripts/testing/test-aq-report-editor-state-budgets.py",
         "scripts/testing/test-aq-report-effectiveness-scorecard.py",
         "scripts/testing/test-aq-report-llama-benchmarks.py",
+        "scripts/testing/test-llama-curl-apparmor.py",
         "scripts/testing/test-aq-report-prompt-cache-fallback.py",
         "scripts/testing/test-aq-report-prompt-registry-fallback.py",
         "scripts/testing/test-aq-report-ragas-panel.py",
@@ -1281,6 +1342,7 @@
         "scripts/testing/test-aq-usage-logging.py",
         "scripts/testing/test-aq-workspace.py",
         "scripts/testing/test-aq-worktree-reap.py",
+        "scripts/testing/test-ci-runner-diet.py",
         "scripts/testing/test-auto-session-start.py",
         "scripts/testing/test-checkout-dirt-alert.py",
         "scripts/testing/test-ctx-freshness-single-flight.sh",
@@ -1299,6 +1361,7 @@
         "scripts/testing/test-aq-replay-run.py",
         "scripts/testing/test-golden-patterns.py",
         "scripts/testing/test-kernel-containment-and-cred-radar.py",
+        "scripts/testing/test-keyring-single-owner.py",
         "scripts/testing/test-lora-and-sweep.py",
         "scripts/testing/test-mutate-gate.py",
         "scripts/testing/test-property-invariants.py",
@@ -1316,7 +1379,30 @@
         "scripts/testing/test-release-sterility.py",
         "scripts/testing/test-ouros-utcp.py",
         "scripts/testing/test-ouros-release-attest.py",
-        "scripts/testing/test-copilot-sota-config.py"
+        "scripts/testing/test-copilot-sota-config.py",
+        "scripts/testing/test-ouros-state-verify.py",
+        "scripts/testing/test-ouros-conformal-gate.py",
+        "scripts/testing/test-ouros-authority-prove.py",
+        "scripts/testing/test-ouros-sanitize.py",
+        "scripts/testing/test-ouros-slice-preflight.py",
+        "scripts/testing/test-ouros-preflight.py",
+        "scripts/testing/test-ouros-holdout-verify.py",
+        "scripts/testing/test-check-doc-drift.py",
+        "scripts/testing/test-ouros-boot-verify.py",
+        "scripts/testing/test-ouros-s1-lint.py",
+        "scripts/testing/test-security-fixes-overlay-cache-safe.py",
+        "scripts/testing/test-recovery-owner.py",
+        "scripts/testing/test-aq-pivot-brief.py",
+        "scripts/testing/test-disproved-ledger.py",
+        "scripts/testing/test-hud-benign-filter.py",
+        "scripts/testing/test-no-hardcoded-repo-path.py",
+        "scripts/testing/test-aq-model-adopt-weight-gate.py",
+        "scripts/testing/test-ouros-model-verify.py",
+        "scripts/testing/test-codeql-workflow.py",
+        "scripts/testing/test-phase0-obs-fixes.py",
+        "scripts/testing/test-mcp-integrity-declarative.py",
+        "scripts/testing/test-health-spider-deep-crawl.py",
+        "scripts/testing/test-user-guide-ouros-cli-parity.py"
       ]
     },
     {
@@ -1383,7 +1469,8 @@
         "scripts/testing/test-capability-lease-gate.py",
         "scripts/testing/test-capability-lease-issuance.py",
         "scripts/testing/test-capability-lease.py",
-        "scripts/testing/test-capability-outcome-resolver.py"
+        "scripts/testing/test-capability-outcome-resolver.py",
+        "scripts/testing/test-lease-enforce-probe.py"
       ],
       "needs": [
         "python3",
@@ -1403,7 +1490,8 @@
         "scripts/testing/test-capability-lease-gate.py",
         "scripts/testing/test-capability-lease-issuance.py",
         "scripts/testing/test-capability-lease.py",
-        "scripts/testing/test-capability-outcome-resolver.py"
+        "scripts/testing/test-capability-outcome-resolver.py",
+        "scripts/testing/test-lease-enforce-probe.py"
       ]
     },
     {
@@ -1484,6 +1572,7 @@
         "scripts/testing/test-dashboard-graph-visualization.py",
         "scripts/testing/test-dashboard-insights-report-cache.py",
         "scripts/testing/test-dashboard-layered-health-precedence.py",
+        "scripts/testing/test-dashboard-warmup-cache.py",
         "scripts/testing/test-dashboard-loop-status-fallback.py",
         "scripts/testing/test-dashboard-netwatch-ui.py",
         "scripts/testing/test-dashboard-no-false-values.py",
@@ -1498,7 +1587,8 @@
         "scripts/testing/test-dashboard-sota-cards.py",
         "scripts/testing/test-dashboard-testing-execution.py",
         "scripts/testing/test-dashboard-workflow-graphs.py",
-        "scripts/testing/test-dashboard-netwatch-api.py"
+        "scripts/testing/test-dashboard-netwatch-api.py",
+        "scripts/testing/test-dashboard-models-prism-import.py"
       ],
       "needs": [
         "python3",
@@ -1522,6 +1612,7 @@
         "scripts/testing/test-dashboard-graph-visualization.py",
         "scripts/testing/test-dashboard-insights-report-cache.py",
         "scripts/testing/test-dashboard-layered-health-precedence.py",
+        "scripts/testing/test-dashboard-warmup-cache.py",
         "scripts/testing/test-dashboard-loop-status-fallback.py",
         "scripts/testing/test-dashboard-netwatch-ui.py",
         "scripts/testing/test-dashboard-no-false-values.py",
@@ -1536,7 +1627,8 @@
         "scripts/testing/test-dashboard-sota-cards.py",
         "scripts/testing/test-dashboard-testing-execution.py",
         "scripts/testing/test-dashboard-workflow-graphs.py",
-        "scripts/testing/test-dashboard-netwatch-api.py"
+        "scripts/testing/test-dashboard-netwatch-api.py",
+        "scripts/testing/test-dashboard-models-prism-import.py"
       ]
     },
     {
@@ -1709,6 +1801,7 @@
         "scripts/testing/test-local-inference-l2a.py",
         "scripts/testing/test-local-inference-l2b.py",
         "scripts/testing/test-local-inference-l3-p0.py",
+        "scripts/testing/test-local-inference-throughput.py",
         "scripts/testing/test-local-model-promotion-contract.py",
         "scripts/testing/test-local-orchestrator-frontdoor.sh",
         "scripts/testing/test-local-shell-sandbox.py",
@@ -1740,6 +1833,7 @@
         "scripts/testing/test-local-inference-l2a.py",
         "scripts/testing/test-local-inference-l2b.py",
         "scripts/testing/test-local-inference-l3-p0.py",
+        "scripts/testing/test-local-inference-throughput.py",
         "scripts/testing/test-local-model-promotion-contract.py",
         "scripts/testing/test-local-orchestrator-frontdoor.sh",
         "scripts/testing/test-local-shell-sandbox.py",
@@ -1832,6 +1926,7 @@
         "scripts/testing/test-auto-assign.py",
         "scripts/testing/test-auto-deployer-error-threshold.py",
         "scripts/testing/test-auto-deployer-strategy-stages.py",
+        "scripts/testing/test-auto-tool-select-skill-routes.py",
         "scripts/testing/test-auto-update-observability.py",
         "scripts/testing/test-autonomy-tiers-opa.py",
         "scripts/testing/test-backend-selection-caching.py",
@@ -1978,6 +2073,7 @@
         "scripts/testing/test-auto-assign.py",
         "scripts/testing/test-auto-deployer-error-threshold.py",
         "scripts/testing/test-auto-deployer-strategy-stages.py",
+        "scripts/testing/test-auto-tool-select-skill-routes.py",
         "scripts/testing/test-auto-update-observability.py",
         "scripts/testing/test-autonomy-tiers-opa.py",
         "scripts/testing/test-backend-selection-caching.py",
@@ -2321,6 +2417,7 @@
         "scripts/testing/test-model-budget.py",
         "scripts/testing/test-model-optimization-advanced-runtime.py",
         "scripts/testing/test-model-optimization-implementation.py",
+        "scripts/testing/test-model-optimization-mcp-tools.py",
         "scripts/testing/test-model-probe-freshness.py",
         "scripts/testing/test-model-safety-packaging.py",
         "scripts/testing/test-model-symlink-verification.sh",
@@ -2408,6 +2505,7 @@
         "scripts/testing/test-model-budget.py",
         "scripts/testing/test-model-optimization-advanced-runtime.py",
         "scripts/testing/test-model-optimization-implementation.py",
+        "scripts/testing/test-model-optimization-mcp-tools.py",
         "scripts/testing/test-model-probe-freshness.py",
         "scripts/testing/test-model-safety-packaging.py",
         "scripts/testing/test-model-symlink-verification.sh",
@@ -2504,6 +2602,7 @@
         "scripts/testing/test-prompt-eval-transport-guard.py",
         "scripts/testing/test-provider-projection.py",
         "scripts/testing/test-prsi-budget-reservation.py",
+        "scripts/testing/test-prsi-dispatch-path-unit.py",
         "scripts/testing/test-prsi-queue-fail-closed.py",
         "scripts/testing/test-prsi-queue-path-ssot.py",
         "scripts/testing/test-prsi-queue-single-writer.py",
@@ -2682,6 +2781,7 @@
         "scripts/testing/test-prompt-eval-transport-guard.py",
         "scripts/testing/test-provider-projection.py",
         "scripts/testing/test-prsi-budget-reservation.py",
+        "scripts/testing/test-prsi-dispatch-path-unit.py",
         "scripts/testing/test-prsi-queue-fail-closed.py",
         "scripts/testing/test-prsi-queue-path-ssot.py",
         "scripts/testing/test-prsi-queue-single-writer.py",
@@ -2774,7 +2874,8 @@
         "scripts/testing/test-wave3-async-health-and-traffic.py",
         "scripts/testing/test-ouros-welcome-wizard.py",
         "scripts/testing/test-dashboard-starter-mode.py",
-        "scripts/testing/test-ouros-project-starters.py"
+        "scripts/testing/test-ouros-project-starters.py",
+        "scripts/testing/test-live-flush-atomic-receipt.py"
       ]
     },
     {
@@ -2807,6 +2908,7 @@
         "scripts/testing/test-security-audit-ladder.py",
         "scripts/testing/test-security-center-phase0.py",
         "scripts/testing/test-security-center-ui.py",
+        "scripts/testing/test-security-cve-rsi-gate.py",
         "scripts/testing/test-security-nix-closure-scan.py",
         "scripts/testing/test-security-settings-publisher.py",
         "scripts/testing/test-security-settings-route.py",
@@ -2914,7 +3016,8 @@
         "scripts/testing/test-wave4c-security.py",
         "scripts/testing/test-wave4d-frontier.py",
         "scripts/testing/test-waveB1-os-kernel-mem.py",
-        "scripts/testing/test-local-model-perf-and-routing.py"
+        "scripts/testing/test-local-model-perf-and-routing.py",
+        "scripts/testing/test-web-research-lane.py"
       ],
       "needs": [
         "python3",
@@ -2939,6 +3042,7 @@
         "scripts/testing/test-security-audit-ladder.py",
         "scripts/testing/test-security-center-phase0.py",
         "scripts/testing/test-security-center-ui.py",
+        "scripts/testing/test-security-cve-rsi-gate.py",
         "scripts/testing/test-security-nix-closure-scan.py",
         "scripts/testing/test-security-settings-publisher.py",
         "scripts/testing/test-security-settings-route.py",
@@ -3021,6 +3125,7 @@
         "scripts/testing/test-wave4d-frontier.py",
         "scripts/testing/test-waveB1-os-kernel-mem.py",
         "scripts/testing/test-local-model-perf-and-routing.py",
+        "scripts/testing/test-web-research-lane.py",
         "scripts/testing/test-workflow-automation.py",
         "scripts/testing/test-workflow-blueprints.py",
         "scripts/testing/test-workflow-deviation-c1a.py",
@@ -3693,11 +3798,6 @@
       "reason": "fails on main (rc=1): AssertionError, tracked in backlog"
     },
     {
-      "script": "scripts/testing/test-auto-tool-select-skill-routes.py",
-      "class": "known-failing",
-      "reason": "fails on main (rc=1): AssertionError: auto-tool-select routes should expose /skills/list, tracked in backlog"
-    },
-    {
       "script": "scripts/testing/test-autonomous-capability-discovery.sh",
       "class": "live-service",
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: Hybrid capability-discovery probe failed (HTTP 000)"
@@ -3928,11 +4028,6 @@
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: FAILED (failures=4)"
     },
     {
-      "script": "scripts/testing/test-local-inference-throughput.py",
-      "class": "unstable",
-      "reason": "unstable: passed in the sandboxed run but failed/timed out in a later run (plain=(1, 2), serial=(0, 1)); host-dependent or load-sensitive, tracked in backlog"
-    },
-    {
       "script": "scripts/testing/test-local-subprocess-discipline-smoke.py",
       "class": "live-service",
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: Exception: [Errno 111] Connection refused"
@@ -3941,11 +4036,6 @@
       "script": "scripts/testing/test-model-catalog-freshness.py",
       "class": "sandbox-env",
       "reason": "host-only: asserts the active llama.cpp model file (profile model_path under /var/lib) exists; a CI runner has no local model weights"
-    },
-    {
-      "script": "scripts/testing/test-model-optimization-mcp-tools.py",
-      "class": "known-failing",
-      "reason": "fails on main (rc=1): AssertionError: MCP handlers should expose capture_training_example, tracked in backlog"
     },
     {
       "script": "scripts/testing/test-model-optimization-runtime-integration.py",
@@ -4012,11 +4102,6 @@
       "reason": "fails on main (rc=1): AssertionError: parity plan missing PA-2, tracked in backlog"
     },
     {
-      "script": "scripts/testing/test-security-cve-rsi-gate.py",
-      "class": "known-failing",
-      "reason": "fails on main (rc=1): FAILED (failures=1), tracked in backlog"
-    },
-    {
       "script": "scripts/testing/test-switchboard-continue-context-window.sh",
       "class": "live-service",
       "reason": "host-only: needs a live local service (switchboard/dashboard/coordinator/AIDB); last output: [FAIL] switchboard /health unreachable at http://127.0.0.1:8085"
@@ -4035,11 +4120,6 @@
       "script": "scripts/testing/test-vector-similarity-search-perf.py",
       "class": "unstable",
       "reason": "unstable: passed in the sandboxed run but failed/timed out in a later run (plain=(124, 867), serial=(0, 57)); host-dependent or load-sensitive, tracked in backlog"
-    },
-    {
-      "script": "scripts/testing/test-web-research-lane.py",
-      "class": "unstable",
-      "reason": "flaky under the parallel group runner: 'same-host pacing delay should be applied once' (passes standalone)"
     },
     {
       "script": "scripts/testing/test-workflow-deviation-broker.py",

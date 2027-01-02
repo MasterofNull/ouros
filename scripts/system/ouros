@@ -2,10 +2,10 @@
 set -euo pipefail
 
 groups=(
-  "Start & Learn: setup init host-init doctor vet credits"
-  "Build & AI: acquire workspace bench hints research tracker brief frontier-triage"
+  "Start & Learn: setup init host-init doctor vet credits sanitize"
+  "Build & AI: checkpoint recovery-owner conformal-gate acquire workspace bench hints research tracker brief frontier-triage"
   "System & Hardware: update maint firmware power dns menu spinner"
-  "Security & Ops: qa grade utcp-export release-attest redteam sandbox guard autonomy"
+  "Security & Ops: state-verify qa grade utcp-export release-attest redteam sandbox guard autonomy authority-prove"
 )
 
 case "${1-}" in
@@ -26,6 +26,16 @@ esac
 cmd=$1
 shift
 case "$cmd" in
+  sanitize)
+    if command -v ouros-sanitize >/dev/null; then
+      exec ouros-sanitize "$@"
+    fi
+    exec "$(dirname "$0")/../security/ouros-sanitize" "$@" ;;
+  recovery-owner)
+    if command -v ouros-recovery-owner >/dev/null; then
+      exec ouros-recovery-owner "$@"
+    fi
+    exec "$(dirname "$0")/../ai/ouros-recovery-owner" "$@" ;;
   frontier-triage)
     if command -v ouros-frontier-triage >/dev/null; then
       exec ouros-frontier-triage "$@"

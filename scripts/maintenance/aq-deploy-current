@@ -208,6 +208,13 @@ for key in ("MCP_SERVER_DIR", "MCP_INTEGRITY_BASELINE"):
 ')
   if [[ ${#mcp_paths[@]} -ne 2 || -z "${mcp_paths[0]:-}" || -z "${mcp_paths[1]:-}" ]]; then
     echo "$TAG WARN: MCP integrity unit/environment absent; skipping baseline reseed."
+  elif [[ "${mcp_paths[1]}" == /nix/store/* ]]; then
+    if sudo systemctl start ai-mcp-integrity-check.service; then
+      echo "$TAG PASS: Declarative MCP integrity check passed"
+    else
+      echo "$TAG FAIL: Declarative MCP integrity check failed" >&2
+      rc=1
+    fi
   elif sudo env MCP_SERVER_DIR="${mcp_paths[0]}" MCP_INTEGRITY_BASELINE="${mcp_paths[1]}" \
       MCP_BASELINE_GIT_REV="$want" bash scripts/security/update-mcp-integrity-baseline.sh && \
       sudo systemctl start ai-mcp-integrity-check.service; then

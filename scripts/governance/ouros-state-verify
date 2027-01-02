@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Explore the finite lease and boot verification models."""
+import argparse
+import json
+from collections import deque
+from collections.abc import Iterator
+
+AGENTS = "abc"
+FAILED = "failed_rollback_required"
+
+
+def lease(state: str, bug: str) -> Iterator[tuple[str, str, bool]]:
+    holders = "" if state == "expired" else state
+    for agent in AGENTS:
+        acquired = holders
+        if not holders or (bug == "mutual_exclusion" and agent not in holders):
+            acquired += agent
+        yield f"acquire({agent})", acquired, len(acquired) <= 1 and (
+            state != "expired" or acquired == agent
+        )
+        renewed = state
+        yield f"renew({agent})", renewed, agent in holders or renewed == state
+        released = "expired" if agent == state else state
+        yield f"release({agent})", released, agent in holders or released == state
+    yield "tick_expire()", "expired", True
+
+
+def boot(state: str, bug: str) -> Iterator[tuple[str, str, bool]]:
+    if state == "pending":
+        yield "start", "probing", True
+    elif state == "probing":
+        yield "failed_units == 0", "healthy", True
+        result = "healthy" if bug == "fail_open" else FAILED
+        yield "failed_units > 0", result, result == FAILED
+
+
+def explore(initial: str, bug: str) -> dict[str, object]:
+    queue = deque([(initial, [initial])])
+    seen = {initial}
+    transitions = 0
+    traces: list[list[str]] = []
+    while queue:
+        state, path = queue.popleft()
+        edges = lease(state, bug) if initial == "expired" else boot(state, bug)
+        for action, target, valid in edges:
+            transitions += 1
+            trace = [*path, action, target]
+            if not valid:
+                traces.append(trace)
+            elif target not in seen:
+                seen.add(target)
+                queue.append((target, trace))
+    report: dict[str, object] = {
+        "states_explored": len(seen),
+        "transitions": transitions,
+        "violations": len(traces),
+    }
+    if traces:
+        report["counterexample"] = traces[0]
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--inject-bug", choices=["mutual_exclusion", "fail_open"], default="")
+    args = parser.parse_args()
+    models = {
+        "task_lease": explore("expired", args.inject_bug),
+        "boot_verify": explore("pending", args.inject_bug),
+    }
+    failed = any(model["violations"] for model in models.values())
+    status = "fail" if failed else "pass"
+    if args.json:
+        print(json.dumps({"status": status, "models": models}))
+    else:
+        print(status)
+        for name, model in models.items():
+            print(name, model)
+    return 2 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

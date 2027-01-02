@@ -47,7 +47,7 @@ class TestMaintenanceProbe(unittest.TestCase):
             module.parent.mkdir(parents=True)
             module.write_text(NIX_MODULE_PATH.read_text())
             label = "ai-maintenance-brief offline JSON and systemd declarations"
-            with patch.object(subprocess, "check_output", wraps=subprocess.check_output) as run:
+            with patch.object(subprocess, "run", wraps=subprocess.run) as run:
                 ctx = cast(phase0.RunContext, SimpleNamespace(repo_root=root))
                 results = phase0._check_maintenance_brief(ctx)
             self.assertEqual(run.call_args.args[0], [sys.executable, str(script), "--json", "--offline"])
