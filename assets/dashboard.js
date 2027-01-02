@@ -1466,6 +1466,56 @@ async function loadSystem() {
 }
 
 // ─── ALERT RENDERER ──────────────────────────────────────────────────────────
+function alertCard(item, label, sev, source, cls, href = null) {
+  const key = JSON.stringify([item.id ?? label, source]);
+  const fields = ["label", "val", "sev", "title", "message", "body", "report", "context", "id", "source", "severity",
+    "timestamp", "ts", "created_at", "updated_at", "resolved_at", "resolved_how"];
+  const detail = fields.filter(field => item[field] != null && item[field] !== "")
+    .map(field => {
+      const value = item[field];
+      return field + ": " + (typeof value === "object" ? JSON.stringify(value, null, 2) : value);
+    }).join("\n");
+  return '<div class="deck-alert ' + cls + '" data-alert-key="' + esc(key) + '">' +
+    '<div class="alert-toggle" tabindex="0" role="button" aria-expanded="false">' +
+    '<span class="deck-alert-sev">' + esc(sev) + '</span>' +
+    '<span class="deck-alert-msg">' + esc(label) + '</span>' +
+    '<span class="deck-alert-meta">' + esc(source) + '</span></div>' +
+    '<div class="alert-detail" hidden>' + esc(detail || [label, sev, source].join("\n")) +
+    (href ? '<br><a href="' + esc(href) + '" target="_blank" rel="noopener">View report</a>' : '') +
+    '</div></div>';
+}
+
+function renderAlertCards(container, html) {
+  const previous = [...container.querySelectorAll("[data-alert-key]")];
+  const expanded = new Set(previous.filter(card => !card.lastElementChild.hidden)
+    .map(card => card.dataset.alertKey));
+  const focused = previous.find(card => card.contains(document.activeElement));
+  const linkFocused = document.activeElement?.tagName === "A";
+  container.innerHTML = html;
+  for (const card of container.querySelectorAll("[data-alert-key]")) {
+    const button = card.firstElementChild;
+    const detail = card.lastElementChild;
+    function setExpanded(open) {
+      button.setAttribute("aria-expanded", String(open));
+      detail.hidden = !open;
+    }
+    setExpanded(expanded.has(card.dataset.alertKey));
+    card.onclick = event => {
+      if (!event.target.closest("a") && !window.getSelection()?.toString()) setExpanded(detail.hidden);
+    };
+    button.onkeydown = event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (!event.repeat) setExpanded(detail.hidden);
+      }
+    };
+    if (focused?.dataset.alertKey === card.dataset.alertKey) {
+      const target = linkFocused ? detail.querySelector("a") : button;
+      (target || button).focus({ preventScroll: true });
+    }
+  }
+}
+
 function _renderOverviewAlertBar() {
   const el = document.getElementById("alertItems");
   if (!el) return;
@@ -1478,7 +1528,8 @@ function _renderOverviewAlertBar() {
     return {
       cls,
       sev: sev === "critical" ? "CRIT" : "ATTN",
-      label: (a.title || "Pending alert").slice(0, 48),
+      item: a,
+      label: a.title || a.message || "Pending alert",
       val: a.source || "queue",
       href: a.id && !String(a.id).startsWith("mirror-") ? `/api/alerts/${encodeURIComponent(a.id)}/view` : null,
     };
@@ -1488,6 +1539,7 @@ function _renderOverviewAlertBar() {
     combined.push({
       cls: attnData.oldest_severity === "critical" ? "err" : "warn",
       sev: "ATTN",
+      item: { severity: attnData.oldest_severity, title: attnData.oldest_title },
       label: attnData.oldest_title || `${attnData.pending} pending alert(s)`,
       val: `${attnData.pending} pending`,
       href: null,
@@ -1498,17 +1550,9 @@ function _renderOverviewAlertBar() {
       '<span style="color:var(--fg3);font-size:.6rem">Nominal</span>';
     return;
   }
-  el.innerHTML = combined
-    .map((a) => {
-      const inner = `<span class="deck-alert-sev" style="color:${a.cls === "err" ? "var(--red)" : "var(--yel)"
-        }">${esc(a.sev)}</span>
-      <span class="deck-alert-msg">${esc(a.label)}</span>
-      <span class="deck-alert-meta">${esc(a.val)}</span>`;
-      return a.href
-        ? `<a class="deck-alert ${a.cls}" href="${esc(a.href)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">${inner}</a>`
-        : `<div class="deck-alert ${a.cls}">${inner}</div>`;
-    })
-    .join("");
+  renderAlertCards(el, combined.map(a =>
+    alertCard(a.item || a, a.label, a.sev, a.val, a.cls, a.href)
+  ).join(""));
 }
 
 function renderAlerts({ cpuPct, gpuPct, memPct, dskPct, tempRaw, cb = {} }) {
@@ -1554,14 +1598,16 @@ function renderAlerts({ cpuPct, gpuPct, memPct, dskPct, tempRaw, cb = {} }) {
         alerts.push({
           cls: "err",
           sev: "CB",
-          label: `${src.slice(0, 4)}:${name}`,
+          label: `${src}:${name}`,
+          item: { ...info, title: name, source: src, severity: "CB", message: info.state },
           val: "OPEN",
         });
       } else if (info.state === "half_open") {
         alerts.push({
           cls: "warn",
           sev: "CB",
-          label: `${src.slice(0, 4)}:${name}`,
+          label: `${src}:${name}`,
+          item: { ...info, title: name, source: src, severity: "CB", message: info.state },
           val: "RECOV",
         });
       }
@@ -1935,15 +1981,14 @@ async function loadAlerts() {
       const items = Array.isArray(d.alerts) ? d.alerts.slice(0, 4) : [];
       if (items.length > 0) {
         for (const item of items) {
-          const title = esc((item.title || "Pending alert").slice(0, 56));
-          const sev = esc(item.severity || "medium");
-          const link = item.id && !String(item.id).startsWith("mirror-")
-            ? `<a href="/api/alerts/${encodeURIComponent(item.id)}/view" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none">${title}</a>`
-            : title;
-          rows.push(fwRow(sev.toUpperCase(), link, sev === "critical" ? "err" : "warn"));
+          const sev = item.severity || "medium";
+          const href = item.id && !String(item.id).startsWith("mirror-")
+            ? `/api/alerts/${encodeURIComponent(item.id)}/view` : null;
+          rows.push(alertCard(item, item.title || item.message || "Pending alert",
+            sev.toUpperCase(), item.source || "queue", sev === "critical" ? "err" : "warn", href));
         }
       } else if (d.oldest_title) {
-        rows.push(fwRow("Alert", esc(d.oldest_title.slice(0, 60)), "info"));
+        rows.push(alertCard({ title: d.oldest_title }, d.oldest_title, "ATTN", "queue", "warn"));
       }
       if (d.oldest_age_s != null) {
         const age =
@@ -1959,7 +2004,7 @@ async function loadAlerts() {
           `<div style="margin-top:.4rem;font-size:.55rem;color:var(--fg3)">Run: <code>aq-alerts</code></div>`
         );
       }
-      details.innerHTML = rows.join("");
+      renderAlertCards(details, rows.join(""));
     }
   } catch (err) {
     const badge = document.getElementById("alertsBadge");
@@ -8155,7 +8200,7 @@ async function loadHealthAlerts() {
     badge.className = `card-badge badge-${crit > 0 ? "err" : warn > 0 ? "warn" : "ok"
       }`;
   }
-  el.innerHTML =
+  renderAlertCards(el,
     s.total === 0
       ? fwRow("Status", "No active alerts", "ok")
       : [
@@ -8171,13 +8216,9 @@ async function loadHealthAlerts() {
               : a.severity === "warning"
                 ? "warn"
                 : "info";
-          return fwRow(
-            `[${a.severity || "--"}] ${(a.message || "--").slice(0, 34)}`,
-            a.source || "--",
-            col
-          );
+          return alertCard(a, a.message || a.title || "--", a.severity || "--", a.source || "--", col);
         }),
-      ].join("");
+      ].join(""));
 }
 
 async function loadHintsEffectiveness() {
