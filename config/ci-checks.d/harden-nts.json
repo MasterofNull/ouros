@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": ["scripts/testing/test-hardening-baseline-nix.py"],
+      "paths": [
+        "scripts/testing/test-hardening-baseline-nix.py",
+        "nix/modules/security/hardening-baseline.nix",
+        "nix/modules/security/default.nix"
+      ]
+    }
+  }
+}
