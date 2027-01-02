@@ -28,32 +28,39 @@ def redact_url(match):
     return match[0]
 
 
-def pem_marker(text, prefix, cursor):
-    suffix = "PRIVATE KEY-----"
-    while (start := text.find(prefix, cursor)) >= 0:
-        header = start + len(prefix)
-        end = header
-        while end < len(text) and text[end] in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-":
-            end += 1
-        marker = text.find(suffix, header, end)
-        if marker >= 0:
-            # Repeated prefixes can share one run of header characters.
-            return text.rfind(prefix, start, marker), marker + len(suffix)
-        cursor = end
-    return None
-
-
 def redact_pem(text):
     parts = []
     cursor = 0
-    while (begin := pem_marker(text, "-----BEGIN ", cursor)):
-        parts.extend((text[cursor:begin[0]], MARK))
-        footer = pem_marker(text, "-----END ", begin[1])
-        cursor = footer[1] if footer else len(text)
+    for match in re.finditer(r"-----BEGIN ([^\r\n]*)", text):
+        if match.start() < cursor:
+            continue
+        offset = match.start()
+        for header in match[1].split("-----BEGIN "):
+            key = header.find("PRIVATE KEY")
+            end = header.find("-----", key + 11) if key >= 0 else -1
+            if end >= 0:
+                break
+            offset += len(header) + len("-----BEGIN ")
+        else:
+            continue
+        parts.extend((text[cursor:offset], MARK))
+        footer = "-----END " + header[:end] + "-----"
+        end = text.find(footer, offset + len("-----BEGIN ") + end + 5)
+        cursor = end + len(footer) if end >= 0 else len(text)
     return "".join(parts) + text[cursor:]
 
 
-def scan_value(value, depth, quote):
+def ambiguous(value, following, indent):
+    value = value.strip()
+    if (not value or value.startswith("#") or "<<" in value or value.endswith("\\")
+            or re.match(r"(?:[!&]\S+\s+)*[|>]", value)):
+        return True
+    if following is None:
+        return False
+    if len(following) - len(following.lstrip()) > indent:
+        return True
+    stack = []
+    quote = None
     escaped = False
     for index, char in enumerate(value):
         if escaped:
@@ -63,45 +70,26 @@ def scan_value(value, depth, quote):
         elif quote:
             if char == quote:
                 quote = None
-        elif char in "'\"":
+        elif char in "'\"" and (not index or not value[index-1].isalnum()):
             quote = char
-        elif char == "#" and (not index or value[index - 1].isspace()):
-            break
-        elif char in "[{":
-            depth += 1
-        elif char in "]}" and depth:
-            depth -= 1
-    return depth, quote, escaped
+        elif char in "([{":
+            stack.append(char)
+        elif char in ")]}" and stack and "([{".index(stack[-1]) == ")]}".index(char):
+            stack.pop()
+    return bool(stack or quote)
 
 
 def scrub(text):
     text = redact_pem(text)
     text = TOKEN.sub(MARK, URL.sub(redact_url, text) if "://" in text else text)
-    output = []
-    block = pending = quote = None
-    depth = 0
-    continued = False
-    for line in text.splitlines(keepends=True):
+    lines = text.splitlines(keepends=True)
+    following = None
+    for index in reversed(range(len(lines))):
+        line = lines[index]
         body = line.rstrip("\r\n")
         indent = len(body) - len(body.lstrip())
-        if depth or quote or continued:
-            depth, quote, continued = scan_value(body, depth, quote)
+        if not body.strip():
             continue
-        if block is not None:
-            if not body.strip() or indent > block or (indent == block and re.match(r"-\s", body.lstrip())):
-                continue
-            block = None
-        if pending and body.strip():
-            index, start, key_indent = pending
-            pending = None
-            if body.lstrip().startswith(":"):
-                previous = output[index]
-                output[index:] = [previous[:start] + MARK + previous[len(previous.rstrip("\r\n")):]]
-                value = body.lstrip()[1:]
-                if re.fullmatch(r"\s*(?:[|>][+-]?\d?)?\s*(?:#.*)?", value):
-                    block = key_indent
-                depth, quote, continued = scan_value(value, 0, None)
-                continue
         for match in KEY.finditer(body):
             key, space, operator = match.groups()
             if not SECRET.search(key):
@@ -113,17 +101,17 @@ def scrub(text):
             if start and body[start - 1] in "'\"":
                 start -= 1
             if not operator and not (key.startswith("--") and space):
-                if start < match.start() and body.rstrip().endswith(body[start]) and match.end() == len(body):
-                    pending = len(output), start, indent
-                continue
-            value = body[match.end():]
-            if operator == ":" and re.fullmatch(r"\s*(?:[|>][+-]?\d?)?\s*(?:#.*)?", value):
-                block = indent
-            depth, quote, continued = scan_value(value, 0, None)
-            line = body[:start] + MARK + line[len(body):]
+                if start == match.start() or not following or not following.lstrip().startswith(":"):
+                    continue
+                value = following.lstrip()[1:]
+            else:
+                value = body[match.end():]
+            if (not operator and not key.startswith("--")) or ambiguous(value, following, indent):
+                raise ValueError(f"Ambiguous multiline secret shape on line {index + 1}; redact manually before offloading")
+            lines[index] = body[:start] + MARK + line[len(body):]
             break
-        output.append(line)
-    return "".join(output)
+        following = body
+    return "".join(lines)
 
 
 def git(root, *args):

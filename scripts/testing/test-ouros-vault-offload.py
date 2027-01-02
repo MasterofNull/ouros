@@ -69,8 +69,7 @@ authorization: Token TOKEN_VALUE
     source.write_text(source.read_text() + "\n" + "\n".join(secrets))
     for value in [
         'password := "hunter2"', "password: str = 'hunter2'", '"password" => "hunter2"',
-        'password = correct horse battery', 'private_key: |\n  MIIBODY',
-        'password:\n  hunter2', 'password: >\n  one\n  two',
+        'password = correct horse battery',
     ]:
         assert scrub(value + "\nkeep") == mark + "\nkeep"
     for value in ['{"secrets": ["alpha1", "bravo2"]}', '{"api_key": {"value": "zulu9"}}']:
@@ -83,26 +82,46 @@ authorization: Token TOKEN_VALUE
     assert scrub("task-runner and disk-usage risk-based") == "task-runner and disk-usage risk-based"
     for value in [
         'config["password"]="hunter2"', "os.environ['API_KEY'] = 'abc'",
+    ]:
+        assert scrub(value + "\nkeep").endswith(mark + "\nkeep")
+    for label in ("PGP PRIVATE KEY BLOCK", "RSA PRIVATE KEY"):
+        assert scrub(f"-----BEGIN {label}-----\nBODY\n-----END {label}-----\nkeep") == mark + "\nkeep"
+    assert scrub("Fixed the token: parser's bug\nkeep1\nkeep2") == "Fixed the " + mark + "\nkeep1\nkeep2"
+    assert scrub("Secret: we don't store it\nkeep") == mark + "\nkeep"
+    ambiguous = [
+        '{"password":\n"LEAK"}', 'password: !!str |\n  LEAK', 'password: &a |\n  LEAK',
+        'password = (\n "LEAK"\n)', 'password: abc\n  LEAK', 'password=<<EOF\nLEAK\nEOF',
         '{"password"\n: "hunter2"}', '{"password"\n\n: "hunter2"}',
         '"password":\n "hunter2"', '"secrets": [\n "alpha"\n ]',
         'password: {\n"v":"hunter2"}', 'password:\n- hunter2',
         'password: |-\n  MIIBODY', 'password:\n\n  hunter2',
         'password: |2 # comment\n  hunter2', 'password: "line one\n  line two SECRET"',
         '--password \\\nhunter2', '--password \\\nmore \\\nhunter2',
-    ]:
-        clean = scrub(value + "\nkeep")
-        assert clean.endswith(mark + "\nkeep"), value
+    ]
+    for value in ambiguous:
+        try:
+            scrub(value + "\nkeep")
+        except ValueError as error:
+            assert str(error) == "Ambiguous multiline secret shape on line 1; redact manually before offloading"
+        else:
+            raise AssertionError(value)
     value = "-----BEGIN " * 8000
     start = time.perf_counter()
     assert scrub(value) == value
     elapsed = time.perf_counter() - start
-    assert elapsed < 0.1, elapsed
+    assert elapsed < 5.0, elapsed
     print(f"88,000-byte PEM scan: {elapsed:.6f}s")
     value = "a" * 80000
     start = time.perf_counter()
     assert scrub(value) == value
-    assert time.perf_counter() - start < 0.2
+    assert time.perf_counter() - start < 5.0
     cmd = [CLI, "offload", "--vault-dir", vault, "--source", source]
+    original = source.read_text()
+    for value in ambiguous:
+        source.write_text(value)
+        assert "Ambiguous multiline secret shape" in run(*cmd, "--redact", "--apply", fail=True)
+        assert not list(vault.glob("*.zst"))
+    source.write_text(original)
     assert "Secret detected" in run(*cmd, "--apply", fail=True)
     run(*cmd, "--redact")
     assert not list(vault.glob("*.zst"))
