@@ -111,6 +111,47 @@ def plan(
         common_dir = str(repo / ".git")
         argv.extend(["--ro-bind", common_dir, common_dir, "--ro-bind", str(admin), str(admin)])
     argv.extend(["--ro-bind", str(target / ".git"), "/workspace/.git"])
+    # Pin each checkout so renaming its parent cannot replace the marker.
+    pending = [target]
+    remaining = 500_000
+    while pending:
+        directory = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                remaining -= 1
+                if remaining < 0:
+                    raise ValueError("workspace scan limit exceeded")
+                path = Path(entry.path)
+                if entry.name != ".git":
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                    continue
+                if directory == target:
+                    continue
+                destination = Path("/workspace") / directory.relative_to(target)
+                argv.extend(["--ro-bind", str(directory), str(destination),
+                             "--ro-bind", str(path), str(destination / ".git")])
+                if entry.is_dir(follow_symlinks=False):
+                    continue
+                if not entry.is_file(follow_symlinks=False) or entry.stat().st_size > 4096:
+                    raise ValueError("unsafe nested marker")
+                pointer = path.read_text().rstrip("\r\n")
+                if not pointer.startswith("gitdir: ") or "\n" in pointer:
+                    raise ValueError("invalid nested gitdir")
+                gitdir = (directory / pointer[8:]).resolve(strict=True)
+                common = gitdir / "commondir"
+                if common.is_symlink():
+                    raise ValueError("unsafe commondir")
+                roots = [gitdir]
+                if common.exists():
+                    if not common.is_file() or common.stat().st_size > 4096:
+                        raise ValueError("invalid commondir")
+                    roots.append((gitdir / common.read_text().rstrip("\r\n")).resolve(strict=True))
+                for root in roots:
+                    if not root.is_dir() or not root.is_relative_to(target):
+                        raise ValueError("external nested metadata")
+                    argv.extend(["--ro-bind", str(root),
+                                 str(Path("/workspace") / root.relative_to(target))])
     for key in ("HYBRID_URL", "OUROS_NATS_URL"):
         value = os.getenv(key)
         if value:

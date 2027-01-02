@@ -78,6 +78,12 @@ class Dispatch(unittest.TestCase):
                     self.invoke("plan", "--project", "repo-a", "--task-id", "job", *extra).stdout
                 )
                 overlays = []
+                if not extra:
+                    overlays.extend([
+                        (linked, "/workspace/linked"),
+                        (linked / ".git", "/workspace/linked/.git"),
+                        (admin, "/workspace/.git/worktrees/linked"),
+                    ])
                 if extra:
                     overlays.extend((path, str(path)) for path in (repo / ".git", admin))
                 overlays.append(((linked if extra else repo) / ".git", "/workspace/.git"))
@@ -113,6 +119,10 @@ def blocked(expected, operation, *args):
 git = "/workspace/.git"
 if sys.argv[1] == "main":
     blocked(errno.EBUSY, os.rename, git, git + "old")
+    nested = "/workspace/linked"
+    blocked(errno.EROFS, os.open, nested + "/.git", os.O_WRONLY)
+    blocked(errno.EBUSY, os.rename, nested, nested + "old")
+    blocked(errno.EROFS, os.open, git + "/worktrees/linked/HEAD", os.O_WRONLY)
     destination = git + "/commondir"
 else:
     blocked(errno.EROFS, os.open, git, os.O_WRONLY)
