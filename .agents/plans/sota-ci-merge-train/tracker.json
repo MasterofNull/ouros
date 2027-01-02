@@ -1,0 +1,117 @@
+{
+  "plan": {
+    "id": "sota-ci-merge-train",
+    "title": "CI and merge train",
+    "prd_ref": "docs/harness-first/evidence/2027-01-01-pm-tracker-sync-1.md",
+    "owner": "hyperd",
+    "goal": "CI and merge train",
+    "success_criteria": [
+      "Both runners discover the same checks",
+      "Verify concurrency on all three events and one ShellCheck workflow",
+      "Both checks flag the same formatting errors",
+      "Verify at most three queued PRs and cleanup of stale runs",
+      "Required contexts pass on filtered PRs and mixed changes run heavy jobs",
+      "Verify dispositions against the open PR inventory"
+    ]
+  },
+  "phases": [
+    {
+      "id": "phase-1-delivery",
+      "name": "CI and merge train",
+      "goal": "CI and merge train",
+      "order": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "CI-DROPIN-TESTS-1",
+      "name": "Shared test discovery",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Load config/ci-checks.d/*.json in CI and run-test-group.py",
+      "validation_goal": "Both runners discover the same checks",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "CI-DROPIN-TESTS-1"
+        ]
+      }
+    },
+    {
+      "id": "CI-CONSOL-1",
+      "name": "Workflow concurrency",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Archive duplicate shellcheck.yml and enforce concurrency for pull_request, pull_request_target and merge_group",
+      "validation_goal": "Verify concurrency on all three events and one ShellCheck workflow",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "CI-CONSOL-1"
+        ]
+      }
+    },
+    {
+      "id": "CI-LOCAL-PARITY-1",
+      "name": "Nix formatting",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Mirror nix/treefmt.nix in tier0.d/check-nix-format.sh",
+      "validation_goal": "Both checks flag the same formatting errors",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "CI-LOCAL-PARITY-1"
+        ]
+      }
+    },
+    {
+      "id": "CI-MERGE-TRAIN-1",
+      "name": "Merge pacing",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Pace queue admission and clean zombie runs with ouros-merge-train",
+      "validation_goal": "Verify at most three queued PRs and cleanup of stale runs",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "CI-MERGE-TRAIN-1"
+        ]
+      }
+    },
+    {
+      "id": "CI-PATH-FILTER-1",
+      "name": "Path filtering",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Skip heavy Rust and Nix closure jobs for docs or Python only changes",
+      "validation_goal": "Required contexts pass on filtered PRs and mixed changes run heavy jobs",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "CI-PATH-FILTER-1"
+        ]
+      }
+    },
+    {
+      "id": "CI-BACKLOG-DRAIN-1",
+      "name": "Backlog drain",
+      "phase": "phase-1-delivery",
+      "kind": "slice",
+      "goal": "Rebase and drain valid PRs and retire superseded pre-#1200 PRs",
+      "validation_goal": "Verify dispositions against the open PR inventory",
+      "deps": [],
+      "priority": "P1",
+      "detection": {
+        "commit_match": [
+          "CI-BACKLOG-DRAIN-1"
+        ]
+      }
+    }
+  ]
+}

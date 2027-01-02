@@ -42,14 +42,17 @@ The body file holds `## Details` (without a review record), `## What`, `## How`,
 inserts the `### Review record` (and any lane substitution) before `## What`.
 """
 from __future__ import annotations
+
 try:  # aq-usage-hook
-    import importlib.util as _aqu, os as _aqo
+    import importlib.util as _aqu
+    import os as _aqo
     _aqs = _aqu.spec_from_file_location("aq_usage", _aqo.path.join(_aqo.path.dirname(_aqo.path.realpath(__file__)), "lib", "aq_usage.py"))
     _aqm = _aqu.module_from_spec(_aqs); _aqs.loader.exec_module(_aqm); _aqm.record(__file__, __name__)
 except Exception:
-    pass
+    print("aq-land: optional operation failed")
 
 import argparse
+import contextlib
 import datetime
 import fcntl
 import fnmatch
@@ -350,11 +353,11 @@ def say(msg):
 
 def run(cmd, cwd=None, timeout=180, check=True, stage="git", input=None):
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, input=input)
+        r = subprocess.run(cmd, check=False, cwd=cwd, capture_output=True, text=True, timeout=timeout, input=input)
     except subprocess.TimeoutExpired:
-        raise Stop(stage, f"{Path(cmd[0]).name} {' '.join(cmd[1:3])} timed out after {timeout}s")
+        raise Stop(stage, f"{Path(cmd[0]).name} {' '.join(cmd[1:3])} timed out after {timeout}s") from None
     except OSError as e:
-        raise Stop(stage, f"cannot run {cmd[0]}: {e.strerror or e.__class__.__name__}")
+        raise Stop(stage, f"cannot run {cmd[0]}: {e.strerror or e.__class__.__name__}") from None
     if check and r.returncode != 0:
         raise Stop(stage, f"{Path(cmd[0]).name} {' '.join(cmd[1:3])} failed: {(r.stderr or r.stdout).strip()[:200]}")
     return r
@@ -379,7 +382,7 @@ class Land:
         common = self.git("rev-parse", "--path-format=absolute", "--git-common-dir")
         if os.environ.get("AQ_LAND_STATE_DIR"):
             self.state_root = Path(os.environ["AQ_LAND_STATE_DIR"])
-        elif os.environ.get("AQ_ALLOW_VOLATILE_DIR") != "1" and str(Path(common).parent).startswith(("/tmp/", "/var/tmp/", "/dev/shm/")):
+        elif os.environ.get("AQ_ALLOW_VOLATILE_DIR") != "1" and str(Path(common).parent).startswith(tuple(os.sep + name + os.sep for name in ("tmp", "var/tmp", "dev/shm"))):
             raise Stop("preflight", f"repo {Path(common).parent} is under a volatile path (wiped on reboot); move it or set AQ_LAND_STATE_DIR")
         else:
             self.state_root = Path(common).parent / ".agents/delegation/outputs/aq-land"
@@ -467,13 +470,13 @@ class Land:
         try:
             return json.loads(self.gh_poll(deadline, *args) or "null")
         except ValueError:
-            raise Stop("gh", f"gh {' '.join(args[:2])} returned non-JSON")
+            raise Stop("gh", f"gh {' '.join(args[:2])} returned non-JSON") from None
 
     def ghjson(self, *args):
         try:
             return json.loads(self.gh(*args).stdout or "null")
         except ValueError:
-            raise Stop("gh", f"gh {' '.join(args[:2])} returned non-JSON")
+            raise Stop("gh", f"gh {' '.join(args[:2])} returned non-JSON") from None
 
     def find_pr(self):
         rows = self.ghjson("pr", "list", "--head", self.branch, "--state", "all", "--json", "number,state") or []
@@ -581,7 +584,7 @@ class Land:
             rel_decl = str(f.relative_to(self.W))
         except ValueError:
             rel_decl = ""
-        allowed = globs + [EVIDENCE_DIR]
+        allowed = [*globs, EVIDENCE_DIR]
         out = [p for p in paths if p != rel_decl and not any(
             p.startswith(g) if g.endswith("/") else fnmatch.fnmatchcase(p, g) for g in allowed)]
         self.save(owned_paths="declared")
@@ -667,8 +670,15 @@ class Land:
         self.record_failure("tier0", "tier0_failed", head=self.head(), detail=f"exit {r.returncode}", log_path=log_path)
         return Stop("tier0", msg)
 
+    def run_preflight(self, repo):
+        run([str(Path(repo) / "scripts/ai/ouros-slice-preflight"), "--repo", str(repo)],
+            cwd=str(repo), timeout=300, stage="preflight")
+
     def stage_commit(self):
-        if not self.a.commit_msg_file or not self.git("diff", "--cached", "--name-only"):
+        staged = self.git("diff", "--cached", "--name-only")
+        if getattr(getattr(self, "a", None), "preflight", False) is True and staged:
+            self.run_preflight(self.W)
+        if not self.a.commit_msg_file or not staged:
             return False
         r = run([self.tier0, "--pre-commit"], cwd=self.W, timeout=3600, check=False, stage="tier0")
         if r.returncode != 0:
@@ -710,7 +720,8 @@ class Land:
     def gate_committed(self):
         """tier0 --pre-commit gates a staged change; a pre-committed branch has none, so stage its net diff on a
         throwaway worktree at the merge-base and gate that. The branch and the caller's worktree are never touched."""
-        if self.reuse_greenlight():
+        preflight = getattr(getattr(self, "a", None), "preflight", False) is True
+        if not preflight and self.reuse_greenlight():
             return
         base = self.git("merge-base", "refs/remotes/origin/main", "HEAD")
         wt_root = Path(os.environ.get("AQ_LAND_WORKTREE_DIR", Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent / ".agents/delegation/worktrees"))
@@ -722,6 +733,10 @@ class Land:
             a = run(["git", "-C", str(wt), "apply", "--index", "--binary", "-"], input=diff, check=False, stage="tier0", timeout=300)
             if a.returncode != 0:
                 raise Stop("tier0", f"cannot stage the branch diff on a clean merge-base checkout to gate it: {(a.stderr or a.stdout).strip()[:200]}")
+            if preflight:
+                self.run_preflight(wt)
+                if self.reuse_greenlight():
+                    return
             t0 = time.time()
             r = run([self.tier0, "--pre-commit"], cwd=str(wt), timeout=3600, check=False, stage="tier0")
             say(f"tier0 on the branch diff against {base[:9]}: exit {r.returncode} in {time.time() - t0:.0f}s")
@@ -745,7 +760,7 @@ class Land:
                 resolved = self.mm.resolve(self.W)
             except self.mm.ManifestConflict as e:
                 self.gitrc("merge", "--abort")
-                raise Stop("merge", f"conflict merging origin/main in: {files or r.stderr.strip()[:120]}; not auto-resolvable ({e}); resolve by hand", kind="merge_conflict")
+                raise Stop("merge", f"conflict merging origin/main in: {files or r.stderr.strip()[:120]}; not auto-resolvable ({e}); resolve by hand", kind="merge_conflict") from None
             c = run(["git", "-C", self.W, "commit", "--no-edit", "-q"], check=False, stage="merge", timeout=900)
             if c.returncode != 0:
                 msg = self.blocker("merge commit", c)
@@ -956,7 +971,7 @@ class Land:
                 counts = {s: sum(item.lower() == s for item in severities) for s in ("high", "medium", "low")}
         round_number = self.cp.get("review_round", 0) + 1
         session = self.cp.get("review_telemetry_session") or str(time.time_ns())
-        row = {"session_id": session, "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        row = {"session_id": session, "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
                "pr": self.cp.get("pr"), "branch": self.branch, "head_sha": head, "subject_diff_sha256": digest,
                "round": round_number, "reviewer_lane": lane, "verdict": verdict, "run_id": run_id or None,
                "reused": reused_from is not None, "reused_from_head_sha": reused_from, "tokens_saved": reused_from is not None,
@@ -1004,7 +1019,7 @@ class Land:
             print(f"aq-land: WARN unable to bind review telemetry: {exc}", file=sys.stderr)
 
     def _run_once(self, lane, head, pfile, model=""):
-        agent, hard, stall = LANES[lane]
+        _agent, hard, stall = LANES[lane]
         hard = env_int("AQ_LAND_REVIEW_TIMEOUT_S", hard)
         stall = env_int("AQ_LAND_STALL_S", stall) if stall else 0  # the override tunes streaming lanes; it cannot re-enable it for the others
         tool = str(self.delegates / f"delegate-to-{delegate_name(lane)}")
@@ -1300,13 +1315,13 @@ class Land:
             if PROTECTION_PLAN_ERROR.search(str(e)) and re.search(r"\bHTTP (?:403|404)\b", str(e)):
                 return self.required_checks_from_repo_file(repo, deadline)
             if not re.search(r"\bHTTP 404(?:\b|:)", str(e), re.I):
-                raise Stop("checks", f"cannot read required status checks from {classic}: {str(e)[:180]}")
+                raise Stop("checks", f"cannot read required status checks from {classic}: {str(e)[:180]}") from None
             classic = None
         else:
             try:
                 d = json.loads(out)
             except ValueError:
-                raise Stop("checks", f"{classic} returned non-JSON")
+                raise Stop("checks", f"{classic} returned non-JSON") from None
             if not isinstance(d, dict):
                 raise Stop("checks", f"{classic} returned an invalid required-status-check policy")
             contexts, checks = d.get("contexts", []), d.get("checks", [])
@@ -1330,11 +1345,11 @@ class Land:
             out = self.gh_poll(deadline, "api", "-H", "Accept: application/vnd.github.raw",
                                f"repos/{repo}/contents/{path}?ref=main")
         except Stop as e:
-            raise Stop("checks", f"branch protection is unavailable (private repo plan) and {path} could not be read from main: {str(e)[:180]}")
+            raise Stop("checks", f"branch protection is unavailable (private repo plan) and {path} could not be read from main: {str(e)[:180]}") from None
         try:
             d = json.loads(out)
         except ValueError:
-            raise Stop("checks", f"{src} is not valid JSON")
+            raise Stop("checks", f"{src} is not valid JSON") from None
         names = d.get("required") if isinstance(d, dict) else None
         if not isinstance(names, list) or not names or not all(isinstance(x, str) and x.strip() for x in names):
             raise Stop("checks", f"{src} must hold a non-empty list of check names under \"required\"")
@@ -1379,11 +1394,11 @@ class Land:
         try:
             out = self.gh_poll(deadline, "api", "--paginate", "--slurp", f"{source}?per_page=100")
         except Stop as e:
-            raise Stop("checks", f"cannot read effective branch rules from {source}: {str(e)[:180]}")
+            raise Stop("checks", f"cannot read effective branch rules from {source}: {str(e)[:180]}") from None
         try:
             pages = json.loads(out)
         except ValueError:
-            raise Stop("checks", f"{source} returned non-JSON")
+            raise Stop("checks", f"{source} returned non-JSON") from None
         if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
             raise Stop("checks", f"{source} returned an invalid effective-rules page")
         rules = [rule for page in pages for rule in page]
@@ -1499,7 +1514,7 @@ class Land:
         A cancelled job on the same head is infrastructure too: the head check upstream rules out a superseding push."""
         if not job_id:
             return "fail"
-        rl, cs = self.runner_lost_state(head, name)
+        _rl, cs = self.runner_lost_state(head, name)
         if job_id in cs["jobs"]:
             return "pending" if cs["rerun"] else "lost"  # the rollup still shows the lost job until its rerun replaces it
         if cancelled:
@@ -1907,7 +1922,7 @@ class Land:
                 return
             self.recorded = True
             raise Stop("retry", f"failure history unreadable ({e}); cannot tell whether this head already failed; fix the journal or pass "
-                                f"--retry-reason \"<what changed in your hypothesis>\" (Rule 6)", kind="retry_history_unreadable")
+                                f"--retry-reason \"<what changed in your hypothesis>\" (Rule 6)", kind="retry_history_unreadable") from None
         last = failures[-1] if failures else None
         if last and self.event_key(last) not in resolved and last["head_sha"] == self.safe_head() and not reason \
                 and last.get("kind") in RETRY_GUARDED_KINDS:
@@ -1930,7 +1945,7 @@ class Land:
                     "failure_at": f["at"], "failure_stage": f.get("stage"), "failure_kind": f.get("kind"),
                     "failure_head": f["head_sha"], "resolved_head": merged_head, "fix_commits": self.changes_since(f["head_sha"]),
                     "class": failure_class(f), "retry_reason": (self.a.retry_reason or "").strip() or None})
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print(f"aq-land: WARN failure-resolutions not logged: {type(e).__name__}", file=sys.stderr)
 
     def cycles_block(self):
@@ -1950,7 +1965,7 @@ class Land:
             since = self._sterilize_generated_line("; ".join(self.changes_since(r["head_sha"])) or "no new commits")
             since = " ".join(since[:300].split())
             lines.append(f"- {r.get('at')} {r.get('stage')}/{r.get('kind')} {r['head_sha'][:9]}: {detail} -> changes since: {since}")
-        return lines + [""]
+        return [*lines, ""]
 
     # ---- PR-level claim (one lane lands a PR at a time) and local/remote head agreement
     def claim_ttl(self):
@@ -1963,7 +1978,7 @@ class Land:
     def claim_call(self, *args):
         env = {**os.environ, "AQ_SLICE_CLAIMS_DIR": str(self.state_root / "claims")}
         try:
-            r = subprocess.run([self.claim_bin, *args, "--json"], capture_output=True, text=True, timeout=60, env=env)
+            r = subprocess.run([self.claim_bin, *args, "--json"], check=False, capture_output=True, text=True, timeout=60, env=env)
             return json.loads(r.stdout or "null") or {}
         except (OSError, ValueError, subprocess.TimeoutExpired) as e:
             return {"ok": False, "reason": "claim-tool-error", "error": e.__class__.__name__}
@@ -2058,7 +2073,7 @@ class Land:
                    "updates": fresh["updates"], "extra_ci_wait_s": round(now() - fresh["t0"], 1) if fresh["t0"] else 0, "merged": merged, "strict": getattr(self, "strict", None)}
             with open(d / "merge-freshness.jsonl", "a") as fh:
                 fh.write(json.dumps(row) + "\n")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print(f"aq-land: WARN merge-freshness not logged: {e.__class__.__name__}: {str(e)[:120]}", file=sys.stderr)
 
     def is_behind(self, n, head, deadline):
@@ -2225,15 +2240,11 @@ class Land:
                     n = self.locked()
                 finally:
                     if _branch_lock_cm is not None:
-                        try:
+                        with contextlib.suppress(Exception):
                             _branch_lock_cm.__exit__(None, None, None)
-                        except Exception:
-                            pass
                     if _queue_lock is not None:
-                        try:
+                        with contextlib.suppress(Exception):
                             _queue_lock.release()
-                        except Exception:
-                            pass
         self.wait_and_merge(n, self.head())
         self.record_resolutions(self.head())
         self.close_queue_item(n)
@@ -2251,10 +2262,10 @@ class Land:
             return
         try:
             r = subprocess.run([sys.executable, str(HERE.parent / "data" / "collect-verified-trajectories.py"), "--pr", str(n)],
-                               capture_output=True, text=True, timeout=120)
+                               check=False, capture_output=True, text=True, timeout=120)
             if r.returncode:
                 print(f"aq-land: WARN trajectory collector exit {r.returncode}: {r.stderr.strip()[:120]}", file=sys.stderr)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print(f"aq-land: WARN trajectory not collected: {e.__class__.__name__}: {str(e)[:120]}", file=sys.stderr)
 
     def record_outcome(self, n):
@@ -2267,7 +2278,7 @@ class Land:
                            reviews=[{"lane": rec["lane"], "run_id": rec["run_id"], "verdict": rec["disposition"]}] if rec else [],
                            request_changes_rounds=self.cp.get("rc_rounds", 0), tier0=self.cp.get("tier0") if self.cp.get("tier0_head") == self.head() else None, ci="pass",
                            tier0_failures=self.cp.get("tier0_failures", 0), ci_failures=self.cp.get("ci_failures", 0))
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print(f"aq-land: WARN outcome receipt not written: {e.__class__.__name__}: {str(e)[:120]}", file=sys.stderr)
 
 
@@ -2285,7 +2296,7 @@ class Lock:
             except OSError:
                 if time.time() - t0 >= self.wait:
                     self.fh.seek(0)
-                    raise Stop("lock", f"another landing holds the lock ({self.fh.read().strip()[:80]}); waited {int(time.time() - t0)}s")
+                    raise Stop("lock", f"another landing holds the lock ({self.fh.read().strip()[:80]}); waited {int(time.time() - t0)}s") from None
                 time.sleep(1)
         self.fh.seek(0)
         self.fh.truncate()
@@ -2321,7 +2332,7 @@ def _resolve_land_lock_state_dir(worktree: str | Path | None) -> Path | None:
                 common = (wt / common).resolve()
             return common / "aq-locks"
     except Exception:
-        pass
+        print("aq-land: optional operation failed", file=sys.stderr)
     return None
 
 
@@ -2373,7 +2384,8 @@ def _acquire_branch_mutation_lock(
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--worktree", default=os.getcwd())
+    ap.add_argument("--preflight", action="store_true", help="check the staged branch diff before tier0")
+    ap.add_argument("--worktree")
     ap.add_argument("--title", default="")
     ap.add_argument("--body-file", default="")
     ap.add_argument("--commit-msg-file", default="")
@@ -2401,13 +2413,32 @@ def main():
                     help="owner cancels its queued land item and releases the kept PR claim")
     ap.add_argument("--enqueue-land", action="store_true",
                     help="repair hand-off: record a land item owned by --author-lane and keep its PR claim; do not land now (aq-land by that lane lands it later)")
+    ap.add_argument("--s1-lint", action="store_true", help="Print advisory S1 review of staged changes")
     a = ap.parse_args()
+    a.worktree = a.worktree or os.getcwd()
     if a.mode == "flood" and not a.flood_reason.strip():
         ap.error("--mode flood requires a non-empty --flood-reason")
     stage = "start"
     land = None
     try:
         land = Land(a)
+        if a.s1_lint:
+            import json
+            import subprocess
+            try:
+                result = subprocess.run(
+                    [str(ROOT / "scripts/ai/ouros-s1-lint"), "--json", "--staged", "--repo", str(a.worktree)],
+                    stdout=subprocess.PIPE, text=True, check=False,
+                )
+                status = json.loads(result.stdout).get("status")
+                if result.returncode not in (0, 1) or status == "unavailable":
+                    print("[aq-land] advisory S1 lint unavailable", file=sys.stderr)
+                else:
+                    sys.stderr.write(result.stdout)
+                    if result.returncode == 1:
+                        print("[aq-land] advisory S1 lint reported findings (exit 1)", file=sys.stderr)
+            except (OSError, ValueError, AttributeError):
+                print("[aq-land] advisory S1 lint unavailable", file=sys.stderr)
         return land.go()
     except Stop as e:
         print(f"aq-land: STOP {e.stage}: {e}", file=sys.stderr)

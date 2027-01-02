@@ -1,0 +1,9 @@
+Feature: netwatch-egress
+  Scenario: /api/security/egress
+    Given Netwatch
+    When /api/security/egress
+    Then egress
+  Scenario: /api/security/egress/ebom
+    Given Netwatch
+    When /api/security/egress/ebom
+    Then egress

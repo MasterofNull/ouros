@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+try:  # aq-usage-hook
+    import importlib.util as _aqu, os as _aqo
+    _aqs = _aqu.spec_from_file_location("aq_usage", _aqo.path.join(_aqo.path.dirname(_aqo.path.realpath(__file__)), "lib", "aq_usage.py"))  # contract: D20
+    _aqm = _aqu.module_from_spec(_aqs); _aqs.loader.exec_module(_aqm); _aqm.record(__file__, __name__)
+except Exception:
+    pass
+import argparse
+import json
+import os
+import signal
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+STEPS = [
+    "Rebase on observed ground truth.",
+    "Grep sibling paths for the same failure.",
+    "State a falsifiable hypothesis.",
+    "Run a fast local repro that fails without the fix.",
+    "Fix the cause and add a regression guard or ratchet.",
+    "Verify live and record the outcome.",
+]
+
+
+class Deadline(Exception):
+    pass
+
+
+def expire(*_):
+    raise Deadline
+
+
+def memory(args):
+    query = urlencode(dict(query=args.error, limit=5))
+    with urlopen(f"{args.memory_url.rstrip('/')}/api/memory/facts?{query}", timeout=2) as response:
+        data = json.loads(response.read(65536))
+    if isinstance(data, dict):
+        data = data.get("facts", data.get("results", data.get("hits", [])))
+    return data[:5] if isinstance(data, list) else []
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--slice", required=True)
+    parser.add_argument("--error", required=True)
+    parser.add_argument("--ledger", type=Path)
+    default_memory_url = os.getenv("HYBRID_COORDINATOR_URL") or os.getenv("HYBRID_URL") or f"http://127.0.0.1:{os.getenv('HYBRID_PORT', '8003')}"  # contract: coordinator-http
+    parser.add_argument("--memory-url", default=default_memory_url)
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    if not args.ledger and (Path(args.slice).name != args.slice or args.slice in ("", "..")):
+        parser.error("expected a slice slug")
+    path = args.ledger or Path(".agents/delegation/outputs/aq-land") / args.slice / "disproved.jsonl"
+    hits, disproved = [], []
+    signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, 2.5)
+    try:
+        if not args.offline and args.memory_url:
+            try:
+                hits = memory(args)
+            except (OSError, ValueError, RecursionError):
+                pass
+        try:
+            with path.open("rb") as ledger:
+                for line in ledger:
+                    try:
+                        disproved.append(json.loads(line))
+                    except (ValueError, RecursionError):
+                        continue
+        except OSError:
+            pass
+    except Deadline:
+        pass
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+    card = dict(slice=args.slice, error=args.error, prior_memory_hits=hits,
+                disproved_hypotheses=disproved, pivot_steps=STEPS)
+    if args.json:
+        print(json.dumps(card))
+        return
+    print("# Pivot", args.slice[:100])
+    print("Error", args.error[:400])
+    for label, items in (("Memory", hits), ("Disproved", disproved)):
+        print("##", label)
+        print(json.dumps(items)[:750])
+    print("## Steps")
+    for step in STEPS:
+        print("-", step)
+
+
+if __name__ == "__main__":
+    main()

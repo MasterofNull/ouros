@@ -1,0 +1,17 @@
+Feature: help-center
+  Scenario: /
+    Given Help
+    When /
+    Then index
+  Scenario: /health
+    Given Help
+    When /health
+    Then health
+  Scenario: /api/search?q=ouros
+    Given Help
+    When /api/search?q=ouros
+    Then search
+  Scenario: /api/doc
+    Given Help
+    When /api/doc?id=sota-manual
+    Then docs

@@ -3477,14 +3477,9 @@ in {
     enable = true;
     package = pkgs.pass;
   };
-  services.gnome-keyring = {
-    enable = true;
-    components = [
-      "pkcs11"
-      "secrets"
-      "ssh"
-    ];
-  };
+  # NixOS (nix/modules/roles/desktop.nix) alone owns gnome-keyring-daemon via
+  # services.gnome.gnome-keyring.enable and PAM unlock. Competing Home Manager
+  # activation can restart the daemon and cause crashes on dbus-broker.service reload.
 
   # ---- Zsh ----------------------------------------------------------------
   programs.zsh = {

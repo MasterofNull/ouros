@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SECTIONS = (
+    "Objective", "Workflow/Session IDs", "Delegation Decision", "Commands Executed",
+    "Validation Evidence", "Rollback Plan", "Residual Risk", "Hint Feedback",
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check staged files before landing.")
+    parser.add_argument("--repo", default=".")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    errors = []
+    env = os.environ.copy()
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                "STERILITY_GUARD_ROOT", "CI_TEST_ROOT", "CI_MANIFEST_FILE", "CI_WORKFLOW_DIR"):
+        env.pop(key, None)
+
+    def run(command, data=None):
+        try:
+            result = subprocess.run(command, cwd=args.repo, env=env, input=data, capture_output=True, check=False)
+        except OSError as exc:
+            errors.append(str(exc))
+            return b""
+        if result.returncode:
+            message = (result.stderr + result.stdout).decode(errors="replace").strip()
+            errors.append(f"{command[0]} failed ({result.returncode}) {message}")
+            return b""
+        return result.stdout
+
+    staged = run(["git", "diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z"])
+    added = set(run(["git", "diff", "--cached", "--name-only", "--diff-filter=A", "-z"]).split(b"\0"))
+    for raw in staged.split(b"\0"):
+        if not raw:
+            continue
+        path = Path(raw.decode(errors="surrogateescape"))
+        name = str(path)
+        script = path.parent == Path("scripts/ai") and not path.suffix
+        evidence = path.parent == Path("docs/harness-first/evidence") and re.fullmatch(r"\d{4}-\d{2}-\d{2}-.+\.md", path.name)
+        if not (script or evidence or path.suffix in (".py", ".nix")):
+            continue
+        data = run(["git", "show", ":" + name])
+        mode = run(["git", "--literal-pathspecs", "ls-files", "-s", "--", name])
+        if mode.startswith(b"120000 "):
+            continue
+        if script and data.startswith(b"#!"):
+            if not mode.startswith(b"100755 "):
+                errors.append(f"{name} missing executable bit")
+            if not data.startswith(b"#!/usr/bin/env "):
+                errors.append(f"{name} missing env shebang")
+        if evidence:
+            text = data.decode(errors="replace")
+            errors.extend(
+                f"{name} missing ## {section}" for section in SECTIONS if "## " + section not in text
+            )
+        if raw in added and path.suffix == ".py" and shutil.which("ruff"):
+            run(["ruff", "check", "--force-exclude", "--stdin-filename", name, "--extend-ignore", "EXE001", "-"], data)
+        if path.suffix == ".nix" and shutil.which("nix-instantiate"):
+            run(["nix-instantiate", "--parse", "-"], data)
+
+    gates = "scripts/governance/tier0.d"
+    run(["bash", f"{gates}/check-sterility-leak-guard.sh", "--pre-commit"])
+    run(["bash", f"{gates}/check-ci-test-coverage.sh"])
+    run(["bash", f"{gates}/check-active-wiring.sh"])
+    if args.json:
+        print(json.dumps({"ok": not errors, "errors": errors}))
+    else:
+        print("\n".join(errors) or "Preflight passed")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

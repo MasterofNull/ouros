@@ -269,6 +269,8 @@ def main():
     parser.add_argument("--out-dir", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json", action="store_true", help="emit JSON")
+    modes.add_argument("--topics", action="store_true", help="list discovery topics")
+    parser.add_argument("--domain", help="filter --topics by domain")
     modes.add_argument("--hygiene-audit", action="store_true")
     modes.add_argument("--ttl-audit", action="store_true")
     modes.add_argument("--rsi-budget-check", action="store_true")
@@ -276,7 +278,22 @@ def main():
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--max-share", type=float, default=0.20)
     args = parser.parse_args()
+    if args.domain is not None and not args.topics:
+        parser.error("--domain requires --topics")
     try:
+        if args.topics:
+            taxonomy = json.loads((args.repo_root / "config/frontier-topic-taxonomy.json").read_text())
+            domains = taxonomy["domains"]
+            if args.domain is not None:
+                if args.domain not in domains:
+                    parser.error(f"unknown domain: {args.domain}")
+                domains = {args.domain: domains[args.domain]}
+            if args.json:
+                print(json.dumps(domains))
+            else:
+                for name, domain in domains.items():
+                    print(f"{name}: {', '.join(domain['topics'])}")
+            return 0
         if args.hygiene_audit:
             report = hygiene_audit(args.repo_root)
             print(json.dumps(report) if args.json else report)

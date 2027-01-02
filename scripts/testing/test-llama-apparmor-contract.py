@@ -40,7 +40,7 @@ def main() -> int:
         "llama systemd unit retains an over-broad capability set",
     )
     check(
-        "profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server {" in role,
+        "profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server flags=(attach_disconnected) {" in role,
         "profile attachment is not bound to the selected package executable",
     )
     check(

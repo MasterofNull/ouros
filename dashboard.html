@@ -2610,6 +2610,8 @@
       max-width: 380px;
     }
   </style>
+<link rel="stylesheet" href="/assets/ouros-tokens.css">
+<script defer src="/assets/ouros-command-palette.js"></script>
 </head>
 
 <body>
@@ -2722,6 +2724,28 @@
       <span style="color:var(--fg3);font-size:.6rem">Nominal</span>
     </span>
   </div>
+    <nav class="card full" aria-label="Mission Control" style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center">
+      <button data-ouros-tab="topology" aria-pressed="true">Mission Control</button>
+      <button data-ouros-tab="security">Security &amp; Privacy</button>
+      <button data-ouros-tab="tools">Tools &amp; Telemetry</button>
+      <button data-ouros-tab="queue">Queue &amp; Approvals</button>
+      <span id="ouros-freshness" class="card-badge">Event time unknown</span>
+      <button id="ouros-open" disabled>Inspect latest event</button>
+    </nav>
+    <dialog id="ouros-forensics-drawer" aria-label="Forensics" style="margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(36rem,90vw);background:#101925;color:#edf4ff">
+      <button id="ouros-close">Close</button>
+      <h2>Process ancestry</h2><pre id="ouros-ancestry"></pre>
+      <button id="ouros-copy">Copy Event JSON</button>
+      <button id="ouros-export">Export Forensic Bundle</button>
+      <output id="ouros-result"></output>
+      <h2>Raw event JSON</h2><pre id="ouros-json" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+    </dialog>
+    <style>
+      [data-ouros-tab][aria-pressed=true] { border-bottom:2px solid #53c9ef; }
+      #ouros-forensics-drawer[open] { animation:ouros-slide .18s ease-out; }
+      @keyframes ouros-slide { from { transform:translateX(100%); } }
+      @media (prefers-reduced-motion:reduce) { #ouros-forensics-drawer[open] { animation:none; } }
+    </style>
   <!-- ── OVERVIEW ── -->
   <div class="panel on" id="panel-overview">
 
@@ -3854,6 +3878,21 @@
       <div class="card" id="section-model-lifecycle">
         <div class="card-hd"><span class="card-title">Model Lifecycle</span><span class="card-badge badge-info"
             id="mlBadge">--</span></div>
+        <details>
+          <summary>Import / Install GGUF Model</summary>
+          <form id="ggufImport" autocomplete="off">
+            <label>Source <select name="source">
+              <option value="local_path">Local file on dashboard host</option>
+              <option value="url">Hugging Face URL</option>
+              <option value="repo">Hugging Face repository</option>
+            </select></label>
+            <label>Location <input name="location" required placeholder="/absolute/path/model.gguf"></label>
+            <label hidden>Filename <input name="filename" disabled required placeholder="model.gguf"></label>
+            <label hidden>Optional HF token <input name="token" disabled type="password" autocomplete="off"></label>
+            <button class="act-btn" type="submit">Install GGUF</button>
+            <output role="status" style="overflow-wrap:anywhere"></output>
+          </form>
+        </details>
         <div id="modelList">
           <div style="color:var(--fg3);font-size:.6rem">Loading...</div>
         </div>
@@ -5803,7 +5842,7 @@
 
   <script src="/assets/vendor/d3.v7.min.js"></script>
   <script src="/assets/vendor/mermaid.min.js"></script>
-  <script src="/assets/dashboard.js?v=5"></script>
+  <script src="/assets/dashboard.js?v=6"></script>
   <script>
     // aq-qa 60.7.3: section-rag-quality ragAnswerRelevance ragContextPrecision ragFaithfulness loadRagQuality
 
