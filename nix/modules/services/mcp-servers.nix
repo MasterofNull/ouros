@@ -149,13 +149,14 @@ let
   singleLineValue = value:
     lib.replaceStrings ["\r" "\n"] [" " " "] value;
   mcpServerDir = "${repoSource}/ai-stack/mcp-servers";
-  mcpIntegrityBaseline = pkgs.runCommand "ai-mcp-source-baseline.sha256" {
-    nativeBuildInputs = [pkgs.findutils];
-  } ''
-    set -o pipefail
-    find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
-    test -s "$out"
-  '';
+  mcpIntegrityBaseline =
+    pkgs.runCommand "ai-mcp-source-baseline.sha256" {
+      nativeBuildInputs = [pkgs.findutils];
+    } ''
+      set -o pipefail
+      find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
+      test -s "$out"
+    '';
   migrationsIni = "${toString repoSource}/ai-stack/migrations/alembic.ini";
   aidbConfig = pkgs.writeText "aidb-config.yaml" ''
     server:
@@ -1889,10 +1890,12 @@ in {
           pkgs.jq
           pkgs.nodejs
           (pkgs.pip-audit.overridePythonAttrs (old: {
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace pyproject.toml \
-                --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2,<5'
-            '';
+            postPatch =
+              (old.postPatch or "")
+              + ''
+                substituteInPlace pyproject.toml \
+                  --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2,<5'
+              '';
           }))
           pkgs.python3
           pkgs.rage
@@ -2056,7 +2059,7 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
-        path = with pkgs; [bash coreutils curl gnugrep python3];
+        path = with pkgs; [bash coreutils curl gh gnugrep procps python3];
         serviceConfig =
           commonServiceConfig
           // {
@@ -2076,8 +2079,10 @@ in {
             ReadWritePaths = [
               "${mcp.repoPath}/.agents/telemetry"
               "${mcp.repoPath}/.agents/attention"
+              config.mySystem.deployment.mutableSpaces.aiStackRsiDir
             ];
             Environment = [
+              "RSI_STATE_DIR=${config.mySystem.deployment.mutableSpaces.aiStackRsiDir}"
               "REPO_ROOT=${mcp.repoPath}"
               "OWNER_ACCEPTANCE_ALLOWLIST_PATH=${ownerAcceptanceAllowlist}"
               "OWNER_ACCEPTANCE_ALLOWLIST_SHA256=${ownerAcceptanceAllowlistSha256}"

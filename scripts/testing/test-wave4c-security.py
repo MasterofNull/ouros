@@ -17,7 +17,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SECURITY_DIR = REPO_ROOT / "ai-stack" / "security"
-BWRAP_SCRIPT = REPO_ROOT / "scripts" / "security" / "aq-bwrap-sandbox"
+BWRAP_SCRIPT = REPO_ROOT / "scripts" / "security" / "ouros-bwrap-sandbox"
 WIRING_TEST = REPO_ROOT / "scripts" / "testing" / "test-context-sanitizer-wiring.py"
 
 sys.path.insert(0, str(SECURITY_DIR))

@@ -1496,8 +1496,9 @@ in {
               ${pkgs.coreutils}/bin/sleep 2
             done
           '';
-          StateDirectory = ["llama-cpp/runtime"]
-          ++ lib.optional (llamaKvCacheRoot == "/var/lib/llama-cpp/kv-cache") "llama-cpp/kv-cache";
+          StateDirectory =
+            ["llama-cpp/runtime"]
+            ++ lib.optional (llamaKvCacheRoot == "/var/lib/llama-cpp/kv-cache") "llama-cpp/kv-cache";
           ReadWritePaths = [llamaKvCacheRoot];
           RuntimeDirectory = "llama-cpp";
           # Phase 5.2.2: allow model weights to be locked in RAM (mlockall).
@@ -1645,7 +1646,7 @@ in {
           ProtectHome = "read-only";
           IPAddressDeny = "any";
           IPAddressAllow = "localhost";
-          ExecStart = "${pkgs.python3}/bin/python3 ${../../../scripts/ai/aq-llama-warm} --restore-first --json";
+          ExecStart = "${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-llama-warm} --restore-first --json";
         };
       };
 
@@ -2358,7 +2359,11 @@ in {
           #include <tunables/global>
           # Phase 12.1.1 — llama-cpp inference server confinement
           # Bind both by executable path and systemd's explicit profile name.
-          profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server {
+          profile ai-llama-cpp ${pkgs.llama-cpp}/bin/llama-server flags=(attach_disconnected) {
+            deny /etc/passwd r,
+            deny /run/nscd/socket r,
+            deny / r,
+            deny /dev/tty rw,
             #include <abstractions/base>
 
             # --- Nix store access (executables, libraries, shared data) ------
