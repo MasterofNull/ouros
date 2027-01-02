@@ -938,7 +938,7 @@
       "entrypoint": "scripts/deploy/aq-hw-profile",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/deploy/aq-hw-profile:classify_hardware",
+      "health_signal": "scripts/deploy/ouros-hw-profile:classify_hardware",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true) with reusable host-class overlays server-headless-worker.nix and workstation-gpu-tier3.nix imported in flake.nix.",
       "observed_by": "aq-hw-profile --json; aq-hw-profile --nix; scripts/testing/test-hw-profile.py",
       "consumers": [
@@ -1000,7 +1000,7 @@
       "entrypoint": "scripts/deploy/aq-backup-verify",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/deploy/aq-backup-verify:build_status",
+      "health_signal": "scripts/deploy/ouros-backup-verify:build_status",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true) for inspecting restic-backups-ouros-state.timer and local AI-stack state directories.",
       "observed_by": "aq-backup-verify status --json; scripts/testing/test-restic-backups.py",
       "consumers": [
@@ -1109,7 +1109,7 @@
       "entrypoint": "scripts/deploy/aq-install-remote",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/deploy/aq-install-remote:build_plan",
+      "health_signal": "scripts/deploy/ouros-install-remote:build_plan",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true); emits safe dry-run 2-step nixos-facter + nixos-anywhere/disko plans and refuses destructive execution unless both --execute and --confirm-wipe are supplied.",
       "observed_by": "aq-install-remote plan --host <name> --target root@<ip> --json; scripts/testing/test-fleet-installer-and-flywheels.py",
       "consumers": [
