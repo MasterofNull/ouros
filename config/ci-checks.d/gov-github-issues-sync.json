@@ -1,0 +1,16 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-github-issues-sync.py"
+      ],
+      "paths": [
+        "scripts/testing/test-github-issues-sync.py",
+        "scripts/ai/lib/github_issues_sync.py",
+        "scripts/ai/lib/dev_tracker.py",
+        "scripts/ai/ouros-dev-tracker",
+        "scripts/ai/ouros-prime"
+      ]
+    }
+  }
+}
