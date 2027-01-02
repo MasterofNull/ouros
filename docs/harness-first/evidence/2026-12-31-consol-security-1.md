@@ -29,13 +29,13 @@ Traceback (most recent call last):
     self.assertEqual(result.returncode, 0, result.stderr)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 1 != 0 : Traceback (most recent call last):
-  File "/tmp/tmpwe0a2hnu/ouros-advisory-sync", line 34, in <module>
+  File "<package>/ouros-advisory-sync", line 34, in <module>
     from advisory_origins import load_origins  # type: ignore[import-not-found]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmpwe0a2hnu/advisory_origins.py", line 7, in <module>
+  File "<package>/advisory_origins.py", line 7, in <module>
     DEFAULT_ORIGINS = Path(__file__).resolve().parents[3] / "config" / "advisory-origins.json"
                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
-  File "/nix/store/i3jcwzzrlaha4gn5ir6vhgpfhcck3d0f-python3-3.14.11-env/lib/python3.14/pathlib/__init__.py", line 68, in __getitem__
+  File "<python>/lib/python3.14/pathlib/__init__.py", line 68, in __getitem__
     raise IndexError(idx)
 IndexError: 3
 
@@ -64,7 +64,7 @@ Ran 19 tests in 0.380s
 OK
 
 exit 0
-$ env XDG_CACHE_HOME=/tmp/codex-sec-cache python3 scripts/testing/test-cred-radar.py
+$ env XDG_CACHE_HOME=<cache> python3 scripts/testing/test-cred-radar.py
 .....
 ----------------------------------------------------------------------
 Ran 5 tests in 6.331s
@@ -121,7 +121,7 @@ Revert the R8 patch as a unit.
 
 ## Residual Risk
 
-Packaged `ouros-advisory-sync` still expects `--origins` or repository configuration for full sync operations. Closure scanning requires a checkout with `flake.lock` and `.grype.yaml`.
+The packaged wrapper defaults to the configured checkout. Live scans require a usable checkout and ledger updates require writable state. Full sync requires origins configuration. The packaged layout test uses a temporary directory.
 
 ## Hint Feedback
 
@@ -134,7 +134,7 @@ All nine commands exited 0.
 - `python3 scripts/testing/test-consol-security.py` — PASS. Ran 2 tests in 1.974s  OK
 - `python3 scripts/testing/test-security-advisory-catalog.py` — PASS. Ran 3 tests in 1.688s  OK
 - `python3 scripts/testing/test-aq-closure-scan.py` — PASS. Ran 19 tests in 0.695s  OK
-- `env XDG_CACHE_HOME=/tmp/codex-sec-cache python3 scripts/testing/test-cred-radar.py` — PASS. Ran 5 tests in 7.982s  OK
+- `env XDG_CACHE_HOME=<cache> python3 scripts/testing/test-cred-radar.py` — PASS. Ran 5 tests in 7.982s  OK
 - `bash scripts/governance/tier0.d/check-ci-test-coverage.sh` — PASS. [tier0.d/check-ci-test-coverage] PASS (1072 tests: 989 declared, 83 exempt)
 - `bash scripts/governance/tier0.d/check-activation-manifest.sh` — PASS. [activation-manifest] 58 entries, 0 fail, 0 warn
 - `bash scripts/governance/tier0.d/check-contracts.sh --ci` — PASS. [tier0.d/check-contracts] PASS: boundaries (1579 files scanned, 709 calls within the dated baseline, 0 new violations)
@@ -147,9 +147,9 @@ All nine checks exited 0. The copied dispatcher resolved `closure-scan --help` t
 
 ```text
 $ python3 scripts/testing/test-consol-security.py
-.....
+.......
 ----------------------------------------------------------------------
-Ran 5 tests in 1.902s
+Ran 7 tests in 4.386s
 
 OK
 
@@ -167,7 +167,7 @@ Ran 19 tests in 0.671s
 
 OK
 
-$ env XDG_CACHE_HOME=/tmp/codex-sec-cache python3 scripts/testing/test-cred-radar.py
+$ env XDG_CACHE_HOME=<cache> python3 scripts/testing/test-cred-radar.py
 .....
 ----------------------------------------------------------------------
 Ran 5 tests in 11.459s

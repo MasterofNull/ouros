@@ -28,7 +28,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = (
+    Path(os.environ["OUROS_REPO_ROOT"]).resolve()
+    if os.environ.get("OUROS_REPO_ROOT")
+    else Path(__file__).resolve().parents[2]
+)
 sys.path.insert(0, str(REPO / "scripts" / "ai" / "lib"))
 try:
     from advisory_origins import load_origins  # type: ignore[import-not-found]

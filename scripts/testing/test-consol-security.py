@@ -72,6 +72,28 @@ class SecurityCommands(unittest.TestCase):
             self.assertEqual(packaged.returncode, 0, packaged.stderr)
             self.assertEqual(packaged.stdout, result.stdout)
 
+    def test_packaged_advisory_root(self):
+        package = (SCRIPTS.parent / "nix/modules/core/ouros-cli.nix").read_text()
+        wrapper = package.split('cat > "$out/bin/ouros-advisory-sync" <<EOF', 1)[1].split("EOF", 1)[0]
+        self.assertIn('export OUROS_REPO_ROOT=', wrapper)
+        self.assertIn('${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}', wrapper)
+        self.assertIn('export PYTHONPATH="$out/bin"', wrapper)
+        self.assertIn('exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-advisory-sync}', wrapper)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            script = shutil.copy2(SCRIPTS / "security/ouros-advisory-sync", directory)
+            for module in ("advisory_records.py", "advisory_origins.py"):
+                shutil.copy2(SCRIPTS / "ai/lib" / module, directory)
+            output = subprocess.check_output(
+                ["python3", "-c", "import runpy, sys; d = runpy.run_path(sys.argv[1]); "
+                 "print(d['REPO'], d['DEFAULT_PROMOTION_LEDGER']) ", script],
+                env=dict(os.environ, OUROS_REPO_ROOT=directory, PYTHONPATH=directory),
+                text=True,
+            )
+            self.assertEqual(output.split(), [
+                str(root), str(root / ".agent/state/advisory-promotions.json"),
+            ])
+
     def test_packaged_help(self):
         package = (SCRIPTS.parent / "nix/modules/core/ouros-cli.nix").read_text()
         with tempfile.TemporaryDirectory() as directory:
@@ -83,10 +105,11 @@ class SecurityCommands(unittest.TestCase):
                 canonical = f"ouros-{name}"
                 self.assertNotRegex(package, rf"ln\s+[^\n]*aq-{name}\s+[^\n]*{canonical}")
                 for filename in (canonical, f"aq-{name}"):
-                    self.assertIn(
-                        f'install -m 0755 ${{../../../scripts/security/{filename}}} "$out/bin/{filename}"',
-                        package,
-                    )
+                    if filename != "ouros-advisory-sync":
+                        self.assertIn(
+                            f'install -m 0755 ${{../../../scripts/security/{filename}}} "$out/bin/{filename}"',
+                            package,
+                        )
                     shutil.copy2(SCRIPTS / "security" / filename, directory)
                     result = subprocess.run(
                         [Path(directory) / filename, "--help"],

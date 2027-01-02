@@ -204,7 +204,13 @@
       EOF
       chmod 0755 "$out/bin/ouros-llama-warm"
       ln -sf ouros-llama-warm "$out/bin/aq-llama-warm"
-      install -m 0755 ${../../../scripts/security/ouros-advisory-sync} "$out/bin/ouros-advisory-sync"
+      cat > "$out/bin/ouros-advisory-sync" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export OUROS_REPO_ROOT="\''${OUROS_REPO_ROOT:-${config.mySystem.mcpServers.repoPath}}"
+      export PYTHONPATH="$out/bin"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/security/ouros-advisory-sync} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-advisory-sync"
       install -m 0644 ${../../../scripts/ai/lib/advisory_records.py} "$out/bin/advisory_records.py"
       install -m 0644 ${../../../scripts/ai/lib/advisory_origins.py} "$out/bin/advisory_origins.py"
       install -m 0755 ${../../../scripts/security/aq-advisory-sync} "$out/bin/aq-advisory-sync"
