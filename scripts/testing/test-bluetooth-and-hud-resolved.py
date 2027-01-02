@@ -34,6 +34,20 @@ def _load_telemetry_module():
     return mod
 
 
+class HealthSpiderTests(unittest.TestCase):
+    def test_spider_cli_and_archive_access(self) -> None:
+        source = (REPO_ROOT / "nix/modules/services/mcp-servers.nix").read_text()
+        service = source.split("systemd.services.ai-health-spider = {", 1)[1].split("\n      };", 1)[0]
+        path = service.split("path = with pkgs; [", 1)[1].split("]", 1)[0]
+        writable = service.split("ReadWritePaths = [", 1)[1].split("]", 1)[0]
+        self.assertIn("gh", path.split())
+        state_dir = "config.mySystem.deployment.mutableSpaces.aiStackRsiDir"
+        environment = service.split("Environment = [", 1)[1].split("]", 1)[0]
+        self.assertIn('"RSI_STATE_DIR=${' + state_dir + '}"', environment.split())
+        self.assertIn(state_dir, writable.split())
+        self.assertNotIn(".agent/collaboration", writable)
+
+
 class RealtekBluetoothNixEvalTests(unittest.TestCase):
     def test_hyperd_ai_dev_realtek_bt_and_bluez_settings(self) -> None:
         if shutil.which("nix") is None:
@@ -73,9 +87,14 @@ class RealtekBluetoothNixEvalTests(unittest.TestCase):
 
         modprobe = str(data.get("modprobe", ""))
         self.assertIn("options btusb enable_autosuspend=0", modprobe)
-        self.assertIn("options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y", modprobe)
+        self.assertIn("options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y disable_clkreq=y", modprobe)
 
         bt = data.get("bt") or {}
+        le = bt.get("LE") or {}
+        self.assertEqual(le.get("MinConnectionInterval"), 12)
+        self.assertEqual(le.get("MaxConnectionInterval"), 24)
+        self.assertEqual(le.get("ConnectionLatency"), 0)
+        self.assertEqual(le.get("ConnectionSupervisionTimeout"), 600)
         general = bt.get("General") or {}
         policy = bt.get("Policy") or {}
         self.assertIs(general.get("FastConnectable"), True)
@@ -90,6 +109,14 @@ class HudResolvedAlertsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.mod = _load_telemetry_module()
+
+    def test_greeter_reload_warnings(self) -> None:
+        benign = self.mod._is_benign_journal_notification
+        prefix = "Failed to populate properties cache via GetAll: org.freedesktop.DBus.Error."
+        for error in ("UnknownMethod", "NoReply"):
+            self.assertTrue(benign("cosmic-greeter", prefix + error))
+            self.assertFalse(benign("other", prefix + error))
+        self.assertFalse(benign("cosmic-greeter", prefix + "AccessDenied"))
 
     def test_resolved_alerts_separation_fields_ttl_cap_and_dismiss(self) -> None:
         now_ts = int(time.time())

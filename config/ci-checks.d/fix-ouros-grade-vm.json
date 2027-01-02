@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ouros-grade-vm-worktree.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ouros-grade-vm-worktree.py"
+      ]
+    }
+  }
+}

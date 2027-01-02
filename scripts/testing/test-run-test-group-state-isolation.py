@@ -20,7 +20,8 @@ def run_group(tests: dict[str, str], env_extra: dict[str, str] | None = None, ti
         if shallow:
             # CI checks out with fetch-depth 1: the group's REPO is itself a shallow clone.
             full.mkdir()
-        for rel in ("scripts/testing/run-test-group.py", "scripts/governance/lib/clean_git_env.py"):
+        for rel in ("scripts/testing/run-test-group.py", "scripts/governance/lib/clean_git_env.py",
+                    "scripts/governance/lib/ci_checks_loader.py"):
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(SRC / rel, repo / rel)
         (repo / "config").mkdir(exist_ok=True)

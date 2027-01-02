@@ -1,0 +1,14 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ux-mission-control-4tab.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ux-mission-control-4tab.py",
+        "dashboard.html",
+        "assets/dashboard.js"
+      ]
+    }
+  }
+}
