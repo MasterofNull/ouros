@@ -288,7 +288,7 @@ jobs:
               *-ai-dev) expected=ai-dev ;;
               *-gaming) expected=gaming ;;
               *-minimal) expected=minimal ;;
-              ouros-vm | ouros-install-vm-plain | ouros-install-vm-luks) continue ;;
+              ouros-vm | ouros-vm-core | ouros-install-vm-plain | ouros-install-vm-luks) continue ;;
               *) echo "Unrecognized profile output: $target" >&2; exit 1 ;;
             esac
             value=$(nix eval --offline --raw ".#nixosConfigurations.${target}.config.mySystem.profile")

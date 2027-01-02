@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for Wave B2: flake hygiene (nixos-rocm removal) and aq-pkg-upgrade CLI."""
+"""Tests for Wave B2: flake hygiene (nixos-rocm removal) and ouros-pkg-upgrade CLI."""
 from __future__ import annotations
 
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPO_ROOT / "scripts" / "ai" / "aq-pkg-upgrade"
+SCRIPT = REPO_ROOT / "scripts" / "ai" / "ouros-pkg-upgrade"
 FLAKE_NIX = REPO_ROOT / "flake.nix"
 FLAKE_LOCK = REPO_ROOT / "flake.lock"
 
@@ -42,7 +42,7 @@ class FlakeHygieneTests(unittest.TestCase):
 
     def test_script_executable_and_has_usage_hook(self) -> None:
         mode = SCRIPT.stat().st_mode
-        self.assertTrue(bool(mode & stat.S_IXUSR), "aq-pkg-upgrade must be executable (0755)")
+        self.assertTrue(bool(mode & stat.S_IXUSR), "ouros-pkg-upgrade must be executable (0755)")
         head = SCRIPT.read_text(encoding="utf-8")[:800]
         self.assertIn("# aq-usage-hook", head)
 
@@ -181,7 +181,7 @@ class PkgUpgradePlanTests(unittest.TestCase):
         )
         verify_cmds = " ".join(plan["verification_commands"])
         self.assertIn("nix flake check", verify_cmds)
-        self.assertIn("aq-model-bench", verify_cmds)
+        self.assertIn("ouros-model-bench", verify_cmds)
         self.assertIn("ouros-vet", verify_cmds)
 
     def test_plan_enforces_48h_soak_gate_rejects_too_fresh_candidate(self) -> None:

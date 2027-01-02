@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for scripts/security/aq-redteam-drill."""
+"""Unit tests for scripts/security/ouros-redteam-drill."""
 from __future__ import annotations
 
 import importlib.machinery
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DRILL_SCRIPT = REPO_ROOT / "scripts" / "security" / "aq-redteam-drill"
+DRILL_SCRIPT = REPO_ROOT / "scripts" / "security" / "ouros-redteam-drill"
 
 
 def _load_drill_module():
@@ -173,7 +173,7 @@ class TestRedTeamDrill(unittest.TestCase):
             store_opa.mkdir(parents=True)
             empty_cwd.mkdir(parents=True)
 
-            installed_script = store_bin / "aq-redteam-drill"
+            installed_script = store_bin / "ouros-redteam-drill"
             installed_script.write_text(DRILL_SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
             installed_script.chmod(0o755)
             (store_opa / "autonomy-tiers.rego").write_text(
