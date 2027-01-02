@@ -36,9 +36,15 @@ check_unit() {
   if [[ $profile == vm-clean ]]; then
     case "$unit" in
       ai-stack.target|ai-aidb.service|ai-hybrid-coordinator.service|ai-ralph-wiggum.service|ai-switchboard.service|llama-cpp.service|llama-cpp-embed.service|command-center-dashboard-api.service)
-        local state load
+        local state load unit_substate unit_restarts
         if load=$(systemctl show -p LoadState --value "$unit") && [[ $load == loaded ]] &&
-           state=$(systemctl show -p ActiveState --value "$unit") && [[ $state == inactive ]]; then
+           state=$(systemctl show -p ActiveState --value "$unit") && {
+             [[ $state == inactive ]] || {
+               [[ $state == activating ]] &&
+               unit_substate=$(systemctl show -p SubState --value "$unit") && [[ -n $unit_substate && $unit_substate != auto-restart ]] &&
+               unit_restarts=$(systemctl show -p NRestarts --value "$unit") && [[ $unit_restarts == 0 ]]
+             }
+           }; then
           printf 'SKIP %s (vm-clean: no local GGUF/host DB)\n' "$unit"
           skipped[$unit]=1
           return

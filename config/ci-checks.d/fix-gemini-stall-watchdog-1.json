@@ -1,0 +1,14 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-gemini-stall-watchdog.py"
+      ],
+      "paths": [
+        "scripts/testing/test-gemini-stall-watchdog.py",
+        "scripts/ai/delegate-to-gemini",
+        "scripts/ai/aq-fleet-monitor"
+      ]
+    }
+  }
+}
