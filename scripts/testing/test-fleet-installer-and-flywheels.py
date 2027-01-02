@@ -71,7 +71,7 @@ class TestFleetInstallerAndFlywheels(unittest.TestCase):
         self.assertIn("./fleet-gitops.nix", SERVICES_DEFAULT.read_text(encoding="utf-8"))
 
         cli_text = CLI_MODULE.read_text(encoding="utf-8")
-        self.assertIn("scripts/deploy/aq-install-remote", cli_text)
+        self.assertIn("scripts/deploy/ouros-install-remote", cli_text)
         self.assertIn('$out/bin/aq-install-remote', cli_text)
         self.assertIn("scripts/ai/ouros-flywheels", cli_text)
         self.assertIn('$out/bin/aq-flywheels', cli_text)

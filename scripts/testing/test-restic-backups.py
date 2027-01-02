@@ -47,7 +47,7 @@ class TestResticBackups(unittest.TestCase):
         self.assertIn("./restic-backups.nix", services_default)
 
         cli = CLI_MODULE.read_text(encoding="utf-8")
-        self.assertIn("scripts/deploy/aq-backup-verify", cli)
+        self.assertIn("scripts/deploy/ouros-backup-verify", cli)
         self.assertIn('$out/bin/aq-backup-verify', cli)
 
         cli_text = CLI_PATH.read_text(encoding="utf-8")

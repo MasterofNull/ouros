@@ -1,5 +1,10 @@
 {
   "append_checks": {
+    "tests-misc-n-r": {
+      "paths": [
+        "scripts/deploy/ouros-hw-profile"
+      ]
+    },
     "tests-aq": {
       "paths": [
         "scripts/deploy/ouros-backup-verify",
