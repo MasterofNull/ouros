@@ -58,6 +58,7 @@ _WORKFLOW_DEVIATIONS = Path(os.getenv(
 # RSI failures are recorded locally by rsi_lifecycle.  This reader deliberately
 # projects only a small, inert candidate into PRSI; it never forwards the raw
 # error text to an optimizer or an agent task.
+import rsi_circuit_breaker  # noqa: E402
 import rsi_paths  # noqa: E402
 import rsi_convene  # noqa: E402
 
@@ -1154,6 +1155,15 @@ def _rsi_non_agentic_filter(eligible: List[Dict[str, Any]], cfg: Dict[str, Any])
     return allowed, skips
 
 
+def _circuit(incident_id, max_attempts, tokens=0, outcome="attempt"):
+    try:
+        return rsi_circuit_breaker.check_and_record(
+            incident_id, tokens, outcome, max_attempts=max_attempts)
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+        print(f"Warning: RSI circuit unavailable ({type(exc).__name__})", file=sys.stderr)
+        return {"allowed": True, "circuit_open": False, "reason": "breaker_unavailable"}
+
+
 def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
     """Reconcile and dispatch a bounded RSI diagnostic/repair through isolated delegation."""
     policy = _load_policy()
@@ -1252,12 +1262,31 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
              "execution": {k: v for k, v in (row.get("execution") or {}).items() if k != "result"}}
             for row in eligible
         ]
-        selected, _sampled, _cost, _state = _reserve_actions_for_execution(selection, policy, limit)
+        rejected = []
+        expected_status = {}
+
+        def admit(row):
+            circuit = _circuit(row["raw_action"]["incident_id"], max_attempts)
+            if not circuit["circuit_open"]:
+                return True
+            original = originals[row["id"]]
+            expected_status[row["id"]] = original["status"]
+            original["status"] = "rsi_stalled"
+            original["execution"] = {
+                **(original.get("execution") or {}),
+                "last_run_at": _now(), "result": "stalled", "reason": circuit["reason"],
+            }
+            rejected.append(original)
+            return False
+
+        originals = {row.get("id"): row for row in eligible}
+        selected, _sampled, _cost, _state = _reserve_actions_for_execution(selection, policy, limit, admit=admit)
+        if rejected:
+            _merge_save(queue, rejected, _RSI_OWNED_FIELDS, expected_status)
 
         # Copy gate results back onto queue rows so skip reasons persist and are
         # reported; clear a stale skip reason once a row passes the gate.
         skipped_reasons: Dict[str, int] = {**non_agentic_skips, **gate_skips}
-        originals = {row.get("id"): row for row in eligible}
         queue_dirty = False
         for sel_row in selection:
             orig_row = originals.get(sel_row.get("id"))
@@ -1290,13 +1319,14 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                 if not rsi_gate.claim(str(row.get("id")), lease_owner, timeout_seconds + 120, store=_RSI_INCIDENTS.parent):
                     skipped_reasons["skipped_lease_held"] = skipped_reasons.get("skipped_lease_held", 0) + 1
                     continue
-                reserved, _runs = rsi_gate.reserve_daily_run(PRSI_STATE_PATH, int(rsi_cfg.get("daily_run_cap", 0) or 0))
-                if not reserved:
-                    rsi_gate.release(str(row.get("id")), lease_owner, store=_RSI_INCIDENTS.parent)
-                    skipped_reasons["skipped_daily_run_cap"] = skipped_reasons.get("skipped_daily_run_cap", 0) + 1
-                    break
             try:
                 observed_status = row.get("status")
+                incident_id = row["raw_action"]["incident_id"]
+                if binding_on:
+                    reserved, _runs = rsi_gate.reserve_daily_run(PRSI_STATE_PATH, int(rsi_cfg.get("daily_run_cap", 0) or 0))
+                    if not reserved:
+                        skipped_reasons["skipped_daily_run_cap"] = skipped_reasons.get("skipped_daily_run_cap", 0) + 1
+                        break
                 row["status"] = "rsi_running"
                 row["rsi_attempts"] = int(row.get("rsi_attempts", 0) or 0) + 1
                 receipt_meta = {"lane": lane}
@@ -1309,6 +1339,12 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                 result, receipt = _run_rsi_delegate(row, timeout_seconds, bool(args.apply), lane)
                 if substituted:
                     receipt["substituted_from"] = candidate_lanes[0]
+                failed = result == "rsi_failed"
+                refunded = failed and (_is_lane_unavailable(receipt) or _is_infra_failure(receipt))
+                tokens = receipt.get("tokens_used", 0 if refunded else int(row.get("estimated_token_cost") or 0))
+                outcome = "attempt" if refunded else rsi_circuit_breaker.delegate_outcome(result)
+                circuit = _circuit(incident_id, max_attempts, tokens, outcome)
+                receipt["circuit"] = circuit
                 if result == "rsi_failed" and _is_lane_unavailable(receipt):
                     # Lane out of quota: the repair was never attempted; refund and wait for reset.
                     row["rsi_attempts"] = max(0, int(row["rsi_attempts"]) - 1)
@@ -1333,7 +1369,7 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
                     _merge_save(queue, [row], _RSI_OWNED_FIELDS, {row.get("id"): "rsi_running"})
                     continue
                 row["rsi_infra_failures"] = 0
-                if result == "rsi_failed" and int(row["rsi_attempts"]) >= max_attempts:
+                if failed and (circuit["circuit_open"] or int(row["rsi_attempts"]) >= max_attempts):
                     result = "rsi_stalled"
                 row["status"] = result
                 row["execution"] = {"last_run_at": _now(), "result": result.removeprefix("rsi_"), "receipt": receipt}
@@ -1353,7 +1389,7 @@ def cmd_rsi_dispatch(args: argparse.Namespace) -> int:
         lock.close()
 
 
-def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[str, Any], state: Dict[str, Any], hard_limit: int) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
+def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[str, Any], state: Dict[str, Any], hard_limit: int, *, admit=None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
     budget = policy.get("budget", {}) if isinstance(policy.get("budget"), dict) else {}
     gates = policy.get("gates", {}) if isinstance(policy.get("gates"), dict) else {}
     cf = policy.get("counterfactual", {}) if isinstance(policy.get("counterfactual"), dict) else {}
@@ -1417,6 +1453,8 @@ def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[s
                 break
             continue
 
+        if admit is not None and not admit(row):
+            continue
         selected.append(row)
         remaining -= est_cost
 
@@ -1425,7 +1463,7 @@ def _select_actions_for_execution(approved: List[Dict[str, Any]], policy: Dict[s
     return selected, sampled, consumed
 
 
-def _reserve_actions_for_execution(approved, policy, limit, *, dry_run=False):
+def _reserve_actions_for_execution(approved, policy, limit, *, dry_run=False, admit=None):
     """Reserve estimates before dispatch; failed attempts keep their reservation.
 
     Both execution lanes share this lock. Never hold it across delegated work,
@@ -1436,7 +1474,7 @@ def _reserve_actions_for_execution(approved, policy, limit, *, dry_run=False):
     with lock_path.open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         state = _load_state()
-        selected, sampled, cost = _select_actions_for_execution(approved, policy, state, limit)
+        selected, sampled, cost = _select_actions_for_execution(approved, policy, state, limit, admit=admit)
         if not dry_run:
             state["remote_tokens_used"] = int(state.get("remote_tokens_used", 0) or 0) + cost
             _save_state(state)
@@ -1715,6 +1753,13 @@ def cmd_rsi_requeue(args: argparse.Namespace) -> int:
                 continue
             requeued.append(str(rid))
             if args.dry_run:
+                continue
+            try:
+                rsi_circuit_breaker.reset_circuit(row["raw_action"]["incident_id"])
+            except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+                print(f"Warning: RSI circuit reset failed ({type(exc).__name__})", file=sys.stderr)
+                requeued.pop()
+                skipped[str(rid)] = "circuit_reset_failed"
                 continue
             history = list(execution.get("requeue_history") or [])
             history.append({"at": _now(), "prior_status": row.get("status"),

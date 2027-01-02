@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Detect new aq-prefixed scripts and systemd units against a reviewed baseline."""
+import argparse
+import json
+import re
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE = "config/aq-namespace-baseline.json"
+UNIT = re.compile(r'\bsystemd\.(?:user\.)?(?:services|timers|paths|sockets)\."?(aq-[a-zA-Z0-9_-]+)')
+
+
+def scan(root):
+    scripts = root / "scripts"
+    paths = sorted(str(p.relative_to(root)) for p in scripts.rglob("aq-*")
+                   if "__pycache__" not in p.relative_to(scripts).parts
+                   and p.suffix not in {".pyc", ".pyo"}
+                   and len(p.relative_to(scripts).parts) <= 3 and p.is_file())
+    units = set()
+    for directory in ("nix/modules", "nix/home"):
+        for module in (root / directory).rglob("*.nix"):
+            units.update(UNIT.findall(module.read_text()))
+    return {"scripts": paths, "units": sorted(units)}
+
+
+def audit(root, mode):
+    current = scan(root)
+    baseline = root / BASELINE
+    if mode == "write_baseline":
+        baseline.write_text(json.dumps(current, indent=2) + "\n")
+    elif mode == "json":
+        counts = {key: len(items) for key, items in current.items()}
+        print(json.dumps(dict(current, counts=counts), indent=2))
+    else:
+        allowed = json.loads(baseline.read_text())
+        failed = False
+        for key, items in current.items():
+            for item in sorted(set(items) - set(allowed[key])):
+                print(f"New aq namespace entry ({key}): {item}")
+                failed = True
+        return int(failed)
+    return 0
+
+
+def self_test():
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        script = root / "scripts/aq-old"
+        module = root / "nix/modules/test.nix"
+        for folder in (script.parent, module.parent, (root / BASELINE).parent):
+            folder.mkdir(parents=True)
+        script.touch()
+        module.write_text("systemd.user.paths.aq-old = {};")
+        audit(root, "write_baseline")
+        if audit(root, "check") != 0:
+            return 1
+        module.write_text("")
+        if audit(root, "check") != 0:
+            return 1
+        script.with_name("aq-new").touch()
+        if audit(root, "check") != 1:
+            return 1
+        audit(root, "write_baseline")
+        module.write_text("systemd.timers.aq-new = {};")
+        return int(audit(root, "check") != 1)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    for option in ("json", "write-baseline", "check", "self-test"):
+        group.add_argument("--" + option, action="store_const", const=option.replace("-", "_"), dest="mode")
+    mode = parser.parse_args().mode
+    raise SystemExit(self_test() if mode == "self_test" else audit(ROOT, mode))

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-AQ_FIRMWARE = REPO_ROOT / "scripts" / "system" / "aq-firmware"
+AQ_FIRMWARE = REPO_ROOT / "scripts" / "system" / "ouros-firmware"
 NIX_MODULE = REPO_ROOT / "nix" / "modules" / "hardware" / "device-firmware-workbench.nix"
 
 
