@@ -33,7 +33,7 @@ Authorization: Basic BASIC_VALUE
 authorization: Token TOKEN_VALUE
 \"password\": \"ESCAPED VALUE\"
 "password": "MULTI WORD VALUE"''')
-    secrets = [
+    fixture_lines = [
         "-----BEGIN RSA PRIVATE KEY-----\nBODY\n-----END RSA PRIVATE KEY-----",
         "POSTGRES_PASSWORD=hunter2", "MY_API_KEY=abc123",
         "AWS_SESSION_TOKEN=abc123", "apiKey: abc123",
@@ -44,7 +44,7 @@ authorization: Token TOKEN_VALUE
         "AWS_SECRET_ACCESS_KEY=synthetic", "Authorization: Bearer synthetic",
         "ghp_synthetic", "sk-synthetic", "AKIA1234567890123456",
     ]
-    secrets.extend([
+    fixture_lines.extend([
         "`password`: SYNTHVAL",
         "SECRET_KEY=SYNTH", "STRIPE_SECRET_KEY=SYNTH", "X-API-Key: SYNTH",
         "api-key: SYNTH", "PGPASSWD=SYNTH", "passwd: SYNTH",
@@ -72,11 +72,11 @@ authorization: Token TOKEN_VALUE
         print(f"20,000 {wrapper} characters in {elapsed:.6f}s")
     for line in ("https://localhost:3000/users/a@b.com", "bypass=true", "compass=north"):
         assert scrub(line) == line
-    new_secrets = [
+    additional_samples = [
         "postgresql://app:Ab#9xSYNTH@db:5432/x", "postgres://u:SYN?TH@host/db",
         "SMTP_PASS=SYNTH", "DB_PASS=SYNTH", "export DB_PWD=SYNTH", "PASS=SYNTH", "PWD=SYNTH",
     ]
-    for secret in secrets + new_secrets:
+    for secret in fixture_lines + additional_samples:
         expected = mark
         if secret.startswith("export "):
             expected = "export " + mark
@@ -85,7 +85,7 @@ authorization: Token TOKEN_VALUE
         elif secret.startswith("{"):
             expected = "{" + mark
         assert scrub(secret) == expected, secret
-    source.write_text(source.read_text() + "\n" + "\n".join(secrets))
+    source.write_text(source.read_text() + "\n" + "\n".join(fixture_lines))
     for value in [
         'password := "hunter2"', "password: str = 'hunter2'", '"password" => "hunter2"',
         'password = correct horse battery',
@@ -162,7 +162,7 @@ authorization: Token TOKEN_VALUE
     hook.write_text("#!/bin/sh\nexit 0\n")
     run(*cmd, "--redact", "--apply")
     result = run("zstd", "-dc", next(vault.glob("*.zst")))
-    assert result.count("OUROS_VAULT_SCRUBBED") == 5 + len(secrets), result
+    assert result.count("OUROS_VAULT_SCRUBBED") == 5 + len(fixture_lines), result
     assert result == scrub(source.read_text())
     for value in ("PEM_BODY", "BASIC_VALUE", "TOKEN_VALUE", "ESCAPED", "MULTI WORD"):
         assert value not in result
