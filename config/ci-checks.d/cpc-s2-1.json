@@ -1,0 +1,14 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-admission-v3.py"
+      ],
+      "paths": [
+        "scripts/testing/test-admission-v3.py",
+        "scripts/governance/ouros-admission-v3",
+        "contracts/admission-grant-v3.json"
+      ]
+    }
+  }
+}
