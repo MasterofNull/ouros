@@ -13632,13 +13632,19 @@ if (typeof window !== "undefined") {
 }
 
 // Global hotkeys for operator cockpit
+function hotkeysBlocked() {
+  const activeElement = document.activeElement;
+  return document.querySelector("dialog[open], [role=dialog]:not([hidden]):not([aria-hidden=true]), .ouros-cmd-palette[open]") ||
+    (typeof document.getElementById === "function" && document.getElementById("ouros-forensics-drawer")?.open) ||
+    (typeof activeElement?.closest === "function" && activeElement.closest("input,textarea,select,[contenteditable=true]"));
+}
+
 document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open], [role=dialog]:not([hidden]):not([aria-hidden=true]), .ouros-cmd-palette[open]")) return;
-  // Ignore hotkeys when typing in inputs or textareas
-  if (document.getElementById("ouros-forensics-drawer")?.open ||
-      document.activeElement.closest("input,textarea,select,[contenteditable=true]")) return;
+  if (hotkeysBlocked()) return;
+  const activeElement = document.activeElement;
   if ((e.code === "Space" || e.key === "Enter") &&
-      document.activeElement.closest("button,a[href],[role=tab],[role=button],[role=link]")) return;
+      typeof activeElement?.closest === "function" &&
+      activeElement.closest("button,a[href],[role=tab],[role=button],[role=link]")) return;
   if (e.code === "Space") {
     e.preventDefault();
     toggleGlobalPauseUI();
@@ -13660,8 +13666,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   tabs.forEach(tab => tab.onclick = () => select(tab));
   document.addEventListener("keydown", event => {
-    if (drawer.open || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-        event.target.isContentEditable || event.target.closest("input,textarea,select")) return;
+    if (hotkeysBlocked() || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+        event.target.isContentEditable || (typeof event.target.closest === "function" && event.target.closest("input,textarea,select"))) return;
     if (/^[1-4]$/.test(event.key)) select(tabs[Number(event.key) - 1]);
   });
   let latest;

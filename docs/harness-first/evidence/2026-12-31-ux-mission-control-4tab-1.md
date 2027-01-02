@@ -21,6 +21,28 @@ Bounded review fixes with orchestrator integration.
 `bash scripts/governance/tier0.d/check-activation-manifest.sh`
 
 ## Validation Evidence
+
+`python3 scripts/testing/test-ux-design-tokens.py`
+
+```text
+PASS OKLCH tokens
+PASS Ctrl+K and Cmd+K without external calls
+PASS shared assets in dashboard.html
+PASS shared assets in scripts/ai/aq-help-center
+PASS Help Center asset routes
+PASS dialog hotkey isolation
+```
+
+`python3 scripts/testing/test-ux-mission-control-4tab.py`
+
+```text
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.138s
+
+OK
+```
+
 Navigation test on `git show 8281fb036:dashboard.html` (panel-overview), followed by the suite on HEAD.
 
 ```text
