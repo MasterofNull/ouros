@@ -41,6 +41,20 @@ Session codex-20270101-163102-338a94 verified bold, italic, underscore and strik
 - Preflight output `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`
 
 
+Session codex-20270101-163931-3s404l verified six space-separated labels. The scanner previously split names at spaces and retried unbounded emphasis runs. Both wrapper matches now consume at most three characters.
+
+Both commands exited 0.
+
+```text
+python3 scripts/testing/test-ouros-vault-offload.py
+20,000 * characters in 0.017160s
+20,000 ~ characters in 0.022497s
+88,000-byte PEM scan: 0.041384s
+PASS vault offload
+python3 scripts/governance/ouros-preflight --json
+{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
+```
+
 ## Rollback Plan
 Revert the slice and retain the private vault.
 

@@ -15,8 +15,8 @@ MARK = "OUROS_VAULT_SCRUBBED"
 URL = re.compile(r"""(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]*+://)([^\s"'<>]*)""")
 HOST = re.compile(r"[^/@]+(?:/|$)")
 TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
-KEY = re.compile(r"""[*_~]*([\w-]+)\\?["'`]?\]?[*_~]*([ \t]*)(:=|=>|=|:)?""")
-SECRET = re.compile(r"password|passwd|secret|token|api[-_]?key|private[-_]?key|authorization", re.I)
+KEY = re.compile(r"""[*_~]{0,3}((?i:api key|private key|secret key|access token|client secret|auth token)|[\w-]+)\\?["'`]?\]?[*_~]{0,3}([ \t]*)(:=|=>|=|:)?""")
+SECRET = re.compile(r"password|passwd|secret|token|api[-_ ]?key|private[-_ ]?key|authorization", re.I)
 COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
 
 

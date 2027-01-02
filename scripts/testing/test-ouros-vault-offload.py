@@ -60,6 +60,16 @@ authorization: Token TOKEN_VALUE
     ])
     scrub = runpy.run_path(str(CLI))["scrub"]
     mark = "OUROS_VAULT_SCRUBBED"
+    for label in ("API key", "**Private Key**", "Secret Key", "Access Token",
+                  "Client Secret", "Auth Token"):
+        assert scrub(f"{label}: SYNTH") == mark, label
+    for wrapper in "*~":
+        line = wrapper * 20_000
+        started = time.perf_counter()
+        assert scrub(line) == line
+        elapsed = time.perf_counter() - started
+        assert elapsed < 5.0, elapsed
+        print(f"20,000 {wrapper} characters in {elapsed:.6f}s")
     for secret in secrets:
         expected = mark
         if "://" in secret:
