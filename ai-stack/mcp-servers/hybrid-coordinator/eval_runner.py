@@ -201,6 +201,19 @@ async def score_answer_relevance(query: str, response: str) -> Optional[float]:
     return round(_cosine_sim(q_emb, r_emb), 4)
 
 
+def canonical_text(doc: Any) -> str:
+    if isinstance(doc, dict):
+        for source in (doc, doc.get("payload")):
+            if isinstance(source, dict):
+                for key in ("content", "text", "snippet", "solution", "context",
+                            "summary", "description", "fact", "body", "error_message",
+                            "problem", "resolution"):
+                    value = source.get(key)
+                    if isinstance(value, str) and bool(value.strip()):
+                        return value.strip()
+    return ""
+
+
 def score_context_precision(retrieved_docs: List[Any]) -> float:
     """
     Context Precision (simplified): fraction of retrieved docs with non-empty content.
@@ -209,17 +222,7 @@ def score_context_precision(retrieved_docs: List[Any]) -> float:
     """
     if not retrieved_docs:
         return 0.0
-    def _doc_text(d: dict) -> str:
-        # Phase 141: docs nest content under payload (Qdrant result structure)
-        top = d.get("content") or d.get("text") or d.get("snippet") or ""
-        if top:
-            return str(top)
-        p = d.get("payload") or {}
-        return str(
-            p.get("content") or p.get("solution") or p.get("text") or
-            p.get("context") or p.get("snippet") or ""
-        )
-    non_empty = sum(1 for d in retrieved_docs if isinstance(d, dict) and _doc_text(d).strip())
+    non_empty = sum(bool(canonical_text(doc)) for doc in retrieved_docs)
     return round(non_empty / len(retrieved_docs), 4)
 
 

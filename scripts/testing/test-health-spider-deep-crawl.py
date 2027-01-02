@@ -11,7 +11,7 @@ from subprocess import CompletedProcess
 from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[2]
-spider = importlib.machinery.SourceFileLoader("spider", str(root / "scripts/ai/aq-health-spider")).load_module()
+spider = importlib.machinery.SourceFileLoader("spider", str(root / "scripts/ai/ouros-health-spider")).load_module()
 
 
 class Crawl(unittest.TestCase):

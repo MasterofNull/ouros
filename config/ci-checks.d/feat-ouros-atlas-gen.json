@@ -1,0 +1,18 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "flake.lock",
+        "nix/modules/core/options.nix",
+        "config/activation-manifest.json",
+        "scripts/governance/ouros-atlas-gen",
+        "docs/architecture/SYSTEM-ATLAS.md",
+        "scripts/governance/tier0.d/check-system-atlas.sh",
+        "scripts/testing/test-ouros-atlas-gen.py"
+      ],
+      "tests": [
+        "scripts/testing/test-ouros-atlas-gen.py"
+      ]
+    }
+  }
+}

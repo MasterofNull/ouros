@@ -128,7 +128,7 @@ def main() -> None:
         # Missing traits in facter report emit explicit warnings rather than silently guessing
         assert len(hw_res["warnings"]) == 3, hw_res["warnings"]
         # Live probe: "Intel Corporation" must not match "ati" substring; hybrid laptop emits secondary_igpu_vendor
-        hw_loader = importlib.machinery.SourceFileLoader("aq_hw_profile", str(ROOT / "scripts/deploy/aq-hw-profile"))
+        hw_loader = importlib.machinery.SourceFileLoader("aq_hw_profile", str(ROOT / "scripts/deploy/ouros-hw-profile"))
         hw_spec = importlib.util.spec_from_loader(hw_loader.name, hw_loader)
         assert hw_spec is not None
         hw_mod = importlib.util.module_from_spec(hw_spec)
@@ -150,7 +150,7 @@ def main() -> None:
         (pkg / "bin").mkdir(parents=True)
         (pkg / "share/ouros/host-init/_example").mkdir(parents=True)
         shutil.copy2(ROOT / "scripts/deploy/ouros-host-init", pkg / "bin/ouros-host-init")
-        shutil.copy2(ROOT / "scripts/deploy/aq-hw-profile", pkg / "share/ouros/host-init/aq-hw-profile")
+        shutil.copy2(ROOT / "scripts/deploy/ouros-hw-profile", pkg / "share/ouros/host-init/aq-hw-profile")
         for sample_name in ("default.nix.sample", "facts.nix.sample", "home.nix.sample"):
             shutil.copy2(ROOT / "nix/hosts/_example" / sample_name, pkg / "share/ouros/host-init/_example" / sample_name)
         pkg_out = root / "pkg-node"

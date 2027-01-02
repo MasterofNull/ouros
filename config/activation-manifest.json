@@ -256,7 +256,7 @@
       "entrypoint": "scripts/ai/lib/rsi_convene.py",
       "live_caller": "scripts/automation/prsi-orchestrator.py",
       "enable": null,
-      "health_signal": "scripts/ai/aq-rsi:cmd_convene",
+      "health_signal": "scripts/ai/ouros-rsi:cmd_convene",
       "deferral": {
         "date": "2026-11-06",
         "reason": "Code default is off (RSI_CONVENE unset). The ai-prsi-rsi-dispatch unit sets RSI_CONVENE=1, the ~/.gemini write path, pkgs.nodejs on PATH and a 2G memory cap in nix/modules/roles/ai-stack.nix, so rounds run only after the next rebuild (nixos-rebuild switch). Until then no seat runs.",
@@ -515,6 +515,40 @@
       ]
     },
     {
+      "feature": "OuROS event watchd",
+      "owner_next_step": "wire",
+      "review_by": "2027-01-31",
+      "unfinished_reason": "Phase 2 cutover requires shadow validation and owner approval.",
+      "consumers": [],
+      "entrypoint": "nix/modules/services/ouros-watchd.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "services.ourosWatchd.enable",
+      "health_signal": "nix/modules/services/ouros-watchd.nix:ouros-security-watch",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Phase 2 cutover requires shadow validation and owner approval.",
+        "tracking": "docs/harness-first/evidence/2026-12-31-ouros-event-watchd-1.md",
+        "review_by": "2027-01-31"
+      }
+    },
+    {
+      "feature": "OuROS event watchd shadow security consolidation",
+      "owner_next_step": "wire",
+      "review_by": "2027-01-31",
+      "unfinished_reason": "Phase 2 cutover requires shadow validation and owner approval.",
+      "consumers": [],
+      "entrypoint": "nix/modules/services/ouros-watchd.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "services.ourosWatchd.consolidate",
+      "health_signal": "nix/modules/services/ouros-watchd.nix:ouros-active-defense",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Phase 2 cutover requires shadow validation and owner approval.",
+        "tracking": "docs/harness-first/evidence/2026-12-31-ouros-event-watchd-1.md",
+        "review_by": "2027-01-31"
+      }
+    },
+    {
       "feature": "Active Defense & Cyber Deception (ai-ssh-tarpit endlessh-go + auditd honey-token canary vault)",
       "entrypoint": "nix/modules/services/active-defense.nix",
       "live_caller": "nix/modules/services/default.nix",
@@ -702,7 +736,7 @@
       "entrypoint": "scripts/security/aq-owner-sign",
       "live_caller": "scripts/ai/aq-dev-tracker",
       "enable": null,
-      "health_signal": "scripts/security/aq-owner-sign:verify_payload",
+      "health_signal": "scripts/security/ouros-owner-sign:verify_payload",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true) using upstream OpenSSH ssh-keygen -Y sign/verify (hardware FIDO2 sk-ssh-ed25519@openssh.com and ssh-ed25519) with fail-closed dev_tracker.verify_owner_signature integration on aq-dev-tracker accept.",
       "observed_by": "aq-owner-sign status --json; scripts/testing/test-boot-verify-and-owner-sign.py",
       "consumers": [
@@ -720,7 +754,7 @@
     },
     {
       "feature": "Agent step-journal boot reconciliation & weekly zstd retention (aq-boot-reconcile / ai-boot-reconcile / ai-journal-retention.timer)",
-      "entrypoint": "scripts/ai/aq-boot-reconcile",
+      "entrypoint": "scripts/ai/ouros-boot-reconcile",
       "live_caller": "nix/modules/roles/ai-stack.nix",
       "enable": "mySystem.roles.aiStack.enable",
       "health_signal": "nix/modules/roles/ai-stack.nix:ai-boot-reconcile",
@@ -897,23 +931,23 @@
       ]
     },
     {
-      "feature": "Battery charge threshold status & mode CLI (aq-battery-mode)",
-      "entrypoint": "scripts/system/aq-battery-mode",
+      "feature": "Battery charge threshold status & mode CLI (ouros-battery-mode)",
+      "entrypoint": "scripts/system/ouros-battery-mode",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/system/aq-battery-mode:read_status",
+      "health_signal": "scripts/system/ouros-battery-mode:read_status",
       "state": "on: packaged in ourosCliPkg inside nix/modules/core/ouros-cli.nix (zero package-count drift); inspects BAT0 charge thresholds and switches between conservation (75%/80%) and travel (95%/100%) modes without invoking sudo.",
-      "observed_by": "aq-battery-mode status --json; scripts/testing/test-battery-care.py",
+      "observed_by": "ouros-battery-mode status --json; scripts/testing/test-battery-care.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-battery-mode"
+          "ref": "ouros-battery-mode"
         },
         {
           "path": "scripts/testing/test-battery-care.py",
           "kind": "test-only",
-          "ref": "aq-battery-mode"
+          "ref": "ouros-battery-mode"
         }
       ]
     },
@@ -922,7 +956,7 @@
       "entrypoint": "scripts/security/aq-cred-radar",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/security/aq-cred-radar:run_radar",
+      "health_signal": "scripts/security/ouros-cred-radar:run_radar",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true); checks Claude OAuth expiresAt, Codex quota cooldown markers, gh auth status exit code, and /run/secrets/* metadata without reading or printing secrets.",
       "observed_by": "aq-cred-radar --json; scripts/testing/test-cred-radar.py",
       "consumers": [
@@ -938,7 +972,7 @@
       "entrypoint": "scripts/deploy/aq-hw-profile",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/deploy/aq-hw-profile:classify_hardware",
+      "health_signal": "scripts/deploy/ouros-hw-profile:classify_hardware",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true) with reusable host-class overlays server-headless-worker.nix and workstation-gpu-tier3.nix imported in flake.nix.",
       "observed_by": "aq-hw-profile --json; aq-hw-profile --nix; scripts/testing/test-hw-profile.py",
       "consumers": [
@@ -956,17 +990,17 @@
     },
     {
       "feature": "Pillar 13 OPA 4-Tier Autonomy Policy & Kill Switch (aq-autonomy + config/opa/autonomy-tiers.rego)",
-      "entrypoint": "scripts/ai/aq-autonomy",
+      "entrypoint": "scripts/ai/ouros-autonomy",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/ai/aq-autonomy:cmd_status",
+      "health_signal": "scripts/ai/ouros-autonomy:cmd_status",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true) alongside config/opa/autonomy-tiers.rego; operator CLI and fail-closed OPA 4-tier blast-radius policy gate ready for autonomous daemon integration.",
       "observed_by": "aq-autonomy status --json; aq-autonomy classify --action restart_service --json; scripts/testing/test-autonomy-tiers-opa.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-autonomy"
+          "ref": "ouros-autonomy"
         },
         {
           "path": "scripts/testing/test-autonomy-tiers-opa.py",
@@ -1000,7 +1034,7 @@
       "entrypoint": "scripts/deploy/aq-backup-verify",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/deploy/aq-backup-verify:build_status",
+      "health_signal": "scripts/deploy/ouros-backup-verify:build_status",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true) for inspecting restic-backups-ouros-state.timer and local AI-stack state directories.",
       "observed_by": "aq-backup-verify status --json; scripts/testing/test-restic-backups.py",
       "consumers": [
@@ -1109,7 +1143,7 @@
       "entrypoint": "scripts/deploy/aq-install-remote",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/deploy/aq-install-remote:build_plan",
+      "health_signal": "scripts/deploy/ouros-install-remote:build_plan",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true); emits safe dry-run 2-step nixos-facter + nixos-anywhere/disko plans and refuses destructive execution unless both --execute and --confirm-wipe are supplied.",
       "observed_by": "aq-install-remote plan --host <name> --target root@<ip> --json; scripts/testing/test-fleet-installer-and-flywheels.py",
       "consumers": [
@@ -1147,17 +1181,17 @@
     },
     {
       "feature": "Pillar 13 OPA-Gated Temporal Flywheel Registry (aq-flywheels)",
-      "entrypoint": "scripts/ai/aq-flywheels",
+      "entrypoint": "scripts/ai/ouros-flywheels",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/ai/aq-flywheels:build_status",
+      "health_signal": "scripts/ai/ouros-flywheels:build_status",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true); manages the 5 idle-priority Temporal flywheels (self-heal, frontier-scout, auto-upgrade, intelligence-flywheel, weekly-resilience-brief) with live Temporal :7233 reachability probe and fail-closed aq-autonomy OPA gate enforcement.",
       "observed_by": "aq-flywheels list --json; aq-flywheels status --json; aq-flywheels check-gate self-heal --json; scripts/testing/test-fleet-installer-and-flywheels.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-flywheels"
+          "ref": "ouros-flywheels"
         },
         {
           "path": "scripts/testing/test-fleet-installer-and-flywheels.py",
@@ -1168,17 +1202,17 @@
     },
     {
       "feature": "Best-of-N multi-model speculative worktree racing CLI (aq-race)",
-      "entrypoint": "scripts/ai/aq-race",
+      "entrypoint": "scripts/ai/ouros-race",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/ai/aq-race:cmd_run",
+      "health_signal": "scripts/ai/ouros-race:cmd_run",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true) alongside scripts/ai/lib/speculative_race.py; runs N isolated candidate worktrees with deterministic fail-closed objective scoring and race receipt persistence.",
       "observed_by": "aq-race run --dry-run --json; aq-race list --json; scripts/testing/test-aq-race.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-race"
+          "ref": "ouros-race"
         },
         {
           "path": "scripts/testing/test-aq-race.py",
