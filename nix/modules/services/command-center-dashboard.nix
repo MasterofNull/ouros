@@ -464,6 +464,8 @@ in {
         ["network-online.target" "prometheus.service"]
         ++ lib.optionals cfg.roles.aiStack.enable ["ai-stack.target"];
       serviceConfig = {
+        MemoryHigh = lib.mkDefault "1G";
+        MemoryMax = lib.mkDefault "1536M";
         Type = "simple";
         # Phase 72.x — attach AppArmor profile (complain mode; enforce after May-30 soak)
         AppArmorProfile = "command-center-dashboard-api";
