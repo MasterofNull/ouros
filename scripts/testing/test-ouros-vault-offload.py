@@ -45,6 +45,7 @@ authorization: Token TOKEN_VALUE
         "ghp_synthetic", "sk-synthetic", "AKIA1234567890123456",
     ]
     secrets.extend([
+        "`password`: SYNTHVAL",
         "SECRET_KEY=SYNTH", "STRIPE_SECRET_KEY=SYNTH", "X-API-Key: SYNTH",
         "api-key: SYNTH", "PGPASSWD=SYNTH", "passwd: SYNTH",
         '{"tokens": "SYNTH"}', '--password value', '--token SYNTH',

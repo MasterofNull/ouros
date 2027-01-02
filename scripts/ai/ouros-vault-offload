@@ -15,7 +15,7 @@ MARK = "OUROS_VAULT_SCRUBBED"
 URL = re.compile(r"""(?<![a-zA-Z0-9+.-])([a-zA-Z][a-zA-Z0-9+.-]*+://)([^\s"'<>]*)""")
 HOST = re.compile(r"[^/@]+(?:/|$)")
 TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_|sk-|hf_|xox[baprs]-|AIza|AKIA|ASIA)[A-Za-z0-9_-]{4,}")
-KEY = re.compile(r"""([\w-]+)\\?["']?\]?([ \t]*)(:=|=>|=|:)?""")
+KEY = re.compile(r"""([\w-]+)\\?["'`]?\]?([ \t]*)(:=|=>|=|:)?""")
 SECRET = re.compile(r"password|passwd|secret|token|api[-_]?key|private[-_]?key|authorization", re.I)
 COUNT = re.compile(r"""\s*["']?\d+["']?\s*[,;}\]]*\s*""")
 
@@ -98,7 +98,7 @@ def scrub(text):
                     and COUNT.fullmatch(body, match.end())):
                 continue
             start = match.start()
-            if start and body[start - 1] in "'\"":
+            if start and body[start - 1] in "'\"`":
                 start -= 1
             if not operator and not (key.startswith("--") and space):
                 if start == match.start() or not following or not following.lstrip().startswith(":"):

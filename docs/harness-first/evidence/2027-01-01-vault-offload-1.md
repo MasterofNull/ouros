@@ -22,7 +22,7 @@ Session codex-20270101-151048-cg665g verified nested worktree preservation, reje
 - `python3 scripts/testing/test-ouros-vault-offload.py` exited 0 with `PASS vault offload`.
 - `python3 scripts/governance/ouros-preflight --json` exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
 
-Session codex-20270101-151720-2eyg3r verified full-line and indented redaction, JSON URLs, numeric counts and the 80,000-character limit of 0.2 seconds.
+Session codex-20270101-151720-2eyg3r verified full-line and indented redaction, JSON URLs, numeric counts and the 80,000-character limit of 5.0 seconds.
 
 - `python3 scripts/testing/test-ouros-vault-offload.py` exited 0 with `PASS vault offload`.
 - `python3 scripts/governance/ouros-preflight --json` exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
@@ -33,6 +33,9 @@ Session codex-20270101-152837-f648i6 verified ordinary words, bracketed keys, sp
 - `python3 scripts/governance/ouros-preflight --json` exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`.
 
 Session codex-20270101-161636-n2pgzy passed the vault regression with an 88,000-byte scan in 0.011883s. PGP and RSA bodies were removed, prose survived, and ambiguous assignments blocked archive creation. Ran `python3 scripts/governance/ouros-preflight --json`.
+
+The Markdown key regression passed. Preflight exited 0 with `{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}`
+
 ## Rollback Plan
 Revert the slice and retain the private vault.
 
