@@ -2,6 +2,7 @@
 """Exercise workspace discovery and sandbox boundaries."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -76,18 +77,21 @@ class Dispatch(unittest.TestCase):
                 argv: list[str] = json.loads(
                     self.invoke("plan", "--project", "repo-a", "--task-id", "job", *extra).stdout
                 )
-                if shutil.which("bwrap") and (git := shutil.which("git")):
-                    result = subprocess.run(
-                        [*argv, str(Path(git).resolve()), "status"],
-                        capture_output=True, text=True, check=False
-                    )
-                    print(f"{label} bwrap git status exit {result.returncode}", flush=True)
-                    self.assertEqual(result.returncode, 0, result.stderr)
                 if extra:
                     for flag, path in (("--ro-bind", repo / ".git"), ("--bind", admin)):
                         self.assertTrue(any(
                             argv[i:i+3] == [flag, str(path), str(path)] for i in range(len(argv))
                         ))
+                git_path = os.path.realpath(shutil.which("git") or "")
+                bwrap_path = shutil.which("bwrap")
+                if not bwrap_path or not git_path.startswith("/nix/store/"):
+                    self.skipTest("live bwrap sandbox check requires bwrap and Nix-store git (dispatcher binds /nix/store only)")
+                result = subprocess.run(
+                    [*argv, git_path, "status"],
+                    capture_output=True, text=True, check=False
+                )
+                print(f"{label} bwrap git status exit {result.returncode}", flush=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_reject(self) -> None:
         (self.root / "escape").symlink_to(self.root.parent)
