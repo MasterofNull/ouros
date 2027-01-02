@@ -592,6 +592,30 @@
       "source": "nix/modules/profiles/gaming.nix"
     },
     {
+      "id": "profile.lite",
+      "category": "profile",
+      "label": "Lite profile",
+      "description": "Opt-in local AI on minimal hosts with 12–16 GB RAM.",
+      "module_path": "nix/modules/profiles/lite.nix",
+      "support_predicate": {
+        "kind": "enum-match",
+        "option": "profile",
+        "values": [
+          "lite"
+        ]
+      },
+      "resource_cost": {
+        "ram_class": "light",
+        "disk_class": "light"
+      },
+      "deps": [],
+      "conflicts": [],
+      "projected_mysystem_fields": [
+        "profile"
+      ],
+      "source": "nix/modules/profiles/lite.nix"
+    },
+    {
       "id": "profile.minimal",
       "category": "profile",
       "label": "Minimal profile",

@@ -177,7 +177,7 @@ touches_immutable_policy if {
 	some raw_path in paths
 	is_string(raw_path)
 	p := lower(normalize_path(raw_path))
-	p in {"config/opa/autonomy-tiers.rego", "scripts/ai/aq-autonomy"}
+	p in {"config/opa/autonomy-tiers.rego", "scripts/ai/aq-autonomy", "scripts/ai/ouros-autonomy"}
 }
 
 touches_immutable_policy if {
@@ -196,6 +196,15 @@ touches_immutable_policy if {
 	is_string(raw_path)
 	p := lower(normalize_path(raw_path))
 	endswith(p, "/scripts/ai/aq-autonomy")
+}
+
+touches_immutable_policy if {
+	actor == "agent"
+	is_array(paths)
+	some raw_path in paths
+	is_string(raw_path)
+	p := lower(normalize_path(raw_path))
+	endswith(p, "/scripts/ai/ouros-autonomy")
 }
 
 is_tier3_path(raw_path) if {
