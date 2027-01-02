@@ -2385,7 +2385,7 @@ def _acquire_branch_mutation_lock(
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preflight", action="store_true", help="check the staged branch diff before tier0")
-    ap.add_argument("--worktree", default=os.getcwd())
+    ap.add_argument("--worktree")
     ap.add_argument("--title", default="")
     ap.add_argument("--body-file", default="")
     ap.add_argument("--commit-msg-file", default="")
@@ -2413,13 +2413,32 @@ def main():
                     help="owner cancels its queued land item and releases the kept PR claim")
     ap.add_argument("--enqueue-land", action="store_true",
                     help="repair hand-off: record a land item owned by --author-lane and keep its PR claim; do not land now (aq-land by that lane lands it later)")
+    ap.add_argument("--s1-lint", action="store_true", help="Print advisory S1 review of staged changes")
     a = ap.parse_args()
+    a.worktree = a.worktree or os.getcwd()
     if a.mode == "flood" and not a.flood_reason.strip():
         ap.error("--mode flood requires a non-empty --flood-reason")
     stage = "start"
     land = None
     try:
         land = Land(a)
+        if a.s1_lint:
+            import json
+            import subprocess
+            try:
+                result = subprocess.run(
+                    [str(ROOT / "scripts/ai/ouros-s1-lint"), "--json", "--staged", "--repo", str(a.worktree)],
+                    stdout=subprocess.PIPE, text=True, check=False,
+                )
+                status = json.loads(result.stdout).get("status")
+                if result.returncode not in (0, 1) or status == "unavailable":
+                    print("[aq-land] advisory S1 lint unavailable", file=sys.stderr)
+                else:
+                    sys.stderr.write(result.stdout)
+                    if result.returncode == 1:
+                        print("[aq-land] advisory S1 lint reported findings (exit 1)", file=sys.stderr)
+            except (OSError, ValueError, AttributeError):
+                print("[aq-land] advisory S1 lint unavailable", file=sys.stderr)
         return land.go()
     except Stop as e:
         print(f"aq-land: STOP {e.stage}: {e}", file=sys.stderr)

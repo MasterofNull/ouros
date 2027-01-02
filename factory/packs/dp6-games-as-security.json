@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "pack_id": "dp6-games-as-security",
   "name": "DP6 — Games as Security — Air-Gapped Red-vs-Blue Arenas & Netcode Hardening",
-  "status": "planned",
+  "status": "active",
   "entry_manifest": "factory/factory.yaml",
   "upstream_tools": [
     "python3"

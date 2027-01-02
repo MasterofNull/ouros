@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Audit coordinator records under an exclusive, cooperative directory lock."""
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+import tempfile
+
+
+def unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return result
+
+
+def reject(value):
+    raise ValueError("invalid JSON number")
+
+
+def audit(root, apply, report):
+    now = dt.datetime.now(dt.timezone.utc)
+    changes = {}
+    for name in ("approvals.json", "PENDING.json", "checkpoints.json"):
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"missing or unsafe {name}")
+        records = json.loads(path.read_bytes(), object_pairs_hook=unique, parse_constant=reject)
+        payload = records
+        if name == "PENDING.json" and isinstance(payload, dict):
+            records = payload.get("in_flight")
+        if not isinstance(records, list):
+            raise ValueError(f"expected array in {name}")
+        seen = set()
+        for record in records:
+            if not isinstance(record, dict):
+                raise ValueError("expected record")
+            key = record.get("id")
+            if not isinstance(key, str) or not key.strip() or key in seen:
+                raise ValueError("invalid or duplicate id")
+            seen.add(key)
+            if (record.get("owner") != "coordinator"
+                    or record.get("authority", "coordinator") != "coordinator"
+                    or record.get("projection", False) is not False):
+                raise ValueError(f"invalid authority in {name} for {key}")
+            status = record.get("status")
+            terminal = "quarantined" if name == "checkpoints.json" else "expired"
+            if status not in (None, "active", "held", terminal):
+                raise ValueError("invalid status")
+            lease = record.get("lease_expires_at")
+            if lease is not None and not isinstance(lease, str):
+                raise ValueError("invalid lease")
+            deadline = dt.datetime.fromisoformat(lease) if lease else None
+            if deadline and deadline.tzinfo is None:
+                raise ValueError("timezone required")
+            if status in (terminal, "held"):
+                continue
+            if status is None or not deadline or deadline <= now:
+                ambiguous = status is None or deadline is None
+                reason = "orphaned" if ambiguous else "expired"
+                if ambiguous:
+                    terminal = "held"
+                report["plan"].append(dict(file=name, id=key, reason=reason, status=terminal))
+                record["status"] = terminal
+                changes[path] = payload
+    report["plan"].sort(key=lambda item: (item["file"], item["id"]))
+    if apply and changes:
+        archive = root / "archive"
+        if archive.is_symlink():
+            raise ValueError("unsafe archive")
+        backup = archive / now.strftime("%Y%m%dT%H%M%S.%fZ")
+        backup.mkdir(parents=True)
+        for path, records in changes.items():
+            os.link(path, backup / path.name)
+            st = path.stat()
+            output = tempfile.NamedTemporaryFile(dir=root, delete=False)
+            try:
+                with output:
+                    output.write(json.dumps(records, allow_nan=False, indent=2).encode() + b"\n")
+                    output.flush()
+                    if (st.st_uid, st.st_gid) != (os.geteuid(), os.getegid()):
+                        os.fchown(output.fileno(), st.st_uid, st.st_gid)
+                    os.fchmod(output.fileno(), stat.S_IMODE(st.st_mode))
+                    os.fsync(output.fileno())
+                os.replace(output.name, path)
+            except BaseException:
+                os.unlink(output.name)
+                raise
+            report["applied"].append(path.name)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["inspect", "reconcile"])
+    parser.add_argument("--state-dir", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = dict(plan=[], applied=[])
+    try:
+        fd = os.open(args.state_dir, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            audit(args.state_dir, args.command == "reconcile" and not args.dry_run, report)
+        finally:
+            os.close(fd)
+    except (OSError, ValueError, OverflowError, RecursionError) as exc:
+        report["error"] = str(exc)
+    print(json.dumps(report, sort_keys=True))
+    return int("error" in report or (args.command == "inspect" and bool(report["plan"])))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

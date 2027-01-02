@@ -148,7 +148,14 @@ let
   mutableLogDir = cfg.deployment.mutableSpaces.aiStackLogDir;
   singleLineValue = value:
     lib.replaceStrings ["\r" "\n"] [" " " "] value;
-  mcpIntegrityBaseline = "${mutableStateDir}/mcp-source-baseline.sha256";
+  mcpServerDir = "${repoSource}/ai-stack/mcp-servers";
+  mcpIntegrityBaseline = pkgs.runCommand "ai-mcp-source-baseline.sha256" {
+    nativeBuildInputs = [pkgs.findutils];
+  } ''
+    set -o pipefail
+    find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
+    test -s "$out"
+  '';
   migrationsIni = "${toString repoSource}/ai-stack/migrations/alembic.ini";
   aidbConfig = pkgs.writeText "aidb-config.yaml" ''
     server:
@@ -1881,7 +1888,12 @@ in {
           pkgs.findutils
           pkgs.jq
           pkgs.nodejs
-          pkgs.pip-audit
+          (pkgs.pip-audit.overridePythonAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace pyproject.toml \
+                --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2,<5'
+            '';
+          }))
           pkgs.python3
           pkgs.rage
           pkgs.sops
@@ -2044,7 +2056,7 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
-        path = with pkgs; [bash coreutils curl gnugrep python3];
+        path = with pkgs; [bash coreutils curl gh gnugrep python3];
         serviceConfig =
           commonServiceConfig
           // {
@@ -2064,8 +2076,10 @@ in {
             ReadWritePaths = [
               "${mcp.repoPath}/.agents/telemetry"
               "${mcp.repoPath}/.agents/attention"
+              config.mySystem.deployment.mutableSpaces.aiStackRsiDir
             ];
             Environment = [
+              "RSI_STATE_DIR=${config.mySystem.deployment.mutableSpaces.aiStackRsiDir}"
               "REPO_ROOT=${mcp.repoPath}"
               "OWNER_ACCEPTANCE_ALLOWLIST_PATH=${ownerAcceptanceAllowlist}"
               "OWNER_ACCEPTANCE_ALLOWLIST_SHA256=${ownerAcceptanceAllowlistSha256}"
@@ -2644,7 +2658,7 @@ in {
             ExecStart = "${pkgs.bash}/bin/bash ${toString repoSource}/scripts/testing/check-mcp-integrity.sh";
             SuccessExitStatus = [0];
             Environment = [
-              "MCP_SERVER_DIR=${toString repoSource}/ai-stack/mcp-servers"
+              "MCP_SERVER_DIR=${mcpServerDir}"
               "MCP_INTEGRITY_BASELINE=${mcpIntegrityBaseline}"
               "MCP_INTEGRITY_ALERT_DIR=/var/lib/ai-mcp-integrity/alerts"
             ];
@@ -2989,6 +3003,9 @@ in {
             /nix/store/**/bin/gitleaks ix,
             /nix/store/*-coreutils-*/bin/coreutils ix,
             /var/lib/ai-stack/flush/latest.json r,
+            owner /tmp/** rw,
+            /sys/class/nvme/ r,
+            @{PROC}/sys/kernel/random/uuid r,
             # Repo read (dashboard reads Python directly from repo)
             ${repoSource}/** r,
             # Python's importer lists the root itself to resolve the scripts namespace package.
@@ -3007,7 +3024,12 @@ in {
             /etc/aq-activation/deployment-id r,
             /nix/store/*-coreutils-full-*/bin/coreutils rix,
 
+            /sys/kernel/security/lsm r,
+            /home/${cfg.primaryUser}/.gitconfig r,
+            /home/${cfg.primaryUser}/.config/git/ignore r,
+
             # Nix store
+            /nix/store/ r,
             /nix/store/** r,
             /nix/store/**/*.so* mr,
             /nix/store/**/bin/python3* ix,
@@ -3145,7 +3167,14 @@ in {
             /var/log/journal/ r,  # open
             /proc/sys/kernel/random/boot_id r,  # open
             # auto-added by apparmor-fix-agent 2026-05-30
-            /var/lib/llama-cpp/models/ r,  # open
+            /var/ r,
+            /var/lib/ r,
+            /var/lib/llama-cpp/ r,
+            /var/lib/nixos-ai-stack/ r,
+            /var/lib/llama-cpp/models/ r,
+            /var/lib/llama-cpp/models/** r,
+            /var/lib/nixos-ai-stack/model-imports/ rwk,
+            /var/lib/nixos-ai-stack/model-imports/** rwk,
             # Read-only KV-cache telemetry and maintenance snapshots (unblocks osi-layered 87.4.1)
             /var/lib/llama-cpp/kv-cache/ r,
             /var/lib/llama-cpp/kv-cache/** r,

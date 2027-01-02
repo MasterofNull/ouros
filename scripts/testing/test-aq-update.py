@@ -25,6 +25,15 @@ STATE = ".agent/collaboration/rsi-incidents.json"
 
 KILL_PARENT = 'kill -9 "$PPID"'
 STUBS = {
+    "systemctl": """#!/bin/sh
+case "$*" in
+  "show -p Environment --value ai-mcp-integrity-check.service")
+    echo "MCP_INTEGRITY_BASELINE=${TEST_BASELINE:-/var/lib/mcp/baseline.json}" ;;
+  "start ai-mcp-integrity-check.service")
+    echo "systemctl $*" >> "$STUB_DIR/calls.log" ;;
+  *) exit 1 ;;
+esac
+""",
     "nix": """#!/bin/sh
 shift 2
 sub="$1 $2"
@@ -634,6 +643,17 @@ def t_deploy_qa_failure_retries_qa_without_rebuild(fx):
     check(p.returncode == 0, p.stderr + p.stdout)
     check(fx.calls().count("deploy") == 1 and fx.calls().count("qa") == 4, fx.calls())
     check(fx.ledger()[-1]["event"] == "finished", fx.ledger())
+
+
+@with_fx
+def t_declarative_baseline_starts_integrity_check(fx):
+    fx.advance("nix/mod.nix", "2\n")
+    fx.prepare()
+    result = fx.run("--deploy", TEST_BASELINE="/nix/store/test-baseline.json")
+    check(result.returncode == 0, result.stderr + result.stdout)
+    calls = fx.calls()
+    check(calls.count("systemctl start ai-mcp-integrity-check.service") == 1, calls)
+    check("baseline" not in calls, calls)
 
 
 @with_fx

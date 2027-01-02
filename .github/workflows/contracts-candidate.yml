@@ -19,6 +19,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+
 jobs:
   build-candidate:
     name: build-candidate
@@ -32,7 +36,7 @@ jobs:
       # (tier0.d/check-rust-toolchain-pin.sh); bump all together.
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc  # master; the toolchain input is honored only on master
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - name: Build and unit-test the candidate checker
         run: |
           cargo test --locked --manifest-path candidate/Cargo.toml -p harness-contracts
