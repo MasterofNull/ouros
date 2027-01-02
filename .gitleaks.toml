@@ -27,6 +27,7 @@ paths = [
   '''^scripts/governance/check-cross-surface-contract\.py$''',
   '''^scripts/testing/.*$''',
   '''^scripts/ai/aq-health-spider$''',
+  '''^scripts/ai/ouros-health-spider$''',
   '''^\.sops\.yaml$''',
   '''^config/local-model-config\.yaml$''',
   '''^ai-stack/mcp-servers/shared/telemetry_privacy\.py$''',

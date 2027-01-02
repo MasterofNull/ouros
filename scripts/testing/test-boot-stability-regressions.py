@@ -13,7 +13,7 @@ P14S = ROOT / "nix" / "modules" / "host-classes" / "p14s-amd-ai-workstation.nix"
 MONITORING = ROOT / "nix" / "modules" / "services" / "monitoring.nix"
 MCP_SERVERS = ROOT / "nix" / "modules" / "services" / "mcp-servers.nix"
 AUTO_REMEDIATE = ROOT / "scripts" / "automation" / "auto-remediate.sh"
-HEALTH_SPIDER = ROOT / "scripts" / "ai" / "aq-health-spider"
+HEALTH_SPIDER = ROOT / "scripts" / "ai" / "ouros-health-spider"
 AQ_APPROVE = ROOT / "scripts" / "ai" / "aq-approve"
 APPARMOR_FIX_AGENT = ROOT / "scripts" / "automation" / "apparmor-fix-agent.py"
 

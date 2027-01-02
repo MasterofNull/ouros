@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract & behavioral tests for scripts/security/aq-cred-radar and strictEncryptedDns."""
+"""Contract & behavioral tests for scripts/security/ouros-cred-radar and strictEncryptedDns."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RADAR_BIN = REPO_ROOT / "scripts" / "security" / "aq-cred-radar"
+RADAR_BIN = REPO_ROOT / "scripts" / "security" / "ouros-cred-radar"
 NETWORK_MODULE = REPO_ROOT / "nix" / "modules" / "core" / "network.nix"
 OPTIONS_MODULE = REPO_ROOT / "nix" / "modules" / "core" / "options.nix"
 
