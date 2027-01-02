@@ -90,7 +90,7 @@ All agents and developers follow the **8-Step Canonical Workflow** (`.agent/WORK
 ORIENT ➔ RESEARCH ➔ PRD/PLAN ➔ MEMORY-CHECKPOINT ➔ EXECUTE ➔ VALIDATE ➔ DOC-UPDATE ➔ COMMIT
 ```
 
-1. **ORIENT**: Check existing state with `aq-hints` and recall working memory from the coordinator.
+1. **ORIENT**: Check existing state with `ouros-hints` and recall working memory from the coordinator.
 2. **RESEARCH**: Search before reading (`agrep`, `als`, `acat`, `lean-ctx`). Never overload LLM context with full file dumps.
 3. **PRD/PLAN**: Write or update the feature design specification before creating or editing code.
 4. **MEMORY-CHECKPOINT**: Acquire an intent lock in `.agent/collaboration/PENDING.json` and persist state to `RESUME.json`.
@@ -118,9 +118,9 @@ AQ-OS implements defense-in-depth to safely run autonomous coding agents:
 
 | Task | Command |
 | :--- | :--- |
-| **Check service health** | `aq-qa check` or view `http://localhost:8889` |
-| **Inspect plan progress** | `python3 scripts/ai/aq-pm-tracker --all` |
-| **Review pending approvals** | `aq-approve` |
+| **Check service health** | `ouros-qa check` or view `http://localhost:8889` |
+| **Inspect plan progress** | `ouros-tracker --all` |
+| **Review pending approvals** | `ouros-approve` |
 | **Run pre-commit gate** | `scripts/governance/tier0-validation-gate.sh --pre-commit` |
 | **Check context freshness** | `aq-ctx-freshness --status` |
 | **Deploy system configuration** | `./scripts/deployment/nixos-quick-deploy.sh` |
