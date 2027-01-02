@@ -31,6 +31,8 @@
     '';
   security = {
     path = [
+      pkgs.git
+      pkgs.ripgrep
       pkgs.audit
       pkgs.crowdsec
       pkgs.natscli
@@ -47,7 +49,6 @@
       pkgs.gawk
     ];
     environment = {
-      OUROS_REPO_ROOT = repoPath;
       OUROS_WATCHD_STATE = "/var/lib/ouros-watchd";
       AQ_ACTIVE_DEFENSE_STATE_DIR = "/var/lib/ouros-watchd/shadow-defense";
       ATTENTION_QUEUE_DIR = "/var/lib/ouros-watchd/shadow-attention";
@@ -61,7 +62,6 @@
     serviceConfig =
       commonServiceConfig
       // {
-        User = "root";
         StateDirectoryMode = "0755";
       };
   };
@@ -102,18 +102,22 @@ in {
       ouros-security-watch =
         security
         // {
+          environment = security.environment // {OUROS_REPO_ROOT = "${../../../.}";};
           serviceConfig =
             security.serviceConfig
             // {
+              User = "ai-audit";
               ExecStart = "${cli} security-sweep --once --hourly";
             };
         };
       ouros-active-defense =
         security
         // {
+          environment = security.environment // {OUROS_REPO_ROOT = repoPath;};
           serviceConfig =
             security.serviceConfig
             // {
+              User = "root";
               ExecStart = "${cli} security-sweep --once --active-defense";
             };
         };

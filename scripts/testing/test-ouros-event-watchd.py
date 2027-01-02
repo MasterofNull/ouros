@@ -2,6 +2,7 @@
 """Exercise watchd contracts without running host security checks."""
 
 import json
+import re
 import runpy
 import subprocess
 import sys
@@ -112,9 +113,16 @@ class Watchd(unittest.TestCase):
                       "services.ourosWatchd", "cfg.enable", "cfg.consolidate",
                       "ouros-incident@", "incident %i", "ouros-security-watch",
                       "User = config.mySystem.primaryUser", "ouros-watchd-forwarder",
-                      "serviceConfig = commonServiceConfig //", "sha256sum",
+                      "sha256sum",
                       "MCP_SERVER_DIR = mcpServerDir", "MCP_INTEGRITY_BASELINE = mcpIntegrityBaseline", "security-sweep --once", "OnFailure"):
             self.assertIn(token, module)
+        self.assertTrue(re.search(r"serviceConfig\s*=\s*commonServiceConfig\s*//", module))
+        shared = module.split("  security = {", 1)[1].split("\nin {", 1)[0]
+        hourly = module.split("ouros-security-watch =", 1)[1].split("ouros-active-defense =", 1)[0]
+        self.assertNotIn('User = "root"', shared + hourly)
+        self.assertNotIn("repoPath", shared + hourly)
+        self.assertIn('User = "ai-audit"', hourly)
+        self.assertIn('OUROS_REPO_ROOT = "${../../../.}"', hourly)
 
 
 if __name__ == "__main__":
