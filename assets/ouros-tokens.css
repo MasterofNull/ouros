@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  --ouros-canvas: oklch(15% .008 255);
+  --ouros-line: 1px solid oklch(35% .015 255);
+  --ouros-ok: oklch(79% .13 155);
+  --ouros-warn: oklch(83% .12 85);
+  --ouros-crit: oklch(75% .14 24);
+  --ouros-local: oklch(79% .09 250);
+}
+dialog.ouros-cmd-palette {
+  background: var(--ouros-canvas);
+  color: oklch(94% .01 255);
+  border: var(--ouros-line);
+  border-radius: .8rem;
+  width: min(32rem, 85vw);
+  max-height: 60vh;
+}
+.ouros-cmd-palette::backdrop { background: rgb(0 0 0 / 65%); }
+.ouros-cmd-palette input, .ouros-cmd-palette button {
+  width: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  color: inherit;
+  border: none;
+  text-align: left;
+  padding: .65rem;
+  font: inherit;
+}
+.ouros-cmd-palette input { border-bottom: var(--ouros-line); }
+.ouros-cmd-palette :focus-visible { outline: 2px solid var(--ouros-local); }

@@ -16,7 +16,7 @@ class Hardening(unittest.TestCase):
         matches = [entry for entry in entries if entry["pack_id"] == "dp3-kernel-os-hardening"]
         self.assertEqual(len(matches), 1)
         entry = matches[0]
-        self.assertEqual(entry["status"], "planned")
+        self.assertEqual(entry["status"], "active")
         self.assertEqual(entry["manifest"], "factory/packs/dp3-kernel-os-hardening.json")
         manifest = json.loads((ROOT / entry["manifest"]).read_text())
         contract = json.loads((ROOT / "contracts/factory-domain-pack-v1.json").read_text())
@@ -24,7 +24,7 @@ class Hardening(unittest.TestCase):
         if not contract["additionalProperties"]:
             self.assertFalse(manifest.keys() - contract["properties"].keys())
         self.assertEqual(manifest["pack_id"], entry["pack_id"])
-        self.assertEqual(manifest["status"], "planned")
+        self.assertEqual(manifest["status"], "active")
         self.assertEqual(manifest["prerequisites"], entry["prerequisites"])
         for path in [manifest["entry_manifest"], manifest["parity_test"], *manifest["layers"]]:
             target = (ROOT / path).resolve()

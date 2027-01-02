@@ -1,6 +1,7 @@
 name: Test & Quality Assurance
 
 on:
+  merge_group:
   push:
     branches: [ main, develop, cursor/* ]
   pull_request:
@@ -92,7 +93,7 @@ jobs:
 
   harness-first-owner-approval:
     name: Harness-First Owner Approval
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'merge_group' && (github.event_name == 'pull_request')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -130,6 +131,7 @@ jobs:
           ./scripts/governance/run-ci-checks.sh --all --only skill-template
 
   template-placeholder-lint:
+    if: github.event_name != 'merge_group'
     name: Template Placeholder Lint
     runs-on: ubuntu-latest
     steps:
@@ -387,6 +389,7 @@ jobs:
             ./scripts/governance/nix-static-analysis.sh --non-blocking
 
   shellcheck:
+    if: github.event_name != 'merge_group'
     name: Shellcheck & Linting
     runs-on: ubuntu-latest
     steps:
@@ -444,13 +447,14 @@ jobs:
           exit 0
 
       - name: Upload shellcheck results
-        if: always()
+        if: github.event_name != 'merge_group' && (always())
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: shellcheck-results
           path: shellcheck.log
 
   script-header-standards:
+    if: github.event_name != 'merge_group'
     name: Script Header Standards
     runs-on: ubuntu-latest
     steps:
@@ -461,7 +465,7 @@ jobs:
 
       - name: Enforce header standards on changed scripts
         env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           HEAD_REF: ${{ github.sha }}
         run: |
           chmod +x scripts/governance/check-script-header-standards.sh
@@ -554,6 +558,7 @@ jobs:
           ./scripts/governance/run-ci-checks.sh --all --only prsi-phase7-static-gates
 
       - name: Validate Harness-First static gates
+        if: github.event_name != 'merge_group'
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
@@ -618,6 +623,7 @@ jobs:
           ./scripts/governance/run-ci-checks.sh --all --only factory-kit-tests
 
   manifest-tests:
+    if: github.event_name != 'merge_group'
     name: Manifest test groups shard ${{ matrix.shard }}
     strategy:
       fail-fast: false
@@ -670,7 +676,7 @@ jobs:
           git config --global init.defaultBranch main
 
       - name: Run manifest checks (shard 1)
-        if: matrix.shard == 1
+        if: github.event_name != 'merge_group' && (matrix.shard == 1)
         run: |
           chmod +x scripts/governance/run-ci-checks.sh
           ./scripts/governance/run-ci-checks.sh --all \
@@ -696,7 +702,7 @@ jobs:
             --only tests-misc-n-r
 
       - name: Run manifest checks (shard 2)
-        if: matrix.shard == 2
+        if: github.event_name != 'merge_group' && (matrix.shard == 2)
         run: |
           chmod +x scripts/governance/run-ci-checks.sh
           ./scripts/governance/run-ci-checks.sh --all \
@@ -720,7 +726,7 @@ jobs:
             --only tests-dashboard
 
       - name: Run manifest checks (shard 3)
-        if: matrix.shard == 3
+        if: github.event_name != 'merge_group' && (matrix.shard == 3)
         run: |
           chmod +x scripts/governance/run-ci-checks.sh
           ./scripts/governance/run-ci-checks.sh --all \
@@ -746,7 +752,7 @@ jobs:
             --only tests-misc-s-z
 
       - name: Run manifest checks (shard 4)
-        if: matrix.shard == 4
+        if: github.event_name != 'merge_group' && (matrix.shard == 4)
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           chmod +x scripts/governance/run-ci-checks.sh
@@ -776,11 +782,11 @@ jobs:
     name: Manifest test groups (every scripts/testing/test-*)
     runs-on: ubuntu-latest
     needs: [manifest-tests]
-    if: ${{ !cancelled() && always() }}
+    if: github.event_name != 'merge_group' && (!cancelled() && always())
     permissions: {}
     steps:
       - name: Require all manifest shards to pass
-        if: always()
+        if: github.event_name != 'merge_group' && (always())
         env:
           SHARD_RESULT: ${{ needs.manifest-tests.result }}
         run: test "$SHARD_RESULT" = success
@@ -962,6 +968,7 @@ jobs:
           cat /tmp/ci-aqd-workflows.txt
 
   harness-sdk-parity:
+    if: github.event_name != 'merge_group'
     name: Harness SDK Parity Smoke
     runs-on: ubuntu-latest
     needs: [syntax]
@@ -986,6 +993,7 @@ jobs:
           ./scripts/testing/smoke-harness-sdk-packaging.sh
 
   skill-bundle-parity:
+    if: github.event_name != 'merge_group'
     name: Skill Bundle Distribution Smoke
     runs-on: ubuntu-latest
     needs: [syntax]
@@ -1012,6 +1020,7 @@ jobs:
 
 
   advanced-parity-tooling:
+    if: github.event_name != 'merge_group'
     name: Advanced Parity Tooling
     runs-on: ubuntu-latest
     needs: [syntax]
@@ -1037,6 +1046,7 @@ jobs:
           python -m pip install pyyaml
 
       - name: Run advanced parity suite
+        if: github.event_name != 'merge_group' && (github.event_name != 'merge_group')
         env:
           # The suite re-runs check-harness-first-pr-evidence-gate.sh, whose Dependabot
           # manifest exemption keys on PR_AUTHOR (same as the harness-first step above).
@@ -1046,6 +1056,7 @@ jobs:
           ./scripts/automation/run-advanced-parity-suite.sh
 
   security:
+    if: github.event_name != 'merge_group'
     name: Security Scanning
     runs-on: ubuntu-latest
     steps:
@@ -1103,7 +1114,7 @@ jobs:
     name: Build & Package
     runs-on: ubuntu-latest
     needs: [shellcheck, syntax, validate-structure, smoke-tests, security, manifest-tests]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'merge_group' && (startsWith(github.ref, 'refs/tags/v'))
     permissions:
       contents: write
     steps:
@@ -1142,7 +1153,7 @@ jobs:
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844  # v1
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name != 'merge_group' && (startsWith(github.ref, 'refs/tags/'))
         with:
           files: |
             nixos-dev-quick-deploy-*.tar.gz

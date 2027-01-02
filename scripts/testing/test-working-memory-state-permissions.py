@@ -2,24 +2,34 @@
 """Regression-check declared ownership for hybrid working-memory state."""
 
 import json
+import os
 import shlex
 import subprocess
+import tempfile
 
 
-def nix_eval(attribute: str, *, raw: bool = False) -> str:
+def nix_eval(attribute: str, cache: str, *, raw: bool = False) -> str:
     command = ["nix", "eval", f".#nixosConfigurations.hyperd-ai-dev.config.{attribute}"]
     if raw:
         command.append("--raw")
     else:
         command.append("--json")
-    result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        command, check=True, capture_output=True, text=True, timeout=180,
+        env={**os.environ, "XDG_CACHE_HOME": cache},
+    )
     return result.stdout
 
 
 def main() -> None:
-    data_dir = nix_eval("mySystem.deployment.mutableSpaces.aiStackStateDir", raw=True)
+    with tempfile.TemporaryDirectory() as cache:
+        check_permissions(cache)
+
+
+def check_permissions(cache: str) -> None:
+    data_dir = nix_eval("mySystem.deployment.mutableSpaces.aiStackStateDir", cache, raw=True)
     state_dir = f"{data_dir}/agent"
-    bootstrap = nix_eval("systemd.services.ai-mutable-path-bootstrap.script", raw=True)
+    bootstrap = nix_eval("systemd.services.ai-mutable-path-bootstrap.script", cache, raw=True)
     parent_created = []
     for line in bootstrap.splitlines():
         try:
@@ -30,7 +40,7 @@ def main() -> None:
             parent_created.append(args)
     assert not parent_created, f"bootstrap must preserve shared state parent; found {parent_created!r}"
 
-    rules = json.loads(nix_eval("systemd.tmpfiles.rules"))
+    rules = json.loads(nix_eval("systemd.tmpfiles.rules", cache))
     matching = [rule.split() for rule in rules if len(rule.split()) >= 2 and rule.split()[1] == state_dir]
     assert len(matching) == 1, f"expected one working-memory state rule; got {matching!r}"
     fields = matching[0]

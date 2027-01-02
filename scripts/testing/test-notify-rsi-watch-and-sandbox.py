@@ -84,6 +84,57 @@ def test_actionable_extraction_and_dedup_cursor() -> None:
     assert os.access(WATCH_SCRIPT, os.X_OK), f"{WATCH_SCRIPT} must be executable"
     mod = _load_module("aq_notify_rsi_watch_run", WATCH_SCRIPT)
     run_watch = mod.run_watch
+    with tempfile.TemporaryDirectory() as directory:
+        alerts = Path(directory) / "alerts.json"
+        signatures = []
+        for token, count in (("abc", 12), ("def", 501)):
+            alerts.write_text(json.dumps([{
+                "id": f"attn-{token}", "source": "checkout",
+                "title": f"Dirty main checkout: {count} uncleared paths for {count}h",
+            }]))
+            events, _ = mod.collect_candidates(history_path=None, alerts_file=alerts,
+                                               journal_file=None, window="1h", skip_journal=True)
+            event, = events
+            signatures.append((event.path_hint, mod._normalize_error_signature(event.title)))
+        assert signatures == [("aq-alerts:checkout", "Dirty main checkout: <N> uncleared paths for <DUR>")] * 2
+        history = Path(directory) / "history.json"
+        journal = Path(directory) / "journal.jsonl"
+        fake = Path(directory) / "fake"
+        log = Path(directory) / "calls"
+        _write_fake_aq_rsi(fake, log)
+        title = "Dirty main checkout: 501 uncleared paths for 501h"
+        history.write_text(json.dumps({"items": [{
+            "source": "ouros", "severity": "error", "title": title,
+        }]}))
+        events, counts = mod.collect_candidates(history_path=history, alerts_file=alerts,
+                                                journal_file=None, window="1h", skip_journal=True)
+        assert counts["notifications"] == 1
+        assert [(event.origin, event.title) for event in events] == [("alerts", title)]
+
+        fingerprints = set()
+        for number in (9, 123456):
+            history.write_text(json.dumps({"items": [{
+                "id": str(number), "source": "monitor", "severity": "error", "title": "Failure",
+            }]}))
+            line = (
+                f"Memory cgroup out of memory: Killed process {number} (python3) "
+                f"total-vm:{number}kB, anon-rss:{number}kB, file-rss:{number}kB, "
+                f"shmem-rss:{number}kB, UID:{number} pgtables:{number}kB oom_score_adj:{-1000 if number == 9 else 0} "
+                + "oom_memcg=/system.slice/worker.service " * 6
+            )
+            assert len(line) > 300
+            journal.write_text(json.dumps({"SYSLOG_IDENTIFIER": "kernel", "PRIORITY": "3", "MESSAGE": line}))
+            notification, oom = mod.collect_candidates(
+                history_path=history, alerts_file=Path(directory) / "empty", journal_file=journal, window="1h", skip_journal=False
+            )[0][:2]
+            assert notification.path_hint == "notification:monitor"
+            assert oom.title == line.strip()
+            fingerprints.add(oom.fingerprint)
+            assert mod.emit_to_aq_rsi(oom, aq_rsi_bin=fake)[0]
+        assert len(fingerprints) == 2
+        errors = [json.loads(call)[1] for call in log.read_text().splitlines()]
+        assert errors[0] == errors[1]
+        assert "UID:<UID> pgtables:<SIZE> oom_score_adj:<SCORE>" in errors[0], errors
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)

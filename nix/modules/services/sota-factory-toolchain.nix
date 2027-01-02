@@ -57,7 +57,10 @@
       temporal-cli
       nats-server
       litellm
-      promptfoo
+      # better-sqlite3 11.10.0 uses the V8 External API changed in Node.js 26 in nixpkgs 27.05.20261229.
+      (promptfoo.override {
+        buildNpmPackage = pkgs.buildNpmPackage.override { nodejs = pkgs.nodejs_22; };
+      })
       renovate
 
       # Wave 5a — Layer 12 Formal Verification Tooling

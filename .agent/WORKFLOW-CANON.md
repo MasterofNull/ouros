@@ -1138,6 +1138,10 @@ tested. A slice is finished only after these four steps, in this order:
   from the existing OAuth session at call time and never reach disk or logs. A transport, entitlement or rate-limit
   failure means "lane unavailable", never a verdict. Tool: `scripts/ai/probe-reviewer-lane` (seeded-defect bar: at least
   80% hits, at most 1 false REQUEST_CHANGES).
+
+### 10. Prioritize recurring gains
+
+Apply the [compounding ROI SOP](../../docs/operations/compounding-roi-priority-sop.md) to rank work, preserve review gates and eliminate recurring friction at its source.
 <!-- canon:end delivery-workflow -->
 
 <!-- canon:begin headless-delegate-mode -->

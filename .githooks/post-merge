@@ -4,6 +4,16 @@ set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 [[ -n "$repo_root" ]] || exit 0
+REPO_ROOT="$repo_root"
+(
+  unset $(git rev-parse --local-env-vars)
+  args=(--repo "$REPO_ROOT")
+  if [[ "${OUROS_POST_MERGE_GC_APPLY:-}" == 1 ]]; then
+    args+=(--apply)
+  fi
+  "$REPO_ROOT/scripts/ai/ouros-post-merge-gc" "${args[@]}"
+) </dev/null >/dev/null 2>&1 &
+
 freshness_script="${repo_root}/scripts/ai/aq-ctx-freshness"
 # Advisory by design: this hook only refreshes context caches and gates nothing, so an absent script is not an error.
 [[ -x "$freshness_script" ]] || exit 0

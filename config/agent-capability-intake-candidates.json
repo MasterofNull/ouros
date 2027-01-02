@@ -955,6 +955,235 @@
         "Deny-by-default: disabled until source audit, version pin, dependency scan, and sandbox profile are approved."
       ],
       "update_plan": "manual review-by: 2027-03-31 compare axoviq/synthadoc compile-at-ingest wiki against native Help Center and wiki contradiction linter"
+    },
+    {
+      "id": "opensnitch",
+      "name": "OpenSnitch",
+      "category": "agent-security",
+      "source_url": "https://github.com/evilsocket/opensnitch",
+      "maturity": "mature",
+      "priority": "high",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Review outbound connection policy for local processes.",
+      "risks": [
+        "privileged-install",
+        "tool-execution"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess OpenSnitch source and sandbox requirements"
+    },
+    {
+      "id": "yara-x",
+      "name": "YARA-X",
+      "category": "security-scanning",
+      "source_url": "https://github.com/VirusTotal/yara-x",
+      "maturity": "mature",
+      "priority": "high",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Evaluate offline file classification with reviewed rules.",
+      "risks": [
+        "resource-exhaustion",
+        "tool-execution"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess YARA-X source and sandbox requirements"
+    },
+    {
+      "id": "maigret",
+      "name": "Maigret",
+      "category": "security-workflow-reference",
+      "source_url": "https://github.com/soxoj/maigret",
+      "maturity": "third-party-reference",
+      "priority": "medium-high",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Review username exposure in an owner self-audit.",
+      "risks": [
+        "external-integration",
+        "tool-execution",
+        "dual-use-offensive-security"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review.",
+        "Owner-only self-audit of personally owned identifiers requires approved Tor/VPN routing and explicit consent. Third-party lookups prohibited."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess Maigret source and sandbox requirements"
+    },
+    {
+      "id": "holehe",
+      "name": "Holehe",
+      "category": "security-workflow-reference",
+      "source_url": "https://github.com/megadose/holehe",
+      "maturity": "third-party-reference",
+      "priority": "medium",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Review email exposure in an owner self-audit.",
+      "risks": [
+        "external-integration",
+        "tool-execution",
+        "dual-use-offensive-security"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review.",
+        "Owner-only self-audit of personally owned identifiers requires approved Tor/VPN routing and explicit consent. Third-party lookups prohibited."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess Holehe source and sandbox requirements"
+    },
+    {
+      "id": "lynis",
+      "name": "Lynis",
+      "category": "security-scanning",
+      "source_url": "https://github.com/CISOfy/lynis",
+      "maturity": "mature",
+      "priority": "high",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Compare host hardening checks against declarative policy.",
+      "risks": [
+        "log-sensitive-data",
+        "tool-execution"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess Lynis source and sandbox requirements"
+    },
+    {
+      "id": "sigstore-cosign-sbom",
+      "name": "Syft and Cosign",
+      "category": "supply-chain-security",
+      "source_url": "https://github.com/anchore/syft",
+      "maturity": "mature",
+      "priority": "high",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Review signed software bills of materials and verification policy.",
+      "risks": [
+        "repository-metadata-exposure",
+        "tool-execution"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess Syft and Cosign source and sandbox requirements",
+      "secondary_source_url": "https://github.com/sigstore/cosign"
+    },
+    {
+      "id": "arti-tor-client",
+      "name": "Arti Tor client",
+      "category": "agent-security",
+      "source_url": "https://gitlab.torproject.org/tpo/core/arti",
+      "maturity": "official",
+      "priority": "medium-high",
+      "state": "proposed",
+      "review_status": "incomplete",
+      "install": {
+        "type": "disabled-external-repo",
+        "command": "disabled-until-intake",
+        "args": []
+      },
+      "tool_allowlist": [],
+      "permissions": {
+        "network": false,
+        "filesystem": "none",
+        "writes": false,
+        "secrets": false
+      },
+      "value": "Assess privacy and egress controls for Tor client traffic.",
+      "risks": [
+        "scope-escape",
+        "tool-execution"
+      ],
+      "mitigations": [
+        "Deny by default pending source, license, dependency and sandbox review."
+      ],
+      "activation_notes": "Separate approval required for any execution or access.",
+      "update_plan": "manual review-by: 2027-03-31 assess Arti Tor client source and sandbox requirements"
     }
   ]
 }

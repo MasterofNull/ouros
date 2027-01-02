@@ -18,8 +18,8 @@ def check_workflow(source):
     routes = [(step.get("if"), step["run"]) for step in steps
               if GATE in step.get("run", "") or MAINTENANCE in step.get("run", "")]
     expected = [
-        ("github.event_name == 'pull_request'", f"{GATE} --pre-commit"),
-        ("github.event_name != 'pull_request'", MAINTENANCE),
+        ("github.event_name == 'pull_request' || github.event_name == 'merge_group'", f"{GATE} --pre-commit"),
+        ("github.event_name != 'pull_request' && github.event_name != 'merge_group'", MAINTENANCE),
     ]
     if sorted(routes, key=str) != sorted(expected, key=str):
         raise AssertionError(f"Expected event-specific Grype gates, found {routes!r}")

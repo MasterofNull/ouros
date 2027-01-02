@@ -555,6 +555,14 @@ Codex lane absent).
 - fix-path: re-check at expiry; drop once NVD CPE bounds reflect the upstream fixed versions.
 - class: T5 · severity: low · owner hyperd.
 
+## WR-SEC-13 — FFmpeg 9.0.2 CVE-2026-135736 and CVE-2026-135743 ignored in .grype.yaml — OPEN (MAINT-DUE 2027-03-31)
+- symptom: Grype flags heap corruption in deband and out-of-bounds heap access in dynaudnorm.
+- band-aid in place? yes: two `.grype.yaml` ignores tagged `WR-SEC-13 expires=2027-03-31` scoped to FFmpeg 9.0.2.
+- root cause: runtime filter commands can trigger unsafe memory access in FFmpeg 9.0.2.
+- producer to fix: nixpkgs FFmpeg package.
+- fix-path: upgrade nixpkgs to FFmpeg 9.1+ and retire both ignores after verifying the closure.
+- class: T5 · severity: critical · owner hyperd.
+
 ## WR-20261126-PR-CONTRACT-RECOVERY — OPEN
 - Symptom: hosted contract failures escaped local preflight; review evidence publication can lag worker completion.
 - Band-aid: rerun existing contract tests explicitly and require genuine persisted independent output. No gate bypass.
@@ -571,3 +579,11 @@ Codex lane absent).
 - Producer: scripts/ai/lib/functional_eval.py, scripts/governance/sweep-tests.py, any future bwrap/timeout launcher.
 - Fix path: producers now use --die-with-parent + killpg; after the next rebuild + converge run, if zero `leaked_proc` lines appear across 3 runs, demote the reaper to a log-only assertion.
 - Class: T1 tooling; severity P2; opened 2026-12-18.
+
+## WR-SEC-UNBOUND-1 — Unbound CVE-2026-133557 and CVE-2026-133569 — OPEN (MAINT-DUE 2027-01-29)
+- symptom: CRITICAL alerts on Unbound, a transitive dependency via gnutls. The deployment leaves services.unbound unused.
+- band-aid in place? yes: two package-specific ignores in `.grype.yaml` with `expires=2027-01-29`.
+- root cause: the pinned nixpkgs lacks Unbound 1.26.3. A local override breaks binary cache reuse.
+- producer to fix: nixpkgs nixos-26.11.
+- fix-path: update the pin once nixos-26.11 provides Unbound >= 1.26.3 and passes the 48h flake age gate, then remove both ignores.
+- class: T5 · owner: Security · severity: CRITICAL · opened 2026-12-30 · evidence `docs/harness-first/evidence/2026-12-30-fix-unbound-leaf-1.md`.

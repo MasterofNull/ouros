@@ -76,9 +76,12 @@ class HelpCenterTests(unittest.TestCase):
     def test_frontend(self) -> None:
         script = Path(__file__).resolve().parents[1] / "ai" / "aq-help-center"
         page = runpy.run_path(str(script))["HELP_HTML_TEMPLATE"]
+        palette = (script.parents[2] / "assets/ouros-command-palette.js").read_text()
+        self.assertIn("event.ctrlKey || event.metaKey", palette)
+        self.assertIn('event.key.toLowerCase() !== "k"', palette)
         for marker in (
             'id="sidebar"', "Tutorials", "How-To Guides", "Reference", "Explanation",
-            "CLI Catalog", 'id="searchModal"', "event.metaKey || event.ctrlKey",
+            "CLI Catalog", 'id="searchModal"', '<script defer src="/assets/ouros-command-palette.js"></script>',
             "/api/search?q=", "ArrowUp", "ArrowDown", "Enter", "Escape",
             "snippet.textContent", "button.textContent = doc.title", 'id="toc"',
             "scrollspy", "h2,h3", "pre code", "navigator.clipboard.writeText",
@@ -91,7 +94,7 @@ class HelpCenterTests(unittest.TestCase):
         ):
             self.assertIn(marker, page)
         self.assertEqual(page.count("<script>"), 1)
-        self.assertEqual(page.count("</script>"), 1)
+        self.assertEqual(page.count("</script>"), 2)
         js = page.split("<script>")[1].split("</script>")[0]
         node = shutil.which("node")
         if node:
