@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+"""Test worktree sterility and parity for ouros-grade-vm."""
 import os
 from pathlib import Path
 import shutil
