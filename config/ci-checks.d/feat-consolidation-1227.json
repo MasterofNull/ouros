@@ -1,0 +1,21 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/ai/ouros-context-packet",
+        "scripts/ai/ouros-temporal-run",
+        "scripts/ai/ouros-trajectory-collect",
+        "scripts/ai/ouros-replay-run",
+        "scripts/testing/test-consol-ai-workflow.py"
+      ],
+      "tests": [
+        "scripts/testing/test-consol-ai-workflow.py"
+      ]
+    },
+    "tests-context": {
+      "paths": [
+        "scripts/ai/ouros-context-packet"
+      ]
+    }
+  }
+}

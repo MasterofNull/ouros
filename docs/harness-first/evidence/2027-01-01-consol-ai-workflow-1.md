@@ -107,11 +107,11 @@ PASS: aq-* usage logging (hooks, schema, no arg values, kill switch, non-fatal, 
 ### bash scripts/testing/check-harness-first-static-gates.sh (exit 0)
 
 ````text
-==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-052501-9pve48/scripts/testing/check-harness-first-runbook.sh
+==> <worktree>/scripts/testing/check-harness-first-runbook.sh
 PASS: harness-first runbook contract validated
-==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-052501-9pve48/scripts/testing/check-harness-first-evidence-template.sh
+==> <worktree>/scripts/testing/check-harness-first-evidence-template.sh
 PASS: harness-first evidence template contract validated
-==> /home/hyperd/Documents/ouros/.agents/delegation/worktrees/codex-20270101-052501-9pve48/scripts/testing/check-harness-first-pr-evidence-gate.sh
+==> <worktree>/scripts/testing/check-harness-first-pr-evidence-gate.sh
 PASS: harness-first PR evidence gate satisfied (1 evidence file(s))
 PASS: harness-first static gates complete
 

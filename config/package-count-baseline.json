@@ -1,17 +1,18 @@
 {
   "nixosTargets": {
-    "hyperd-ai-dev": 549,
-    "hyperd-gaming": 341,
-    "hyperd-minimal": 219,
-    "ouros-install-vm-ai-dev": 522,
-    "ouros-install-vm-gaming": 302,
-    "ouros-install-vm-luks": 355,
-    "ouros-install-vm-minimal": 178,
-    "ouros-install-vm-plain": 354,
-    "ouros-vm": 355,
-    "ouros-vm-ai-dev": 523,
-    "ouros-vm-gaming": 303,
-    "ouros-vm-minimal": 180
+    "hyperd-ai-dev": 550,
+    "hyperd-gaming": 342,
+    "hyperd-minimal": 220,
+    "ouros-install-vm-ai-dev": 523,
+    "ouros-install-vm-gaming": 303,
+    "ouros-install-vm-luks": 356,
+    "ouros-install-vm-minimal": 179,
+    "ouros-install-vm-plain": 355,
+    "ouros-vm": 356,
+    "ouros-vm-ai-dev": 524,
+    "ouros-vm-core": 394,
+    "ouros-vm-gaming": 304,
+    "ouros-vm-minimal": 181
   },
   "homeTargets": {
     "aqosvm": 81,
@@ -21,26 +22,27 @@
     "hyperd-hyperd": 82
   },
   "combinedTargets": {
-    "hyperd-ai-dev": 631,
-    "hyperd-gaming": 423,
-    "hyperd-minimal": 301,
-    "ouros-install-vm-ai-dev": 603,
-    "ouros-install-vm-gaming": 383,
-    "ouros-install-vm-luks": 436,
-    "ouros-install-vm-minimal": 259,
-    "ouros-install-vm-plain": 435,
-    "ouros-vm": 436,
-    "ouros-vm-ai-dev": 604,
-    "ouros-vm-gaming": 384,
-    "ouros-vm-minimal": 261
+    "hyperd-ai-dev": 632,
+    "hyperd-gaming": 424,
+    "hyperd-minimal": 302,
+    "ouros-install-vm-ai-dev": 604,
+    "ouros-install-vm-gaming": 384,
+    "ouros-install-vm-luks": 437,
+    "ouros-install-vm-minimal": 260,
+    "ouros-install-vm-plain": 436,
+    "ouros-vm": 437,
+    "ouros-vm-ai-dev": 605,
+    "ouros-vm-core": 475,
+    "ouros-vm-gaming": 385,
+    "ouros-vm-minimal": 262
   },
   "summary": {
-    "nixosTargetCount": 12,
+    "nixosTargetCount": 13,
     "homeTargetCount": 5,
     "systemPackages": {
-      "min": 178,
-      "max": 549,
-      "avg": 348.42
+      "min": 179,
+      "max": 550,
+      "avg": 352.85
     },
     "homePackages": {
       "min": 81,
@@ -48,9 +50,9 @@
       "avg": 81.40
     },
     "combinedPackages": {
-      "min": 259,
-      "max": 631,
-      "avg": 429.67
+      "min": 260,
+      "max": 632,
+      "avg": 434.08
     }
   }
 }

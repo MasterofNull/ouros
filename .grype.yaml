@@ -412,3 +412,21 @@ ignore:
       name: vhs
       version: "0.12.1"
     reason: "CPE false positive for Charmbracelet vhs, unrelated to the 2021 VHS product. Re-review expires=2027-02-15; triage evidence docs/harness-first/evidence/2026-12-26-codeql-path-injection-wave1.md"
+
+  - vulnerability: CVE-2021-28381
+    package:
+      name: vhs
+      version: "2.0.1"
+    reason: "CPE false positive for Charmbracelet Go terminal recorder versus TYPO3 VHS Fluid ViewHelpers expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"
+
+  - vulnerability: CVE-2026-135736
+    package:
+      name: ffmpeg
+      version: "9.0.2"
+    reason: "Dependency Hygiene Ladder Step 2 pending nixpkgs FFmpeg 9.1. No deband with sendcmd or zmq found in scoped search. WR-SEC-13 expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"
+
+  - vulnerability: CVE-2026-135743
+    package:
+      name: ffmpeg
+      version: "9.0.2"
+    reason: "Dependency Hygiene Ladder Step 2 pending nixpkgs FFmpeg 9.1. No dynaudnorm with asendcmd or azmq found in scoped search. WR-SEC-13 expires=2027-03-31; triage evidence docs/harness-first/evidence/2027-01-01-sota-90-cve-zero-crit-1.md"

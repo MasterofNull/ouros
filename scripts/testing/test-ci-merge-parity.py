@@ -27,7 +27,7 @@ def make_repo(tmp):
     for n in ("run-ci-checks.sh", "ci-merge-parity.sh", "ci-clean-env.sh"):
         shutil.copy(GOV / n, d / "scripts/governance" / n)
     (d / "scripts/governance/lib").mkdir()
-    for n in ("clean-git-env.sh", "clean_git_env.py"):
+    for n in ("clean-git-env.sh", "clean_git_env.py", "ci_checks_loader.py"):
         shutil.copy(GOV / "lib" / n, d / "scripts/governance/lib" / n)
     (d / "scripts/chk.sh").write_text('#!/usr/bin/env bash\n[[ ! -e poison ]] || { echo "poison present"; exit 1; }\n')
     (d / "config/ci-checks.json").write_text(json.dumps({"version": 1, "checks": [

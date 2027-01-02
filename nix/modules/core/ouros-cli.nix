@@ -9,9 +9,25 @@
   ourosCliPkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "ouros-cli-suite";
     version = "1.0.0";
+    nativeBuildInputs = [pkgs.makeWrapper];
     dontUnpack = true;
     installPhase = ''
       mkdir -p "$out/bin" "$out/share/ouros"
+      cat > "$out/bin/ouros-merge-train" <<EOF
+      #! ${pkgs.runtimeShell}
+      export PATH="${lib.makeBinPath [pkgs.gh pkgs.git]}:\$PATH"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/governance/ouros-merge-train} "\$@"
+      EOF
+      chmod 0755 "$out/bin/ouros-merge-train"
+      cat > "$out/bin/ouros-preflight" <<EOF
+      #!${pkgs.bash}/bin/bash
+      export PATH="${lib.makeBinPath [pkgs.python3 pkgs.git pkgs.bash]}:\$PATH"
+      exec python3 ${../../../scripts/governance/ouros-preflight} "\$@"
+      EOF
+      chmod +x "$out/bin/ouros-preflight"
+      makeWrapper ${pkgs.python3}/bin/python3 "$out/bin/ouros-vault-offload" \
+        --add-flags "${../../../scripts/ai/ouros-vault-offload}" \
+        --prefix PATH : ${lib.makeBinPath [pkgs.git pkgs.zstd pkgs.python3]}
       install -m 0755 ${../../../scripts/system/ouros-acquire} "$out/bin/ouros-acquire"
       install -m 0755 ${../../../scripts/governance/ouros-authority-prove} "$out/bin/ouros-authority-prove"
       install -Dm644 ${../../../formal/ouros-authority/Authority.lean} "$out/share/ouros/Authority.lean"
@@ -31,6 +47,10 @@
       exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-grade} "\$@"
       EOF
       chmod 0755 "$out/bin/ouros-grade"
+      install -m 0755 ${../../../scripts/ai/ouros-workspace-dispatch} "$out/bin/ouros-workspace-dispatch"
+      patchShebangs "$out/bin/ouros-workspace-dispatch"
+      install -m 0755 ${../../../scripts/security/ouros-cbom-audit} "$out/bin/ouros-cbom-audit"
+      patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
@@ -40,6 +60,7 @@
       install -m 0755 ${../../../scripts/system/ouros-starter} "$out/bin/ouros-starter"
       install -m 0755 ${../../../scripts/security/ouros-sanitize} "$out/bin/ouros-sanitize"
       install -m 0755 ${../../../scripts/security/ouros-exploit-closure-rehearsal} "$out/bin/ouros-exploit-closure-rehearsal"
+      install -m 0755 ${../../../scripts/security/ouros-privacy-optout} "$out/bin/ouros-privacy-optout"
       install -m 0755 ${../../../scripts/security/ouros-confinement-profile-check} "$out/bin/ouros-confinement-profile-check"
       install -Dm644 ${../../../dashboard/backend/api/routes/utcp.py} "$out/dashboard/backend/api/routes/utcp.py"
       install -Dm755 ${../../../scripts/system/ouros-utcp-export} "$out/libexec/ouros-utcp-export"
@@ -72,7 +93,7 @@
       install -m 0755 ${../../../scripts/ai/ouros-recovery-owner} "$out/bin/ouros-recovery-owner"
       patchShebangs "$out/bin/ouros-recovery-owner" "$out/bin/ouros-checkpoint" "$out/bin/ouros-review-escape" "$out/bin/ouros-live-flush" \
         "$out/bin/ouros-welcome" "$out/bin/ouros-starter" \
-        "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" \
+        "$out/bin/ouros-exploit-closure-rehearsal" "$out/bin/ouros-confinement-profile-check" "$out/bin/ouros-privacy-optout" \
         "$out/bin/ouros-upgrade-diff-check" "$out/bin/ouros-web-api-hardening-check" \
         "$out/bin/ouros-arena-isolation-check" "$out/bin/ouros-defensive-commons-export"
       install -m 0755 ${../../../scripts/system/ouros-update} "$out/bin/ouros-update"
@@ -105,11 +126,11 @@
       install -m 0755 ${../../../scripts/system/ouros-hud-switch} "$out/bin/ouros-hud-switch"
       ln -sf aq-research "$out/bin/ouros-research"
       ln -sf aq-guard-fast "$out/bin/ouros-guard"
-      ln -sf aq-bwrap-sandbox "$out/bin/ouros-sandbox"
+      ln -sf ouros-bwrap-sandbox "$out/bin/ouros-sandbox"
       ln -sf aq-live-oracle "$out/bin/ouros-oracle"
       ln -sf aq-owner-brief "$out/bin/ouros-brief"
       ln -sf aq-worktree-gc "$out/bin/ouros-worktree-gc"
-      ln -sf aq-model-bench "$out/bin/ouros-bench"
+      ln -sf ouros-model-bench "$out/bin/ouros-bench"
       ln -sf aq-cred-radar "$out/bin/ouros-cred-radar"
       ln -sf aq-advisory-sync "$out/bin/ouros-advisory-sync"
       ln -sf aq-backup-verify "$out/bin/ouros-backup-verify"
@@ -151,7 +172,8 @@
 
       install -m 0755 ${../../../scripts/ai/aq-research} "$out/bin/aq-research"
       install -m 0755 ${../../../scripts/ai/aq-skill-audit} "$out/bin/aq-skill-audit"
-      install -m 0755 ${../../../scripts/security/aq-bwrap-sandbox} "$out/bin/aq-bwrap-sandbox"
+      install -m 0755 ${../../../scripts/security/ouros-bwrap-sandbox} "$out/bin/ouros-bwrap-sandbox"
+      ln -sf ouros-bwrap-sandbox "$out/bin/aq-bwrap-sandbox"
       install -m 0755 ${../../../scripts/governance/aq-guard-fast} "$out/bin/aq-guard-fast"
       install -m 0755 ${../../../scripts/testing/ouros-vet} "$out/bin/ouros-vet"
       install -m 0755 ${../../../scripts/testing/aq-live-oracle} "$out/bin/aq-live-oracle"
@@ -160,17 +182,20 @@
       install -m 0755 ${../../../scripts/ai/aq-notify-rsi-watch} "$out/bin/aq-notify-rsi-watch"
       install -m 0755 ${../../../scripts/ai/aq-boot-reconcile} "$out/bin/aq-boot-reconcile"
       install -m 0755 ${../../../scripts/ai/aq-worktree-gc} "$out/bin/aq-worktree-gc"
-      install -m 0755 ${../../../scripts/ai/aq-pkg-upgrade} "$out/bin/aq-pkg-upgrade"
-      cat > "$out/bin/aq-llama-warm" <<'EOF'
+      install -m 0755 ${../../../scripts/ai/ouros-pkg-upgrade} "$out/bin/ouros-pkg-upgrade"
+      ln -sf ouros-pkg-upgrade "$out/bin/aq-pkg-upgrade"
+      cat > "$out/bin/ouros-llama-warm" <<'EOF'
       #!${pkgs.bash}/bin/bash
       export PYTHONPATH="${../../../ai-stack/mcp-servers}''${PYTHONPATH:+:$PYTHONPATH}"
       export HARNESS_GROUNDING_FILE="''${HARNESS_GROUNDING_FILE:-${../../../config/local-agent-grounding-micro.md}}"
-      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/aq-llama-warm} "$@"
+      exec ${pkgs.python3}/bin/python3 ${../../../scripts/ai/ouros-llama-warm} "$@"
       EOF
-      chmod 0755 "$out/bin/aq-llama-warm"
+      chmod 0755 "$out/bin/ouros-llama-warm"
+      ln -sf ouros-llama-warm "$out/bin/aq-llama-warm"
       install -m 0755 ${../../../scripts/security/aq-advisory-sync} "$out/bin/aq-advisory-sync"
       install -m 0755 ${../../../scripts/security/aq-cred-radar} "$out/bin/aq-cred-radar"
-      install -m 0755 ${../../../scripts/security/aq-foundation-c-audit} "$out/bin/aq-foundation-c-audit"
+      install -m 0755 ${../../../scripts/security/ouros-foundation-c-audit} "$out/bin/ouros-foundation-c-audit"
+      ln -sf ouros-foundation-c-audit "$out/bin/aq-foundation-c-audit"
       install -m 0755 ${../../../scripts/security/aq-owner-sign} "$out/bin/aq-owner-sign"
       install -m 0755 ${../../../scripts/deploy/aq-backup-verify} "$out/bin/aq-backup-verify"
       mkdir -p "$out/bin/lib" "$out/bin/lib/telemetry"
@@ -178,8 +203,10 @@
       install -m 0644 ${../../../scripts/ai/lib/dev_tracker.py} "$out/bin/lib/dev_tracker.py"
       install -m 0755 ${../../../scripts/ai/aq-owner-brief} "$out/bin/aq-owner-brief"
       install -m 0644 ${../../../scripts/ai/lib/owner_brief.py} "$out/bin/lib/owner_brief.py"
-      install -m 0755 ${../../../scripts/ai/aq-model-bench} "$out/bin/aq-model-bench"
-      install -m 0755 ${../../../scripts/ai/aq-model-adopt} "$out/bin/aq-model-adopt"
+      install -m 0755 ${../../../scripts/ai/ouros-model-bench} "$out/bin/ouros-model-bench"
+      ln -sf ouros-model-bench "$out/bin/aq-model-bench"
+      install -m 0755 ${../../../scripts/ai/ouros-model-adopt} "$out/bin/ouros-model-adopt"
+      ln -sf ouros-model-adopt "$out/bin/aq-model-adopt"
       install -m 0644 ${../../../scripts/ai/lib/model_registry.py} "$out/bin/lib/model_registry.py"
       mkdir -p "$out/share/ouros"
       install -m 0644 ${../../../config/model-registry.json} "$out/share/ouros/model-registry.json"
@@ -210,13 +237,16 @@
       install -m 0644 ${../../../scripts/ai/lib/speculative_race.py} "$out/bin/lib/speculative_race.py"
       install -m 0755 ${../../../scripts/system/aq-firmware} "$out/bin/aq-firmware"
       install -m 0755 ${../../../scripts/ai/aq-voice} "$out/bin/aq-voice"
-      install -m 0755 ${../../../scripts/security/aq-redteam-drill} "$out/bin/aq-redteam-drill"
+      install -m 0755 ${../../../scripts/security/ouros-redteam-drill} "$out/bin/ouros-redteam-drill"
+      install -m 0755 ${../../../scripts/security/ouros-pi-redteam} "$out/bin/ouros-pi-redteam"
+      ln -sf ouros-redteam-drill "$out/bin/aq-redteam-drill"
       install -m 0755 ${../../../scripts/ai/aq-mtp-autotune} "$out/bin/aq-mtp-autotune"
       install -m 0755 ${../../../scripts/ai/aq-win-harvest} "$out/bin/aq-win-harvest"
       install -m 0755 ${../../../scripts/ai/aq-scaffold} "$out/bin/aq-scaffold"
       install -m 0755 ${../../../scripts/ai/aq-lora-manager} "$out/bin/aq-lora-manager"
       install -m 0755 ${../../../scripts/ai/aq-inference-sweep} "$out/bin/aq-inference-sweep"
-      install -m 0755 ${../../../scripts/security/aq-landlock-probe} "$out/bin/aq-landlock-probe"
+      install -m 0755 ${../../../scripts/security/ouros-landlock-probe} "$out/bin/ouros-landlock-probe"
+      ln -sf ouros-landlock-probe "$out/bin/aq-landlock-probe"
       install -m 0755 ${../../../scripts/testing/aq-mutate-gate} "$out/bin/aq-mutate-gate"
 
       for bin in "$out"/bin/aq-*; do

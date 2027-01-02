@@ -2,6 +2,92 @@
   "schema_version": 1,
   "features": [
     {
+      "feature": "ouros-vault-offload",
+      "entrypoint": "scripts/ai/ouros-vault-offload",
+      "live_caller": "scripts/testing/test-ouros-vault-offload.py",
+      "enable": null,
+      "health_signal": "scripts/testing/test-ouros-vault-offload.py:run",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Timer deferred to VAULT-OFFLOAD-2",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-1.md",
+        "review_by": "2027-02-01"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-vault-offload.py",
+          "kind": "test-only",
+          "ref": "ouros-vault-offload"
+        }
+      ],
+      "unfinished_reason": "Manual CLI pending timer integration",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
+      "feature": "Weekly memory vault maintenance",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "mySystem.memoryVault.maintenance.enable",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "The weekly preview requires user opt-in and an existing checkout at maintenance.repoPath.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
+      "feature": "Weekly memory vault maintenance apply",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "mySystem.memoryVault.maintenance.apply",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "The destructive --apply toggle for weekly worktree and branch GC requires explicit opt-in.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
+      "feature": "ouros-merge-train",
+      "entrypoint": "scripts/governance/ouros-merge-train",
+      "live_caller": "scripts/testing/test-ouros-merge-train.py",
+      "enable": "Manual CLI invocation",
+      "health_signal": "scripts/governance/ouros-merge-train:plan_merge_train",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Test-only consumer pending live operator integration.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-ci-merge-train-1.md",
+        "review_by": "2027-01-15"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-merge-train.py",
+          "kind": "test-only",
+          "ref": "ouros-merge-train"
+        }
+      ],
+      "unfinished_reason": "Manual CLI; scheduled merge-train timer deferred to CI-MERGE-TRAIN-2.",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
       "feature": "Private factory CI runner for Ouroboros",
       "entrypoint": "nix/modules/roles/factory-runner.nix",
       "live_caller": "nix/hosts/hyperd/default.nix",
@@ -305,6 +391,28 @@
       "review_by": "2027-01-31"
     },
     {
+      "feature": "ouros-preflight",
+      "entrypoint": "scripts/governance/ouros-preflight",
+      "live_caller": "scripts/testing/test-ouros-preflight.py",
+      "enable": "manual",
+      "health_signal": "scripts/governance/ouros-preflight:workflow_groups",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Manual CLI pending landing integration.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-pre-land-preflight-1.md"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-preflight.py",
+          "kind": "test-only",
+          "ref": "ouros-preflight"
+        }
+      ],
+      "unfinished_reason": "The landing workflow does not invoke preflight.",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
       "feature": "workflow-deviation receipt broker (aq-workflow-deviation client, workflowDeviationBroker socket)",
       "entrypoint": "scripts/ai/aq-workflow-deviation",
       "live_caller": "nix/modules/services/workflow-deviation-broker.nix",
@@ -496,8 +604,8 @@
       ]
     },
     {
-      "feature": "llama.cpp idle-priority KV-cache warmup & slot persistence (llama-cpp-kv-warm / aq-llama-warm)",
-      "entrypoint": "scripts/ai/aq-llama-warm",
+      "feature": "llama.cpp idle-priority KV-cache warmup & slot persistence (llama-cpp-kv-warm / ouros-llama-warm)",
+      "entrypoint": "scripts/ai/ouros-llama-warm",
       "live_caller": "nix/modules/roles/ai-stack.nix",
       "enable": "mySystem.roles.aiStack.enable",
       "health_signal": "nix/modules/roles/ai-stack.nix:llama-cpp-kv-warm",
@@ -512,7 +620,7 @@
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-llama-warm"
+          "ref": "ouros-llama-warm"
         }
       ]
     },
@@ -684,18 +792,18 @@
       ]
     },
     {
-      "feature": "Local Inference Benchmarker (aq-model-bench + GET /api/models/local-perf latest_benchmark)",
-      "entrypoint": "scripts/ai/aq-model-bench",
+      "feature": "Local Inference Benchmarker (ouros-model-bench + GET /api/models/local-perf latest_benchmark)",
+      "entrypoint": "scripts/ai/ouros-model-bench",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
       "health_signal": "scripts/ai/lib/model_registry.py:load_latest_benchmark",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true), writes structured receipts to AI_BENCHMARK_DIR with /tmp fallback, and surfaced via GET /api/models/local-perf.",
-      "observed_by": "aq-model-bench --dry-run --json; scripts/testing/test-model-bench-and-adopt.py",
+      "observed_by": "ouros-model-bench --dry-run --json; scripts/testing/test-model-bench-and-adopt.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-model-bench"
+          "ref": "ouros-model-bench"
         },
         {
           "path": "dashboard/backend/api/routes/models.py",
@@ -705,18 +813,18 @@
       ]
     },
     {
-      "feature": "Capability Model Registry & GGUF Onboarding Tool (config/model-registry.json + aq-model-adopt + GET /api/models/local-perf registry_slots)",
-      "entrypoint": "scripts/ai/aq-model-adopt",
+      "feature": "Capability Model Registry & GGUF Onboarding Tool (config/model-registry.json + ouros-model-adopt + GET /api/models/local-perf registry_slots)",
+      "entrypoint": "scripts/ai/ouros-model-adopt",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
       "health_signal": "scripts/ai/lib/model_registry.py:inspect_gguf_header",
       "state": "on: packaged in ouros-cli.nix (mySystem.branding.enable defaults to true), inspects GGUF v2/v3 headers + derives optimal llama.cpp flags, plans declarative config/model-registry.json onboarding, and exposes capability slots via GET /api/models/local-perf.",
-      "observed_by": "aq-model-adopt slots --json; scripts/testing/test-model-bench-and-adopt.py",
+      "observed_by": "ouros-model-adopt slots --json; scripts/testing/test-model-bench-and-adopt.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-model-adopt"
+          "ref": "ouros-model-adopt"
         },
         {
           "path": "dashboard/backend/api/routes/models.py",
@@ -726,23 +834,23 @@
       ]
     },
     {
-      "feature": "Flake Hygiene & Upstream Package Upgrade Canary CLI (aq-pkg-upgrade)",
-      "entrypoint": "scripts/ai/aq-pkg-upgrade",
+      "feature": "Flake Hygiene & Upstream Package Upgrade Canary CLI (ouros-pkg-upgrade)",
+      "entrypoint": "scripts/ai/ouros-pkg-upgrade",
       "live_caller": "nix/modules/core/ouros-cli.nix",
       "enable": null,
-      "health_signal": "scripts/ai/aq-pkg-upgrade:audit_flake_lock",
+      "health_signal": "scripts/ai/ouros-pkg-upgrade:audit_flake_lock",
       "state": "on: packaged in ouros-cli.nix (ourosCliPkg, mySystem.branding.enable defaults to true); audits flake.lock input ages, duplicate nixpkgs nodes, and enforces the 48h supply-chain soak gate for upgrade plans.",
-      "observed_by": "aq-pkg-upgrade audit --json; scripts/testing/test-pkg-upgrade-and-flake-hygiene.py",
+      "observed_by": "ouros-pkg-upgrade audit --json; scripts/testing/test-pkg-upgrade-and-flake-hygiene.py",
       "consumers": [
         {
           "path": "nix/modules/core/ouros-cli.nix",
           "kind": "caller",
-          "ref": "aq-pkg-upgrade"
+          "ref": "ouros-pkg-upgrade"
         },
         {
           "path": "scripts/testing/test-pkg-upgrade-and-flake-hygiene.py",
           "kind": "test-only",
-          "ref": "aq-pkg-upgrade"
+          "ref": "ouros-pkg-upgrade"
         }
       ]
     },
