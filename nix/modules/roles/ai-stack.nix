@@ -2952,7 +2952,7 @@ in {
           User = cfg.primaryUser;
           Group = "users";
           WorkingDirectory = cfg.mcpServers.repoPath;
-          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.mcpServers.repoPath}/scripts/ai/aq-trajectory-collect --repo ${cfg.mcpServers.repoPath} --output /var/lib/ai-stack/trajectories/verified-trajectories.jsonl --json";
+          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.mcpServers.repoPath}/scripts/ai/ouros-trajectory-collect --repo ${cfg.mcpServers.repoPath} --output /var/lib/ai-stack/trajectories/verified-trajectories.jsonl --json";
           CPUSchedulingPolicy = "idle";
           IOSchedulingClass = "idle";
           Nice = 19;
