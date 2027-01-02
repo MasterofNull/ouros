@@ -1815,6 +1815,10 @@ _BENIGN_JOURNAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"already registered\b", re.IGNORECASE),
     ),
     ("systemd", re.compile(r"aq-confine-cgmem\d+\.scope:\s+Failed with result 'oom-kill'")),
+    (
+        "cosmic-greeter",
+        re.compile(r"Failed to populate properties cache via GetAll: org\.freedesktop\.DBus\.Error\.(UnknownMethod|NoReply)\b"),
+    ),
     ("cosmic-session", re.compile(r"(No schemas installed|Failed to create watcher for com\.system76\.Cosmic)")),
     ("cosmic-launcher", re.compile(r"(Failed to create watcher for com\.system76\.Cosmic|Received an event for non-existent source)")),
     ("cosmic-session", re.compile(r"gilrs::gamepad.*No mapping found")),

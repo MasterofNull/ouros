@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Plan GitHub merge queue changes and apply them only on explicit request."""
+
+import argparse
+import json
+import re
+import subprocess
+
+
+def paths(pr):
+    files = pr.get("files")
+    if not files or files["pageInfo"]["hasNextPage"]:
+        return None
+    return {node["path"] for node in files["nodes"]}
+
+
+def plan_merge_train(queue_entries, open_prs, active_runs, max_queue=3):
+    kept, dequeue, enqueue, cancel = [], [], [], []
+    occupied = set()
+    queued = set()
+    block_additions = False
+    for entry in queue_entries:
+        pr = entry["pullRequest"]
+        number = pr["number"]
+        queued.add(number)
+        if (entry["state"] == "UNMERGEABLE" or pr["mergeStateStatus"] == "DIRTY"
+                or len(kept) >= max_queue):
+            dequeue.append(number)
+            continue
+        kept.append(number)
+        touched = paths(pr)
+        if touched is None:
+            block_additions = True
+        else:
+            occupied.update(touched)
+
+    if not block_additions:
+        for pr in open_prs:
+            if len(kept) + len(enqueue) >= max_queue:
+                break
+            if (pr["number"] in queued or pr["isDraft"]
+                    or pr["mergeable"] != "MERGEABLE" or pr["mergeStateStatus"] != "CLEAN"):
+                continue
+            touched = paths(pr)
+            if touched is not None and occupied.isdisjoint(touched):
+                enqueue.append(pr["number"])
+                occupied.update(touched)
+
+    live = set(kept + enqueue)
+    for run in active_runs:
+        match = re.search(r"/pr-(\d+)-", run["head_branch"])
+        if (run["status"] in {"queued", "in_progress"} and match
+                and int(match[1]) not in live):
+            cancel.append(run["id"])
+    return dict(kept=kept, dequeue=dequeue, enqueue=enqueue, cancel=cancel)
+
+
+def gh(*args):
+    return subprocess.check_output(["gh", *args], text=True)
+
+
+def graphql(query, **variables):
+    args = ["api", "graphql", "-f", f"query={query}"]
+    for name, value in variables.items():
+        args.extend(["-f", f"{name}={value}"])
+    response = json.loads(gh(*args))
+    if response.get("errors"):
+        raise SystemExit(response["errors"])
+    return response["data"]
+
+
+def snapshot(repo, branch):
+    owner, name = repo.split("/")
+    fields = "id number mergeStateStatus files(first:50){nodes{path} pageInfo{hasNextPage}}"
+
+    def query(selection):
+        document = ("query($owner:String!,$name:String!,$branch:String!){"
+                    "repository(owner:$owner,name:$name){" + selection + "}}")
+        return graphql(document, owner=owner, name=name, branch=branch)["repository"]
+
+    queue = query("mergeQueue(branch:$branch){entries(first:20){nodes{state pullRequest{"
+                  + fields + "}}}}")["mergeQueue"]["entries"]["nodes"]
+    prs = query("pullRequests(states:OPEN,baseRefName:$branch,first:30,"
+                "orderBy:{field:UPDATED_AT,direction:DESC}){nodes{isDraft mergeable "
+                + fields + "}}")["pullRequests"]["nodes"]
+    runs = json.loads(gh("api", f"repos/{repo}/actions/runs?event=merge_group&per_page=100"))
+    prefix = f"gh-readonly-queue/{branch}/"
+    active = [run for run in runs["workflow_runs"]
+              if run["head_branch"].startswith(prefix) and run["status"] in {"queued", "in_progress"}]
+    return queue, prs, active
+
+
+def apply_plan(repo, queue, plan):
+    ids = {entry["pullRequest"]["number"]: entry["pullRequest"]["id"] for entry in queue}
+    for number in plan["dequeue"]:
+        graphql("mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}",
+                id=ids[number])
+    for number in plan["enqueue"]:
+        gh("pr", "merge", str(number), "--repo", repo, "--auto", "--squash")
+    for run in plan["cancel"]:
+        gh("api", "-X", "POST", f"repos/{repo}/actions/runs/{run}/cancel")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", default="ouros-os/ouros")
+    parser.add_argument("--branch", default="main")
+    parser.add_argument("--max-queue", type=int, default=3)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--apply", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    if args.max_queue < 1:
+        parser.error("--max-queue must be >= 1")
+    queue, prs, runs = snapshot(args.repo, args.branch)
+    plan = plan_merge_train(queue, prs, runs, args.max_queue)
+    if args.apply:
+        apply_plan(args.repo, queue, plan)
+    if args.json:
+        print(json.dumps(plan))
+    else:
+        for action, numbers in plan.items():
+            print(action, numbers)
+
+
+if __name__ == "__main__":
+    main()
