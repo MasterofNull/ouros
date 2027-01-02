@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ci-checks-dropin.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ci-checks-dropin.py"
+      ]
+    }
+  }
+}

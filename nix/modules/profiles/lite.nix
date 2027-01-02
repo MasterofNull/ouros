@@ -1,12 +1,18 @@
 # Opt in by importing on a minimal host.
-{ config, lib, pkgs, ... }:
-let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
   cfg = config.mySystem;
 in {
-  assertions = [{
-    assertion = cfg.hardware.systemRamGb >= 12 && cfg.hardware.systemRamGb <= 16;
-    message = "lite requires a declared RAM tier of 12–16 GB.";
-  }];
+  assertions = [
+    {
+      assertion = cfg.hardware.systemRamGb >= 12 && cfg.hardware.systemRamGb <= 16;
+      message = "lite requires a declared RAM tier of 12–16 GB.";
+    }
+  ];
 
   mySystem = {
     secrets.enable = lib.mkDefault true;
@@ -35,5 +41,9 @@ in {
   services.qdrant.enable = lib.mkDefault false;
   networking.firewall.enable = lib.mkDefault true;
   security.apparmor.enable = lib.mkDefault true;
-  environment.systemPackages = [ pkgs.git pkgs.jq pkgs.curl ];
+  environment.systemPackages = [
+    pkgs.git
+    pkgs.jq
+    pkgs.curl
+  ];
 }

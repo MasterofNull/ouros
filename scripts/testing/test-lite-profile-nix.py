@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Static checks for the standalone lite profile."""
 from pathlib import Path
 import subprocess
