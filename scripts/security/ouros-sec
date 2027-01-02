@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Read local security events and export integrity-checked reports."""
+import argparse
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+import time
+from datetime import datetime, timezone
+
+
+def snapshot(path):
+    try:
+        file = Path(path)
+        data = json.loads(file.read_text())
+        if isinstance(data, dict):
+            return data, file.stat().st_mtime
+    except (OSError, ValueError):
+        pass
+    return {}, 0
+
+
+def journal(hours):
+    try:
+        proc = subprocess.run(
+            ["journalctl", "_TRANSPORT=audit", "--grep", 'apparmor="DENIED"',
+             "--since", f"-{hours}h", "-n", "201", "-o", "json", "--no-pager"],
+            timeout=5, capture_output=True, text=True)
+        if proc.returncode == 1 and not proc.stdout.strip() and not proc.stderr.strip():
+            return [], "LIVE"
+        if proc.returncode or proc.stderr.strip():
+            return [], "ERROR"
+        raw_lines = proc.stdout.splitlines()
+        return [json.loads(line) for line in raw_lines], "LIVE"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return [], "ERROR"
+
+
+def collect(hours, read_journal=journal):
+    now = time.time()
+    defense, stamp = snapshot(os.getenv("AQ_ACTIVE_DEFENSE_STATUS_FILE",
+                                       "/var/lib/aq-active-defense/status.json"))
+    directory = Path(os.getenv("ATTENTION_QUEUE_DIR", "/var/lib/ouros/attention"))
+    attention = directory / "ATTENTION.json"
+    script = Path(__file__).resolve()
+    if "ATTENTION_QUEUE_DIR" not in os.environ and not attention.exists() and not script.is_relative_to("/nix/store") and len(script.parents) > 2:
+        local = script.parents[2] / ".agents/attention"
+        if local.is_dir():
+            attention = local / "ATTENTION.json"
+    if not attention.exists():
+        attention = Path(os.getenv("ATTENTION_MIRROR_PATH",
+                                           "/var/lib/ai-stack/hybrid/telemetry/attention-snapshot.json"))
+    queue, updated = snapshot(attention)
+    journal_events, journal_state = read_journal(hours)
+    events = []
+    truncated = len(journal_events) > 200
+    journal_events = journal_events[:200]
+    apps = {}
+    for source, rows in (("defense", defense.get("recent_events", defense.get("events", []))),
+                         ("attention", queue.get("alerts", queue.get("pending_items", []))),
+                         ("journal", journal_events)):
+        for row in rows or []:
+            if source == "attention" and isinstance(row, str):
+                row = {"title": row}
+            if not isinstance(row, dict) or row.get("status", "pending") != "pending":
+                continue
+            try:
+                raw = row.get("timestamp", row.get("created_at", row.get("ts")))
+                if raw is None and source == "attention":
+                    at = None
+                else:
+                    at = float(row["__REALTIME_TIMESTAMP"]) / 1e6 if source == "journal" else (
+                    float(raw) if isinstance(raw, (float, int)) else datetime.fromisoformat(
+                        raw.replace("Z", "+00:00")).timestamp())
+            except (KeyError, ValueError, AttributeError, OverflowError):
+                continue
+            if at is not None and not now - hours * 3600 <= at <= now:
+                continue
+            app = str(row.get("source") or row.get("app") or row.get("_SYSTEMD_UNIT") or source)
+            kind = row.get("event") or row.get("kind") or row.get("type") or row.get("action")
+            target = row.get("summary") or row.get("target") or kind or source
+            action = "ALERT"
+            count = row.get("count", 1)
+            if type(count) is not int or count < 0:
+                count = 1
+            details = {}
+            if source == "attention":
+                target = row.get("title") or target
+                details["age_seconds"] = int(now - at) if at is not None else None
+            elif source == "journal":
+                message = str(row.get("MESSAGE", ""))
+                fields = dict(re.findall(r'\b(profile|name|comm|requested_mask|apparmor)="([^"]*)"', message))
+                if fields.get("apparmor") == "DENIED":
+                    kind = "apparmor_denied"
+                    action = "BLOCKED"
+                    app = fields.get("comm") or fields.get("profile") or app
+                    target = fields.get("name") or fields.get("profile") or fields.get("comm") or "unknown"
+                    details.update(fields)
+                else:
+                    continue
+            else:
+                action = {
+                    "crowdsec_ban": "BLOCKED",
+                    "canary_vault_trip": "ALERT",
+                    "ssh_tarpit_trap": "TARPIT",
+                }.get(kind, row.get("defense_action") or action)
+            events.append(dict(time=int(at) if at is not None else None, severity=row.get("severity", "warning"), app=app,
+                               source=app, kind=kind, count=count, action=action, target=target, **details))
+            counters = apps.setdefault(app, dict(crowdsec_bans=0, denied_reads=0, canary_trips=0,
+                                                  ssh_traps=0, confinement="unknown", telemetry_opt_out="unknown"))
+            if source == "defense":
+                counter = {"ssh_tarpit_trap": "ssh_traps", "canary_vault_trip": "canary_trips",
+                           "crowdsec_ban": "crowdsec_bans"}.get(kind)
+                if counter:
+                    counters[counter] += count
+            if "r" in details.get("requested_mask", ""):
+                counters["denied_reads"] += count
+            for field in ("confinement", "telemetry_opt_out"):
+                if field in row:
+                    counters[field] = row[field]
+    lifetime_totals = dict(ssh_traps=0, canary_trips=0, crowdsec_bans=0)
+    for section, field, counter in (
+        ("ssh_tarpit", "total_connections", "ssh_traps"),
+        ("canary_vault", "trips_total", "canary_trips"),
+        ("crowdsec", "active_bans", "crowdsec_bans"),
+    ):
+        value = defense.get(section)
+        if isinstance(value, dict) and type(value.get(field)) is int:
+            lifetime_totals[counter] = value[field]
+    source_freshness = {"journal": journal_state}
+    for source, mtime in (("defense", stamp), ("attention", updated)):
+        if source == "attention":
+            source_freshness[source] = "LIVE" if mtime else "ERROR" if attention.exists() else "MISSING"
+        elif not mtime:
+            source_freshness[source] = "MISSING"
+        else:
+            source_freshness[source] = "LIVE" if 0 <= now - mtime <= 60 else "STALE"
+    freshness = "LIVE" if all(state == "LIVE" for state in source_freshness.values()) else "STALE"
+    return dict(journal_limit=200, truncated=truncated, lifetime_totals=lifetime_totals,
+                hours=hours, timestamp=int(max(stamp, updated)), freshness=freshness,
+                source_freshness=source_freshness, apps=apps,
+        events=sorted(events, key=lambda event: event["time"] or 0, reverse=True))
+
+
+def encode(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def report(payload):
+    return dict(payload=payload, sha256=hashlib.sha256(encode(payload).encode()).hexdigest())
+
+
+def watch_key(event):
+    return encode({k: v for k, v in event.items() if k != "age_seconds"})
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--self-test", action="store_true")
+    commands = parser.add_subparsers(dest="command")
+    for name in ("watch", "top", "report"):
+        cmd = commands.add_parser(name)
+        cmd.add_argument("--json", action="store_true")
+        if name == "watch":
+            cmd.add_argument("--once", action="store_true")
+        if name == "report":
+            cmd.add_argument("--last-hours", type=int, default=24)
+    args = parser.parse_args()
+    if args.self_test:
+        assert report({})["sha256"] == hashlib.sha256(b"{}").hexdigest()
+        print("ouros-sec self-test passed")
+        return
+    if not args.command or getattr(args, "last_hours", 24) <= 0:
+        parser.error("choose a command and positive hours")
+    seen = set()
+    while True:
+        data = collect(getattr(args, "last_hours", 24))
+        if args.command == "report":
+            result = report(data)
+            print(encode(result) if args.json else
+                  f"# Forensic Privacy & Security Report\n\nSHA-256 {result['sha256']}\n\n```json\n{encode(data)}\n```")
+        elif args.command == "top":
+            print(encode(data["apps"]) if args.json else json.dumps(data["apps"], indent=2))
+        else:
+            rows = [event for event in data["events"] if watch_key(event) not in seen]
+            if args.json:
+                print(encode(rows), flush=True)
+            for event in reversed(rows):
+                if not args.json:
+                    print(" ".join(str(value) for value in event.values()).encode(
+                        "unicode_escape").decode(), flush=True)
+            seen = {watch_key(event) for event in data["events"]}
+        if args.command != "watch" or args.once:
+            return
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()
