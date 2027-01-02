@@ -1,6 +1,7 @@
 {...}: {
   imports = [
     ./ai-stack.nix
+    ./ouros-vault-maintenance.nix
     ./mcp-servers.nix
     ./monitoring.nix
     ./command-center-dashboard.nix

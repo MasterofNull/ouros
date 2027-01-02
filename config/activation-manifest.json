@@ -25,6 +25,46 @@
       "review_by": "2027-02-01"
     },
     {
+      "feature": "Weekly memory vault maintenance",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "mySystem.memoryVault.maintenance.enable",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "The weekly preview requires user opt-in and an existing checkout at maintenance.repoPath.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
+      "feature": "Weekly memory vault maintenance apply",
+      "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "mySystem.memoryVault.maintenance.apply",
+      "health_signal": "nix/modules/services/ouros-vault-maintenance.nix:ouros-vault-maintenance",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "The destructive --apply toggle for weekly worktree and branch GC requires explicit opt-in.",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-2.md",
+        "review_by": "2027-03-01"
+      },
+      "consumers": [
+        {
+          "path": "nix/modules/services/ouros-vault-maintenance.nix",
+          "kind": "unit",
+          "ref": "ouros-vault-maintenance"
+        }
+      ]
+    },
+    {
       "feature": "ouros-merge-train",
       "entrypoint": "scripts/governance/ouros-merge-train",
       "live_caller": "scripts/testing/test-ouros-merge-train.py",
@@ -691,11 +731,6 @@
           "path": "nix/modules/roles/ai-stack.nix",
           "kind": "unit",
           "ref": "ai-boot-reconcile"
-        },
-        {
-          "path": "nix/modules/roles/ai-stack.nix",
-          "kind": "timer",
-          "ref": "ai-journal-retention"
         },
         {
           "path": "scripts/testing/test-agent-work-durability.py",
