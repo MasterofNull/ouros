@@ -2,6 +2,10 @@
   "append_checks": {
     "tests-aq": {
       "paths": [
+        "scripts/ai/aq-qa",
+        "scripts/ai/aq-hints",
+        "scripts/ai/aq-prime",
+        "scripts/ai/aq-resume",
         "scripts/ai/ouros-qa",
         "scripts/ai/ouros-hints",
         "scripts/ai/ouros-prime",

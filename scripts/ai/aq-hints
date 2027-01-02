@@ -5,7 +5,7 @@ import runpy
 from pathlib import Path
 
 if __name__ == "__main__":
-    runpy.run_path(str(Path(__file__).with_name("ouros-hints")), run_name="__main__")
+    runpy.run_path(str(Path(__file__).resolve().with_name("ouros-hints")), run_name="__main__")
 else:
-    _exports = runpy.run_path(str(Path(__file__).with_name("ouros-hints")))
+    _exports = runpy.run_path(str(Path(__file__).resolve().with_name("ouros-hints")))
     globals().update({key: value for key, value in _exports.items() if not key.startswith("__")})

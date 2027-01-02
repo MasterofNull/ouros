@@ -2,4 +2,4 @@
 # aq-shim
 # Compatibility entry point for ouros-qa.
 set -euo pipefail
-exec bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ouros-qa" "$@"
+exec bash "$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/ouros-qa" "$@"

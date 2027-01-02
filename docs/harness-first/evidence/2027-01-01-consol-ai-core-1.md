@@ -121,3 +121,20 @@ bash -n scripts/ai/aq-qa
 The QA shim forwarded --help through Bash. Router and static gates passed.
 Header standards passed for 7 files. CI coverage counted 989 declared and 83 exempt tests.
 Activation manifest checked 58 entries with zero failures and zero warnings.
+
+`python3 scripts/testing/test-consol-ai-core.py` exited 1 before the fix.
+
+```text
+AssertionError: bash: /tmp/tmpoxoa_lag/ouros-qa: No such file or directory
+```
+
+The same command exited 0 after resolving the shim paths.
+
+```text
+PASS: four canonical CLIs and compatibility shims
+PASS: aq-qa symlink --help
+PASS: aq-hints symlink --help
+PASS: aq-prime symlink --help
+PASS: aq-resume symlink --help
+PASS: aq-hints symlink import
+```
