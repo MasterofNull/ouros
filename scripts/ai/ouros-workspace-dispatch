@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Discover projects and prepare isolated workspace launch arguments."""
+"""Discover projects and prepare isolated workspace launch arguments.
+
+Contract: config/schemas/agent-dispatch-envelope.schema.json
+"""
 
 import argparse
 import json
@@ -160,7 +163,7 @@ def plan(
         argv.extend(["--bind", str(path), str(Path("/workspace") / path.relative_to(target))])
     for path in protected:
         argv.extend(["--ro-bind", str(path), str(Path("/workspace") / path.relative_to(target))])
-    for key in ("HYBRID_URL", "OUROS_NATS_URL"):
+    for key in ("HYBRID_URL", "OUROS_NATS_URL"):  # contract: coordinator-http
         value = os.getenv(key)
         if value:
             url = urlsplit(value)
