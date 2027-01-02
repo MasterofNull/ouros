@@ -598,7 +598,8 @@ def main() -> int:
 
     from github_issues_sync import fetch_open_github_issues, format_github_issues
 
-    github_issues = fetch_open_github_issues(REPO_ROOT, limit=10, timeout=1.0)
+    github_issues = fetch_open_github_issues(REPO_ROOT, limit=25, timeout=1.0)
+    github_issues["issues"] = github_issues["issues"][:10]
     # Build output data
     output_data = {
         "github_issues": github_issues,

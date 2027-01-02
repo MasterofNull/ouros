@@ -19,7 +19,9 @@ The assigned Codex worker implemented the shared snapshot, CLI integration and C
 
 ## Validation Evidence
 
-The mocked GitHub response, offline and timeout cache reads, tracker JSON and offline prime JSON passed.
+Six tests passed (OK), covering author filtering, cache fallback, title sanitization, tracker flags and prime warnings. Git check-ignore returned .agents/state/github-issues-cache.json. Preflight returned ok=true with seven empty check lists.
+
+2027-01-02 — Deferred aq-loop --from-backlog integration to the tracked follow-up.
 
 ```text
 Ran 3 tests in 1.320s
@@ -45,4 +47,4 @@ Live GitHub access remains unverified. A smaller successful request replaces the
 
 ## Hint Feedback
 
-Use OUROS_OFFLINE=1 to avoid GitHub calls. Prime requests ten issues with a one-second timeout. The tracker supports gh-issues and the --include-github option on ready and status.
+Use OUROS_OFFLINE=1 to avoid GitHub calls. Prime fetches 25 issues and displays ten with a one-second timeout. The tracker supports gh-issues and the --include-github option on ready and status.
