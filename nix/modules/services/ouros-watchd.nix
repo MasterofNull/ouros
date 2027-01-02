@@ -1,4 +1,9 @@
-{config, lib, pkgs, ...}: let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
   cfg = config.services.ourosWatchd;
   scripts = ../../../scripts;
   cli = "${pkgs.python3}/bin/python3 ${scripts}/ai/ouros-event-watchd";
@@ -16,16 +21,31 @@
   repoPath = config.mySystem.mcpServers.repoPath or "/home/${config.mySystem.primaryUser}/Documents/ouros";
   queue = "${repoPath}/.agents/attention";
   mcpServerDir = "${../../../ai-stack/mcp-servers}";
-  mcpIntegrityBaseline = pkgs.runCommand "watchd-baseline.sha256" {
-    nativeBuildInputs = [pkgs.findutils];
-  } ''
-    set -o pipefail
-    find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
-    test -s "$out"
-  '';
+  mcpIntegrityBaseline =
+    pkgs.runCommand "watchd-baseline.sha256" {
+      nativeBuildInputs = [pkgs.findutils];
+    } ''
+      set -o pipefail
+      find "${mcpServerDir}" -type f -name '*.py' -print0 | sort -z | xargs -0 -r sha256sum > "$out"
+      test -s "$out"
+    '';
   security = {
-    path = [pkgs.audit pkgs.crowdsec pkgs.natscli pkgs.bash pkgs.python3 pkgs.nodejs pkgs.jq pkgs.util-linux
-      pkgs.coreutils pkgs.procps pkgs.systemd pkgs.gnugrep pkgs.gnused pkgs.gawk];
+    path = [
+      pkgs.audit
+      pkgs.crowdsec
+      pkgs.natscli
+      pkgs.bash
+      pkgs.python3
+      pkgs.nodejs
+      pkgs.jq
+      pkgs.util-linux
+      pkgs.coreutils
+      pkgs.procps
+      pkgs.systemd
+      pkgs.gnugrep
+      pkgs.gnused
+      pkgs.gawk
+    ];
     environment = {
       OUROS_REPO_ROOT = repoPath;
       OUROS_WATCHD_STATE = "/var/lib/ouros-watchd";
@@ -38,10 +58,12 @@
       ALERT_DIR = "/var/lib/ouros-watchd/alerts";
     };
     unitConfig.OnFailure = "ouros-incident@%n.service";
-    serviceConfig = commonServiceConfig // {
-      User = "root";
-      StateDirectoryMode = "0755";
-    };
+    serviceConfig =
+      commonServiceConfig
+      // {
+        User = "root";
+        StateDirectoryMode = "0755";
+      };
   };
 in {
   options.services.ourosWatchd = {
@@ -53,11 +75,13 @@ in {
       "ouros-incident@" = {
         path = [pkgs.natscli];
         environment.OUROS_WATCHD_STATE = "/var/lib/ouros-watchd";
-        serviceConfig = commonServiceConfig // {
-          User = "root";
-          StateDirectoryMode = "0755";
-          ExecStart = "${cli} incident %i";
-        };
+        serviceConfig =
+          commonServiceConfig
+          // {
+            User = "root";
+            StateDirectoryMode = "0755";
+            ExecStart = "${cli} incident %i";
+          };
       };
       ouros-watchd-forwarder = {
         environment = {
@@ -65,43 +89,52 @@ in {
           AQ_LIB_DIR = "${scripts}/ai/lib";
           OUROS_WATCHD_STATE = "/var/lib/ouros-watchd";
         };
-        serviceConfig = commonServiceConfig // {
-          User = config.mySystem.primaryUser;
-          StateDirectory = "ouros-watchd-forwarder";
-          ProtectHome = "read-only";
-          ReadWritePaths = [queue];
-          ExecStart = "${cli} forward";
-        };
+        serviceConfig =
+          commonServiceConfig
+          // {
+            User = config.mySystem.primaryUser;
+            StateDirectory = "ouros-watchd-forwarder";
+            ProtectHome = "read-only";
+            ReadWritePaths = [queue];
+            ExecStart = "${cli} forward";
+          };
       };
-      ouros-security-watch = security // {
-        serviceConfig = security.serviceConfig // {
-          ExecStart = "${cli} security-sweep --once --hourly";
+      ouros-security-watch =
+        security
+        // {
+          serviceConfig =
+            security.serviceConfig
+            // {
+              ExecStart = "${cli} security-sweep --once --hourly";
+            };
         };
-      };
-      ouros-active-defense = security // {
-        serviceConfig = security.serviceConfig // {
-          ExecStart = "${cli} security-sweep --once --active-defense";
+      ouros-active-defense =
+        security
+        // {
+          serviceConfig =
+            security.serviceConfig
+            // {
+              ExecStart = "${cli} security-sweep --once --active-defense";
+            };
         };
-      };
     };
     systemd.timers = {
       ouros-watchd-forwarder = {
-      wantedBy = ["timers.target"];
-      timerConfig.OnCalendar = "minutely";
+        wantedBy = ["timers.target"];
+        timerConfig.OnCalendar = "minutely";
       };
       ouros-active-defense = lib.mkIf cfg.consolidate {
-
-          wantedBy = ["timers.target"];
-          timerConfig = {
-            OnBootSec = "10s";
-            OnUnitActiveSec = "20s";
-            AccuracySec = "1s";
-          };
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "10s";
+          OnUnitActiveSec = "20s";
+          AccuracySec = "1s";
         };
-        ouros-security-watch = lib.mkIf cfg.consolidate {
-          wantedBy = ["timers.target"];
-          timerConfig.OnCalendar = "hourly";
-        };
+      };
+      ouros-security-watch = lib.mkIf cfg.consolidate {
+        wantedBy = ["timers.target"];
+        timerConfig.OnCalendar = "hourly";
+      };
     };
   };
 }
