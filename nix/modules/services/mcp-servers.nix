@@ -1140,6 +1140,17 @@ in {
         serviceConfig =
           commonServiceConfig
           // {
+            MemoryHigh =
+              lib.mkDefault
+              {
+                nano = "192M";
+                micro = "384M";
+                small = "768M";
+                medium = "1536M";
+                large = "3G";
+              }.${
+                cfg.hardwareTier
+              };
             User = aidbUser;
             ExecStart = lib.escapeShellArgs [
               "${aidbPython}/bin/python3"
@@ -1260,6 +1271,17 @@ in {
         serviceConfig =
           commonServiceConfig
           // {
+            MemoryHigh =
+              lib.mkDefault
+              {
+                nano = "192M";
+                micro = "384M";
+                small = "768M";
+                medium = "1536M";
+                large = "3G";
+              }.${
+                cfg.hardwareTier
+              };
             User = hybridUser;
             # Phase 72.x — attach AppArmor profile (complain mode; enforce after May-30 soak)
             AppArmorProfile = "ai-hybrid-coordinator";
@@ -2059,7 +2081,7 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
-        path = with pkgs; [bash coreutils curl gh gnugrep python3];
+        path = with pkgs; [bash coreutils curl gh gnugrep procps python3];
         serviceConfig =
           commonServiceConfig
           // {

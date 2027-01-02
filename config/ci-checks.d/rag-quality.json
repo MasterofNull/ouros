@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-sota-rag-quality.py"
+      ],
+      "tests": [
+        "scripts/testing/test-sota-rag-quality.py"
+      ]
+    }
+  }
+}
