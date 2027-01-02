@@ -1,10 +1,10 @@
 ## Objective
 
-Bound silent blocking Gemini calls and flag dead fleet workers for issue #1263.
+Optionally bound silent blocking Gemini calls and flag dead fleet workers for issue #1263.
 
 ## Workflow/Session IDs
 
-FIX-GEMINI-HEADLESS-STALL-WATCHDOG-1, codex-20270101-231632-iqo1o3
+FIX-GEMINI-HEADLESS-STALL-WATCHDOG-1, codex-20270101-232501-hxdz7w
 
 ## Delegation Decision
 
@@ -19,7 +19,78 @@ The assigned worker used the existing process group helpers and a local sleeping
 
 ## Validation Evidence
 
-With source reads redirected to HEAD, the timeout setting assertion failed and the missing PID helper caused an error. Both tests passed after editing in 2.244 seconds total. The silent group returned 124 with a two-second deadline. Syntax checks passed and preflight returned `"ok": true`.
+Before and after R2, the command was
+
+```sh
+python3 scripts/testing/test-gemini-stall-watchdog.py 2>&1 | sed 's|File ".*/scripts/|File "scripts/|' | cut -c1-130
+```
+
+Before
+
+```
+FFFF
+======================================================================
+FAIL: test_buffered (__main__.Watchdog.test_buffered)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "scripts/testing/test-gemini-stall-w
+    self.run_group(None)
+    ~~~~~~~~~~~~~~^^^^^^
+  File "scripts/testing/test-gemini-stall-w
+    self.assertEqual(result.returncode, 0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 124 != 0
+
+======================================================================
+FAIL: test_dead_pid (__main__.Watchdog.test_dead_pid)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "scripts/testing/test-gemini-stall-w
+    self.assertEqual(namespace["display_status"](record), "failed")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'FAILED (dead pid)' != 'failed'
+- FAILED (dead pid)
++ failed
+
+
+======================================================================
+FAIL: test_silent_group (__main__.Watchdog.test_silent_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "scripts/testing/test-gemini-stall-w
+    self.run_group("2")
+    ~~~~~~~~~~~~~~^^^^^
+  File "scripts/testing/test-gemini-stall-w
+    self.assertNotIn("GEMINI_LANE_UNAVAILABLE", log.read_text())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'GEMINI_LANE_UNAVAILABLE' unexpectedly found in 'GEMINI_LANE_UNAVAILABLE: zero-output stall timeout after 2s
+'
+
+======================================================================
+FAIL: test_wait_pid (__main__.Watchdog.test_wait_pid)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "scripts/testing/test-gemini-stall-w
+    self.assertIn('registry_append "$id" "$prompt" "$rel_output" "$wait_pid"', source)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'registry_append "$id" "$prompt" "$rel_output" "$wait_pid"' not found in '#!/usr/bin/env bash
+# delegate-to-gemin
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.594s
+
+FAILED (failures=4)
+```
+
+After
+
+```
+....
+----------------------------------------------------------------------
+Ran 4 tests in 4.220s
+
+OK
+```
 
 ## Rollback Plan
 
@@ -31,4 +102,4 @@ Any output byte ends monitoring. A reused PID may appear active. Tests exercised
 
 ## Hint Feedback
 
-Use runpy for the hyphenated test filename. A dotted import failed.
+Use symbol boundaries for the blocking branch.

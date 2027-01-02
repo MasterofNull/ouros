@@ -488,7 +488,11 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
     cmd=(env "AQ_MODEL_REPORT=$model_report" bash "$SCRIPT_DIR/lib/gemini-quota-fallback.sh" "${cmd[@]}")
 
     # Register before launching so the task is findable even if we die
-    registry_append "$id" "$prompt" "$rel_output" "" "$role"
+    local wait_pid=""
+    if [[ "$wait_mode" == true ]]; then
+        wait_pid=$$
+    fi
+    registry_append "$id" "$prompt" "$rel_output" "$wait_pid" "$role"
     # Persist dispatch to PENDING.json + HANDOFF.md — survives context summarization
     "$SCRIPT_DIR/lib/pending-update" add "$id" "gemini" "$rel_output" "${prompt:0:120}" 2>/dev/null || true
     audit_event_start "gemini" "$id" "${prompt:0:200}"
@@ -512,12 +516,13 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
         local _tee_pid=$!
         pgroup_launch "${cmd[@]}" >&"$_pgfd" 2>&1 {_pgfd}>&-
         exec {_pgfd}>&-
-        local timeout=${GEMINI_FIRST_BYTE_TIMEOUT_SECS:-180} stalled=""
-        [[ "$timeout" =~ ^[0-9]{1,9}$ ]] || timeout=180
+        # Quota fallback buffers healthy reviews until the CLI exits.
+        local timeout=${GEMINI_FIRST_BYTE_TIMEOUT_SECS:-0} stalled=""
+        [[ "$timeout" =~ ^[0-9]{1,9}$ ]] || timeout=0
         local deadline=$((SECONDS + 10#$timeout))
         while (( 10#$timeout > 0 )) && [[ ! -s "$output_file" ]] && kill -0 "$_PGROUP_PID" 2>/dev/null; do
             if (( SECONDS >= deadline )); then
-                stalled="GEMINI_LANE_UNAVAILABLE: zero-output stall timeout after ${timeout}s"
+                stalled="GEMINI_STALL_TIMEOUT: zero-output stall timeout after ${timeout}s"
                 pgroup_kill
                 break
             fi
@@ -541,7 +546,7 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
             audit_event_end "gemini" "$id" "success" "0" "completed: ${prompt:0:100}" "$role"
             audit_save_session "gemini" "$id" "$prompt" "$output_file"
             info "Task $id completed successfully."
-        elif [[ "$meaningful_bytes" -gt "$GEMINI_MIN_CONTENT_BYTES" ]] && ! grep -q '^GEMINI_LANE_UNAVAILABLE' "$output_file"; then
+        elif [[ -z "$stalled" && "$meaningful_bytes" -gt "$GEMINI_MIN_CONTENT_BYTES" ]] && ! grep -q '^GEMINI_LANE_UNAVAILABLE' "$output_file"; then
             # Non-zero exit but model produced real content — treat as partial-success.
             # The ledger has no partial state: a non-zero exit is recorded as failed, with the reason.
             ledger status --id="$id" --status=failed --reason="partial-success exit=$exit_code" --pid="$$"

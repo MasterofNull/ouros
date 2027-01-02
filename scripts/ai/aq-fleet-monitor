@@ -170,8 +170,14 @@ def pid_is_alive(pid: Any) -> bool:
 def display_status(record: Dict[str, Any]) -> str:
     status = record.get("status", "unknown").lower()
     if status in RUNNING_STATES and not pid_is_alive(record.get("pid")):
-        return "FAILED (dead pid)"
+        return "failed"
     return status
+
+
+def dead_pid_badge(record: Dict[str, Any], status: str):
+    if status == "failed" and record.get("status", "").lower() in RUNNING_STATES:
+        return "[bold red]✗ DEAD PID[/bold red]", f"dead pid {record['pid']}"
+    return None
 
 
 def stall_reason(rec: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
@@ -237,7 +243,10 @@ def render_tree_panel(agent_filter: Optional[str] = None) -> Panel:
                 last_op = extract_last_operation(tid)
 
                 stalled = stall_reason(s) if st in RUNNING_STATES else None
-                if stalled:
+                dead = dead_pid_badge(s, st)
+                if dead:
+                    badge, last_op = dead
+                elif stalled:
                     badge = f"[bold black on yellow]⚠ STALLED[/bold black on yellow] [yellow]{escape(stalled)}[/yellow]"
                 elif st in RUNNING_STATES:
                     badge = "[bold green]▶ ACTIVE[/bold green]"
@@ -295,7 +304,10 @@ def render_fleet_panel(agent_filter: Optional[str] = None) -> Panel:
                 last_op = last_op[:40] + "…"
 
             stalled = stall_reason(rec) if status in RUNNING_STATES else None
-            if stalled:
+            dead = dead_pid_badge(rec, status)
+            if dead:
+                status_badge, last_op = dead
+            elif stalled:
                 status_badge = "[bold black on yellow]⚠ STALLED[/bold black on yellow]"
                 last_op = stalled
                 if running_task is None:
