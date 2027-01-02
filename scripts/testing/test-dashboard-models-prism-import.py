@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from time import perf_counter
 import unittest
 from unittest.mock import patch
 
@@ -52,6 +53,24 @@ class ImportTests(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(override.stop)
         env.start()
         self.addCleanup(env.stop)
+
+    def test_gguf_filename(self):
+        def validate(name):
+            return models._gguf_source({"local_path": str(self.source.parent / name)})[1]
+
+        for name in ("model-v1.2+q.gguf", "a" * 250 + ".gguf"):
+            self.assertEqual(validate(name), name)
+        for name in ("active.gguf", "ACTIVE.gguf", "a..b.gguf", ".gguf", "a" * 251 + ".gguf"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate(name)
+
+        adversarial = ".gguf" * 10000 + "!"
+        start = perf_counter()
+        with self.assertRaises(ValueError):
+            validate(adversarial)
+        elapsed = (perf_counter() - start) * 1000
+        print(f"Rejected {len(adversarial)} characters in {elapsed:.3f} ms")
+        self.assertLess(elapsed, 50)
 
     async def send(self, body, token=b"", host="127.0.0.1", media=b"application/json", origin=b"http://localhost"):
         async def receive():

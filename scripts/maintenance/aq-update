@@ -314,6 +314,15 @@ Every rebuild includes all current inputs, refreshed immediately before it; the 
             raise Fail("baseline", f"checkout HEAD is not the verified revision {target[:8]}")
         if self.git("status", "--porcelain", "--", "ai-stack/mcp-servers").stdout.strip():
             raise Fail("baseline", "ai-stack/mcp-servers is not clean; refusing to baseline unverified code")
+        import shlex
+
+        unit = "ai-mcp-integrity-check.service"
+        environment = run(["systemctl", "show", "-p", "Environment", "--value", unit],
+                          stage="baseline").stdout
+        values = dict(item.split("=", 1) for item in shlex.split(environment) if "=" in item)
+        if values.get("MCP_INTEGRITY_BASELINE", "").startswith("/nix/store/"):
+            run(["sudo", "systemctl", "start", unit], stage="baseline", capture=False)
+            return
         cmd = f"sudo {self.baseline}"  # /var/lib/nixos-ai-stack and the baseline are root-owned
         hint = f"MCP baseline NOT refreshed; run `{cmd}` then `{DEPLOY_CMD}`"
         try:
