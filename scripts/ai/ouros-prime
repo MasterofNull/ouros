@@ -596,8 +596,13 @@ def main() -> int:
     if level == "deep":
         estimated_tokens += 2000
 
+    from github_issues_sync import fetch_open_github_issues, format_github_issues
+
+    github_issues = fetch_open_github_issues(REPO_ROOT, limit=25, timeout=1.0)
+    github_issues["issues"] = github_issues["issues"][:10]
     # Build output data
     output_data = {
+        "github_issues": github_issues,
         "identity": identity,
         "role": args.role,
         "role_guidance": role_guidance,
@@ -616,6 +621,7 @@ def main() -> int:
         print(json.dumps(output_data, indent=2))
     else:
         print(format_text_output(output_data))
+        print(format_github_issues(github_issues))
 
     return 0
 

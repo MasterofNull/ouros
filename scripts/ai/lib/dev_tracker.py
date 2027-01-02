@@ -78,6 +78,12 @@ def resolve_repo_root(repo_root: Path | str | None = None) -> Path:
     return candidate
 
 
+def get_github_issues(repo_root: Path | None = None, limit: int = 25) -> dict[str, Any]:
+    from github_issues_sync import fetch_open_github_issues
+
+    return fetch_open_github_issues(resolve_repo_root(repo_root), limit=limit)
+
+
 def default_cache_db_path(repo_root: Path | None = None) -> Path:
     """Return `${XDG_CACHE_HOME:-~/.cache}/ouros/dev-tracker.sqlite`."""
     xdg = os.environ.get("XDG_CACHE_HOME", "").strip()

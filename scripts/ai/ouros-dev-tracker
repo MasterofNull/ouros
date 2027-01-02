@@ -83,6 +83,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_status = sub.add_parser("status", help="Show fast cached tracker status.")
     p_status.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
 
+    for command in (p_ready, p_status):
+        command.add_argument("--include-github", action="store_true", help="Include open GitHub issues.")
+    github = sub.add_parser("gh-issues", help="Show open GitHub issues.")
+    github.add_argument("--limit", type=int, default=25)
+    github.add_argument("--json", action="store_true", dest="as_json")
+
     return parser
 
 
@@ -93,6 +99,22 @@ def main(argv: list[str] | None = None) -> int:
     cache_db = Path(args.cache_db) if args.cache_db else None
 
     try:
+        extra = {}
+        if args.command == "gh-issues" or getattr(args, "include_github", False):
+            from github_issues_sync import format_github_issues
+
+            limit = getattr(args, "limit", 25)
+            if limit < 1:
+                parser.error("--limit must be positive")
+            snapshot = dev_tracker.get_github_issues(repo_root, limit)
+            if not args.as_json:
+                print(format_github_issues(snapshot))
+            if args.command == "gh-issues":
+                if args.as_json:
+                    print(json.dumps(snapshot, indent=2))
+                return 0
+            extra["github_issues"] = snapshot
+
         if args.command == "sync":
             res = dev_tracker.sync(
                 repo_root=repo_root,
@@ -112,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "ready":
             items = dev_tracker.get_ready_queue(lane=args.lane, repo_root=repo_root, cache_db_path=cache_db)
             if args.as_json:
-                print(json.dumps({"ready": items, "count": len(items), "lane": args.lane}, indent=2))
+                print(json.dumps({**extra, "ready": items, "count": len(items), "lane": args.lane}, indent=2))
             else:
                 if not items:
                     print("No ready tasks.")
@@ -173,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "status":
             res = dev_tracker.get_status(repo_root=repo_root, cache_db_path=cache_db)
+            res.update(extra)
             if args.as_json:
                 print(json.dumps(res, indent=2))
             else:
