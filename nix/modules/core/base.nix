@@ -211,14 +211,16 @@ in {
   config = {
     nixpkgs.overlays = [
       (_: prev: {
-        pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-          (_: ps: {
-            # pytest 9 removed _pytest.python_api used by pytest-test-utils 0.1.0.
-            pytest-test-utils = ps.pytest-test-utils.overridePythonAttrs (_: {
-              doCheck = false;
-            });
-          })
-        ];
+        pythonPackagesExtensions =
+          prev.pythonPackagesExtensions
+          ++ [
+            (_: ps: {
+              # pytest 9 removed _pytest.python_api used by pytest-test-utils 0.1.0.
+              pytest-test-utils = ps.pytest-test-utils.overridePythonAttrs (_: {
+                doCheck = false;
+              });
+            })
+          ];
       })
     ];
 
