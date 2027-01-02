@@ -29,7 +29,11 @@ PASS hook apply preserves active and unmerged branches, main, master and prunabl
 PASS apply removes only clean merged detached worktree
 ```
 
-Preflight exited 1 with `"ok": false`. The activation manifest requires a dated deferral for mySystem.memoryVault.maintenance.apply to remain disabled by default.
+Preflight exited 0.
+
+```json
+{"ok": true, "checks": {"activation-manifest": [], "ci-coverage": [], "nix-format": [], "install-order": [], "workflow-groups": [], "evidence": [], "script-headers": []}}
+```
 
 ## Rollback Plan
 
