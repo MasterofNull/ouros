@@ -34,24 +34,39 @@ dashboard = Path("assets/dashboard.js").read_text()
 hotkeys = dashboard.split("// Global hotkeys for operator cockpit", 1)[1].split("});", 1)[0]
 subprocess.run(["node"], text=True, check=True, input="""
 const assert = require("node:assert/strict");
-let listener, calls = 0, open = true;
+let listener, calls = 0, open = "dialog[open]", drawer = false, focus = "button";
 const document = {
-  activeElement: {tagName: "BUTTON"},
+  getElementById: id => id === "ouros-forensics-drawer" ? {open: drawer} : null,
+  activeElement: {closest: selector => selector.split(",").includes(focus)},
   addEventListener: (_, callback) => listener = callback,
-  querySelector: selector => open && selector.includes("[role=dialog]") &&
-    selector.includes(".ouros-cmd-palette[open]")
+  querySelector: selector => open && selector.includes(open)
 };
 const toggleGlobalPauseUI = () => calls++;
 const quickApproveUI = toggleGlobalPauseUI;
 const steerAgentUI = toggleGlobalPauseUI;
 """ + hotkeys + """});
+for (open of ["dialog[open]", "[role=dialog]:not([hidden]):not([aria-hidden=true])", ".ouros-cmd-palette[open]"]) {
+  for (const key of ["Space", "a", "s"]) {
+    listener({key, code: key, preventDefault() {}});
+  }
+}
+open = false;
+listener({code: "Space", preventDefault() {}});
+drawer = true;
+listener({key: "a"});
+drawer = false;
+focus = "input";
 for (const key of ["Space", "a", "s"]) {
   listener({key, code: key, preventDefault() {}});
 }
 assert.equal(calls, 0);
-open = false;
+focus = "button";
 listener({key: "a"});
-assert.equal(calls, 1);
+delete document.getElementById;
+document.activeElement = {};
+listener({key: "s"});
+assert.equal(calls, 2);
+
 """)
 assert "dialog.onkeydown = event => {\n    event.stopPropagation();" in js
 print("PASS dialog hotkey isolation")
