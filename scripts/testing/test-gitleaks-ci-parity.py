@@ -27,8 +27,8 @@ with tempfile.TemporaryDirectory() as d:
     repo = Path(d); g(repo, "init", "-q")
     shutil.copy(ROOT / ".gitleaks.toml", repo / ".gitleaks.toml")
     bad = '{"GITHUB_TOKEN": "ghp_secret123"}\n'
-    (repo / ".gitignore").write_text(".agents/delegation/worktrees/\n")
-    ignored = repo / ".agents/delegation/worktrees/other/scripts/ai/aq-fake"
+    (repo / ".gitignore").write_text("ignored-worktree-sim/\n")
+    ignored = repo / "ignored-worktree-sim/leak.txt"
     ignored.parent.mkdir(parents=True)
     ignored.write_text(f'cfg = {bad}')
     env = dict(os.environ, GITLEAKS_PARITY_ROOT=str(repo))

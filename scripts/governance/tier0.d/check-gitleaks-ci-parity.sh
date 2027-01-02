@@ -25,9 +25,11 @@ from pathlib import Path
 
 snapshot = Path(sys.argv[1])
 paths = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+seen = set()
 for entry in paths.split(b"\0"):
-    if not entry:
+    if not entry or entry in seen:
         continue
+    seen.add(entry)
     path = Path(os.fsdecode(entry))
     if path.is_symlink() or path.is_dir():
         continue

@@ -26,6 +26,8 @@ Shell and Python syntax checks exited zero. Parity printed `PASS` with an ignore
 
 Full grade suite reported `Ran 14 tests in 94.827s` and `OK` after updating both mocks.
 
+Review follow-up codex-20270102-113740-rknnsp. The fixture ignores ignored-worktree-sim/leak.txt outside the allowlist. The pre-fix direct scan with `--source . --no-git` exited 1 with `leaks found: 1`. Snapshot parity printed `PASS`. Shell and Python syntax checks passed. Grade printed `Ran 14 tests in 65.145s` and `OK`. Preflight returned `"ok": true`. The delegation ledger was read-only and escalation failed.
+
 ## Rollback Plan
 
 Revert the slice commit and rerun the parity and grade tests. The previous implementation resumes recursive scanning.
