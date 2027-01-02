@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/security/aq-active-defense-monitor.py",
+        "scripts/testing/test-active-defense-ausearch-window.py"
+      ],
+      "tests": [
+        "scripts/testing/test-active-defense-ausearch-window.py"
+      ]
+    }
+  }
+}
