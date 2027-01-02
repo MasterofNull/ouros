@@ -131,12 +131,14 @@ def norm(name: str) -> str:
 
 
 def _strip_aq(k: str) -> str:
-    return k[3:] if k.startswith("aq-") else k
+    return k.removeprefix("aq-").removeprefix("ouros-")
 
 
 def aliases(key: str) -> Set[str]:
     s = _strip_aq(key)
     out = {key, s, "get-" + s}
+    if key.startswith(("aq-", "ouros-")):
+        out.update(("aq-" + s, "ouros-" + s))
     if s.startswith("get-"):
         out.add(s[4:])
     return out
