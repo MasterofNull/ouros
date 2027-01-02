@@ -72,23 +72,15 @@ class Dispatch(unittest.TestCase):
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(linked)],
                        cwd=repo, check=True)
         admin = repo / ".git/worktrees/linked"
-        (admin / "config.worktree").touch()
         for label, extra in (("main", []), ("linked", ["--worktree", str(linked)])):
             with self.subTest(label=label):
                 argv: list[str] = json.loads(
                     self.invoke("plan", "--project", "repo-a", "--task-id", "job", *extra).stdout
                 )
+                overlays = []
                 if extra:
-                    for flag, path in (("--ro-bind", repo / ".git"), ("--bind", admin)):
-                        self.assertTrue(any(
-                            argv[i:i+3] == [flag, str(path), str(path)] for i in range(len(argv))
-                        ))
-                    overlays = [(linked / ".git", "/workspace/.git")]
-                    for name in ("commondir", "gitdir", "config.worktree"):
-                        overlays.append((admin / name, str(admin / name)))
-                else:
-                    overlays = [(repo / ".git" / name, f"/workspace/.git/{name}")
-                                for name in ("config", "hooks")]
+                    overlays.extend((path, str(path)) for path in (repo / ".git", admin))
+                overlays.append(((linked if extra else repo) / ".git", "/workspace/.git"))
                 last_bind = max(i for i, arg in enumerate(argv) if arg == "--bind")
                 for source, dest in overlays:
                     self.assertTrue(any(
@@ -105,23 +97,32 @@ class Dispatch(unittest.TestCase):
                 )
                 print(f"{label} bwrap git status exit {result.returncode}", flush=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                if extra:
-                    probe = """
+                probe = """
 import errno, os, sys
-for path in sys.argv[1:]:
+
+def blocked(expected, operation, *args):
     try:
-        os.close(os.open(path, os.O_WRONLY))
+        operation(*args)
     except OSError as error:
-        if error.errno != errno.EROFS:
+        if error.errno != expected:
             raise
+        print(error, flush=True)
     else:
-        raise SystemExit(f"Writable control file: {path}")
+        raise SystemExit(f"Unexpected success: {args}")
+
+git = "/workspace/.git"
+if sys.argv[1] == "main":
+    blocked(errno.EBUSY, os.rename, git, git + "old")
+    destination = git + "/commondir"
+else:
+    blocked(errno.EROFS, os.open, git, os.O_WRONLY)
+    destination = sys.argv[2] + "/config.worktree"
+blocked(errno.EROFS, os.open, destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
 """
-                    subprocess.run(
-                        [*argv, os.path.realpath(sys.executable), "-c", probe,
-                         "/workspace/.git", str(admin / "commondir")],
-                        check=True,
-                    )
+                subprocess.run(
+                    [*argv, os.path.realpath(sys.executable), "-c", probe, label, str(admin)],
+                    check=True,
+                )
 
     def test_reject(self) -> None:
         (self.root / "escape").symlink_to(self.root.parent)

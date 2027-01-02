@@ -109,17 +109,8 @@ def plan(
     ]
     if admin is not None:
         common_dir = str(repo / ".git")
-        argv.extend(["--ro-bind", common_dir, common_dir, "--bind", str(admin), str(admin)])
-        for name in ("commondir", "gitdir", "config.worktree"):
-            control = admin / name
-            if control.exists():
-                argv.extend(["--ro-bind", str(control), str(control)])
-        argv.extend(["--ro-bind", str(target / ".git"), "/workspace/.git"])
-    else:
-        for name in ("config", "hooks"):
-            control = target / ".git" / name
-            if control.exists():
-                argv.extend(["--ro-bind", str(control), f"/workspace/.git/{name}"])
+        argv.extend(["--ro-bind", common_dir, common_dir, "--ro-bind", str(admin), str(admin)])
+    argv.extend(["--ro-bind", str(target / ".git"), "/workspace/.git"])
     for key in ("HYBRID_URL", "OUROS_NATS_URL"):
         value = os.getenv(key)
         if value:
