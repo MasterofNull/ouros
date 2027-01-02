@@ -47,6 +47,8 @@
       exec ${pkgs.python3}/bin/python3 ${../../../scripts/system/ouros-grade} "\$@"
       EOF
       chmod 0755 "$out/bin/ouros-grade"
+      install -m 0755 ${../../../scripts/security/ouros-cbom-audit} "$out/bin/ouros-cbom-audit"
+      patchShebangs "$out/bin/ouros-cbom-audit"
       install -Dm644 ${../../../config/acquire-catalog.json} "$out/share/ouros/acquire-catalog.json"
       install -m 0755 ${../../../scripts/system/ouros} "$out/bin/ouros"
       install -m 0755 ${../../../scripts/system/ouros-review-escape} "$out/bin/ouros-review-escape"
