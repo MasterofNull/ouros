@@ -16,6 +16,7 @@ Features:
 - GET /api/adk/roadmap-impact - Show roadmap items from ADK discoveries
 """
 
+import asyncio
 from fastapi import APIRouter, HTTPException, Response, BackgroundTasks
 from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional, List
@@ -164,7 +165,7 @@ async def get_parity_status():
         return _PARITY_CACHE["payload"]
 
     # Load fresh data
-    scorecard = load_parity_scorecard()
+    scorecard = await asyncio.to_thread(load_parity_scorecard)
 
     if not scorecard:
         return ParityStatusResponse(
@@ -237,7 +238,7 @@ async def get_integrations():
 
     Returns adopted, adapted, deferred, and not applicable integrations.
     """
-    scorecard = load_parity_scorecard()
+    scorecard = await asyncio.to_thread(load_parity_scorecard)
 
     if not scorecard:
         return IntegrationResponse(adopted=[], adapted=[], deferred=[], not_applicable=[])
@@ -341,7 +342,7 @@ async def trigger_discovery(background_tasks: BackgroundTasks):
         except Exception as e:
             logger.error(f"Discovery error: {e}")
 
-    background_tasks.add_task(run_discovery)
+    background_tasks.add_task(asyncio.to_thread, run_discovery)
 
     return {
         "status": "triggered",
