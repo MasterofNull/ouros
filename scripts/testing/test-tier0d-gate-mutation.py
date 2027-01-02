@@ -38,6 +38,7 @@ COVERED_ELSEWHERE = {
     "check-no-hardcoded-identity.sh": "scripts/testing/test-no-hardcoded-identity-ratchet.py",
     "check-anti-gaming.py": "scripts/testing/test-anti-pattern-guards.py",
     "check-consumer-sync.sh": "scripts/testing/test-anti-pattern-guards.py",
+    "check-nix-format.sh": "scripts/testing/test-check-nix-format.py",
     "check-opa-policy.sh": "scripts/testing/test-opa-policy.py",
     "check-system-ladder.sh": "scripts/testing/test-system-ladder.py",
     "check-advisory-catalog.sh": "scripts/testing/test-advisory-records.py",

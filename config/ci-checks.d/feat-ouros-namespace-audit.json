@@ -1,0 +1,12 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "paths": [
+        "scripts/testing/test-no-new-aq-scripts.py"
+      ],
+      "tests": [
+        "scripts/testing/test-no-new-aq-scripts.py"
+      ]
+    }
+  }
+}

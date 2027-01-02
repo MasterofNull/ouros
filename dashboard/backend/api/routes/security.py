@@ -5,6 +5,7 @@ Provides security scanning, audit logging, and compliance checking endpoints
 
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional, List
+import asyncio
 import logging
 import json
 import subprocess
@@ -163,7 +164,8 @@ async def trigger_security_scan(deployment_id: str):
         # Run security scanner via bash with positional args (no shell interpolation)
         scanner_script = SECURITY_LIB_DIR / "scanner.sh"
 
-        result = subprocess.run(
+        result = await asyncio.to_thread(
+                     subprocess.run,
             ["bash", "-c", 'source "$1" && scan_deployment "$2"', "_", str(scanner_script), safe_deployment_id],
             capture_output=True,
             text=True,
@@ -289,7 +291,7 @@ async def get_audit_events(
     """Query audit events with filtering"""
     try:
         # Use audit logger query
-        result = run_audit_logger(
+        result = await asyncio.to_thread(run_audit_logger,
             "query",
             event_type=event_type,
             actor=actor,
@@ -329,7 +331,7 @@ async def get_audit_events(
 async def get_audit_statistics():
     """Get audit log statistics"""
     try:
-        result = run_audit_logger("stats")
+        result = await asyncio.to_thread(run_audit_logger, "stats")
 
         if "error" in result:
             raise HTTPException(status_code=500, detail=result["error"])
@@ -451,7 +453,8 @@ async def trigger_compliance_check(
         # Run compliance checker via bash with positional args (no shell interpolation)
         compliance_script = SECURITY_LIB_DIR.parent / "security" / "compliance-checker.sh"
 
-        result = subprocess.run(
+        result = await asyncio.to_thread(
+                     subprocess.run,
             [
                 "bash",
                 "-c",
@@ -538,7 +541,7 @@ async def get_security_summary(deployment_id: Optional[str] = None):
         summary["compliance"] = compliance_status
 
         # Get recent audit events
-        audit_stats = run_audit_logger("stats")
+        audit_stats = await asyncio.to_thread(run_audit_logger, "stats")
         summary["audit"] = {
             "total_events": audit_stats.get("total_events", 0),
             "recent_events": audit_stats.get("type_counts", {})
