@@ -515,6 +515,40 @@
       ]
     },
     {
+      "feature": "OuROS event watchd",
+      "owner_next_step": "wire",
+      "review_by": "2027-01-31",
+      "unfinished_reason": "Phase 2 cutover requires shadow validation and owner approval.",
+      "consumers": [],
+      "entrypoint": "nix/modules/services/ouros-watchd.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "services.ourosWatchd.enable",
+      "health_signal": "nix/modules/services/ouros-watchd.nix:ouros-security-watch",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Phase 2 cutover requires shadow validation and owner approval.",
+        "tracking": "docs/harness-first/evidence/2026-12-31-ouros-event-watchd-1.md",
+        "review_by": "2027-01-31"
+      }
+    },
+    {
+      "feature": "OuROS event watchd shadow security consolidation",
+      "owner_next_step": "wire",
+      "review_by": "2027-01-31",
+      "unfinished_reason": "Phase 2 cutover requires shadow validation and owner approval.",
+      "consumers": [],
+      "entrypoint": "nix/modules/services/ouros-watchd.nix",
+      "live_caller": "nix/modules/services/default.nix",
+      "enable": "services.ourosWatchd.consolidate",
+      "health_signal": "nix/modules/services/ouros-watchd.nix:ouros-active-defense",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Phase 2 cutover requires shadow validation and owner approval.",
+        "tracking": "docs/harness-first/evidence/2026-12-31-ouros-event-watchd-1.md",
+        "review_by": "2027-01-31"
+      }
+    },
+    {
       "feature": "Active Defense & Cyber Deception (ai-ssh-tarpit endlessh-go + auditd honey-token canary vault)",
       "entrypoint": "nix/modules/services/active-defense.nix",
       "live_caller": "nix/modules/services/default.nix",
