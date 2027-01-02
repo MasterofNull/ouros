@@ -115,10 +115,13 @@ OK
 scripts/testing/test-frontier-kv-slot-save.py
 
 ```text
+....
 ----------------------------------------------------------------------
-Ran 4 tests in 0.002s
+Ran 4 tests in 0.004s
 
 OK
 ```
 
 Live validation will verify headroom for the 300-second timeout on long prompts.
+
+Live verification of dashboard read access is pending the host switch.

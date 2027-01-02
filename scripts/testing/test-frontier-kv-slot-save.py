@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression checks for llama-server slot storage and socket timeout."""
+import re
 import unittest
 from pathlib import Path
 
@@ -28,8 +29,13 @@ class SlotSave(unittest.TestCase):
         ):
             self.assertTrue(fragment in role, fragment)
 
-        directories = role.split("StateDirectory = [", 1)[1].split("]", 1)[0]
-        self.assertNotIn('"llama-cpp"', directories)
+        service = re.search(
+            r"(?ms)^( *)systemd\.services\.llama-cpp\s*=\s*\{(.*?)^\1\};", role
+        )
+        self.assertIsNotNone(service)
+        directories = re.search(r"StateDirectory\s*=\s*\[([^\]]*)\]", service.group(2))
+        self.assertIsNotNone(directories)
+        self.assertNotIn('"llama-cpp"', directories.group(1))
 
     def test_profile_timeout(self):
         for path in ("nix/modules/profiles/ai-dev.nix", "nix/hosts/hyperd/facts.nix"):
