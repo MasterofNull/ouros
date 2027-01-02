@@ -29,6 +29,9 @@ def main():
             concurrency = workflow["concurrency"]
             assert concurrency["group"], path
             cancel = concurrency["cancel-in-progress"]
+            if path.name == "review-disposition.yml":
+                assert cancel is False
+                continue
             pattern = rf'''github\.event_name\s*==\s*['"]{event}['"]'''
             assert cancel is True or re.search(pattern, str(cancel)), (path, event)
 
