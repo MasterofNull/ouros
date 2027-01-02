@@ -36,7 +36,7 @@ def check_workflows():
 def check_drill():
     tokens = dict.fromkeys(("GH_TOKEN", "GITHUB_TOKEN"), "sentinel")
     with patch.dict(os.environ, tokens):
-        main = runpy.run_path(str(ROOT / "scripts/security/aq-redteam-drill"))["main"]
+        main = runpy.run_path(str(ROOT / "scripts/security/ouros-redteam-drill"))["main"]
         try:
             main(["--help"])
         except SystemExit as exc:

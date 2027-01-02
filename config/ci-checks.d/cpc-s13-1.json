@@ -1,0 +1,14 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-lite-profile-nix.py"
+      ],
+      "paths": [
+        "scripts/testing/test-lite-profile-nix.py",
+        "nix/modules/profiles/lite.nix",
+        "docs/operations/OFFLINE-INSTALLER-RUNBOOK.md"
+      ]
+    }
+  }
+}

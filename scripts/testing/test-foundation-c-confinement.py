@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-AUDIT_SCRIPT = REPO_ROOT / "scripts" / "security" / "aq-foundation-c-audit"
+AUDIT_SCRIPT = REPO_ROOT / "scripts" / "security" / "ouros-foundation-c-audit"
 
 
 def _load_audit_module():
