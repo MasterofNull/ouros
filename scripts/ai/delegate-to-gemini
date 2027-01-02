@@ -488,7 +488,11 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
     cmd=(env "AQ_MODEL_REPORT=$model_report" bash "$SCRIPT_DIR/lib/gemini-quota-fallback.sh" "${cmd[@]}")
 
     # Register before launching so the task is findable even if we die
-    registry_append "$id" "$prompt" "$rel_output" "" "$role"
+    local wait_pid=""
+    if [[ "$wait_mode" == true ]]; then
+        wait_pid=$$
+    fi
+    registry_append "$id" "$prompt" "$rel_output" "$wait_pid" "$role"
     # Persist dispatch to PENDING.json + HANDOFF.md — survives context summarization
     "$SCRIPT_DIR/lib/pending-update" add "$id" "gemini" "$rel_output" "${prompt:0:120}" 2>/dev/null || true
     audit_event_start "gemini" "$id" "${prompt:0:200}"
@@ -512,10 +516,26 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
         local _tee_pid=$!
         pgroup_launch "${cmd[@]}" >&"$_pgfd" 2>&1 {_pgfd}>&-
         exec {_pgfd}>&-
-        pgroup_wait_provider   # the provider, not tee: a helper holding the pipe must not stall the release below
+        # Quota fallback buffers healthy reviews until the CLI exits.
+        local timeout=${GEMINI_FIRST_BYTE_TIMEOUT_SECS:-0} stalled=""
+        [[ "$timeout" =~ ^[0-9]{1,9}$ ]] || timeout=0
+        local deadline=$((SECONDS + 10#$timeout))
+        while (( 10#$timeout > 0 )) && [[ ! -s "$output_file" ]] && kill -0 "$_PGROUP_PID" 2>/dev/null; do
+            if (( SECONDS >= deadline )); then
+                stalled="GEMINI_STALL_TIMEOUT: zero-output stall timeout after ${timeout}s"
+                pgroup_kill
+                break
+            fi
+            sleep 0.1
+        done
+        pgroup_wait_provider
         local exit_code; exit_code="$(pgroup_rc)"
         pgroup_release
         pgroup_wait_sink "$_tee_pid"
+        if [[ -n "$stalled" ]]; then
+            printf '%s\n' "$stalled" >> "$output_file"
+            exit_code=124
+        fi
         set -e
         python3 "$SCRIPT_DIR/lib/registry-update.py" model-report "$REGISTRY" "$id" "$model_report" || true
         local meaningful_bytes; meaningful_bytes="$(_gemini_meaningful_bytes "$output_file")"
@@ -526,7 +546,7 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
             audit_event_end "gemini" "$id" "success" "0" "completed: ${prompt:0:100}" "$role"
             audit_save_session "gemini" "$id" "$prompt" "$output_file"
             info "Task $id completed successfully."
-        elif [[ "$meaningful_bytes" -gt "$GEMINI_MIN_CONTENT_BYTES" ]] && ! grep -q '^GEMINI_LANE_UNAVAILABLE' "$output_file"; then
+        elif [[ -z "$stalled" && "$meaningful_bytes" -gt "$GEMINI_MIN_CONTENT_BYTES" ]] && ! grep -q '^GEMINI_LANE_UNAVAILABLE' "$output_file"; then
             # Non-zero exit but model produced real content — treat as partial-success.
             # The ledger has no partial state: a non-zero exit is recorded as failed, with the reason.
             ledger status --id="$id" --status=failed --reason="partial-success exit=$exit_code" --pid="$$"
@@ -536,7 +556,7 @@ scripts/ai/aq-ledger finding --id ${id} --kind <root_cause|fix|test|fact> --fact
             audit_save_session "gemini" "$id" "$prompt" "$output_file"
             info "Task $id partial-success (exit $exit_code, meaningful ${meaningful_bytes}B)."
         else
-            ledger status --id="$id" --status=failed --reason="exit=$exit_code" --pid="$$"
+            ledger status --id="$id" --status=failed --reason="${stalled:-exit=$exit_code}" --pid="$$"
             registry_update_status "$id" "failed"
             "$SCRIPT_DIR/lib/pending-update" failed "$id" 2>/dev/null || true
             audit_event_end "gemini" "$id" "error" "0" "failed exit=${exit_code}: ${prompt:0:100}" "$role"
@@ -646,10 +666,12 @@ case "${SUBCMD:-}" in
             [[ -f "$PROMPT_FILE" ]] || die "Prompt file not found: $PROMPT_FILE"
             PROMPT="$(cat "$PROMPT_FILE")"
             check_prompt_size "$PROMPT"
-            # Zero-token pre-flight: lint (FAIL blocks from the date in brief_caps.py, else WARN once on stderr)
-            # and lean minimization of the outgoing brief; AQ_BRIEF_LEAN=0 sends it unchanged.
-            PROMPT="$(python3 "$SCRIPT_DIR/lib/brief_caps.py" preflight "$PROMPT_FILE" --tier gemini)" \
-                || die "Brief failed lint (see FAIL lines above): $PROMPT_FILE"
+            if [[ "$ROLE" != *review* ]]; then
+                # Zero-token pre-flight: lint (FAIL blocks from the date in brief_caps.py, else WARN once on stderr)
+                # and lean minimization of the outgoing brief; AQ_BRIEF_LEAN=0 sends it unchanged.
+                PROMPT="$(python3 "$SCRIPT_DIR/lib/brief_caps.py" preflight "$PROMPT_FILE" --tier gemini)" \
+                    || die "Brief failed lint (see FAIL lines above): $PROMPT_FILE"
+            fi
         fi
         [[ -n "$PROMPT" ]] || die "Provide --prompt TEXT or --prompt-file FILE (or --help)"
         check_prompt_size "$PROMPT"

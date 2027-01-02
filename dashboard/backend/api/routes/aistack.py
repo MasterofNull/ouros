@@ -1644,12 +1644,16 @@ async def _run_full_health_probe() -> Dict[str, Any]:
     ``"healthy"``.
     """
     def _systemd_state(unit_name: str) -> str:
-        result = subprocess.run(
-            ["systemctl", "is-active", f"{unit_name}.service"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                ["systemctl", "is-active", f"{unit_name}.service"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+        except subprocess.TimeoutExpired:
+            return "unknown"
         return (result.stdout or "").strip().lower() or "unknown"
 
     def _map_systemd(raw: str) -> str:
@@ -1663,8 +1667,10 @@ async def _run_full_health_probe() -> Dict[str, Any]:
 
     # Fire all systemd checks in thread pool concurrently.
     systemd_states: Dict[str, str] = {}
-    loop = asyncio.get_event_loop()
-    tasks_sd = {unit: loop.run_in_executor(None, _systemd_state, unit) for unit in runtime_units}
+    tasks_sd = {
+        unit: asyncio.create_task(asyncio.to_thread(_systemd_state, unit))
+        for unit in runtime_units
+    }
     for unit, fut in tasks_sd.items():
         systemd_states[unit] = await fut
 
@@ -10555,3 +10561,16 @@ from .aistack_actions import (
 )
 
 router.include_router(actions_router)
+
+
+@router.get("/security/privacy-scorecard")
+@router.get("/security/forensic-report")
+async def privacy_console(request: Request):
+    import runpy
+
+    def read():
+        console = runpy.run_path(str(_repo_root() / "scripts/security/ouros-sec"))
+        payload = console["collect"](24)
+        return console["report"](payload) if request.url.path.endswith("/forensic-report") else payload
+
+    return await asyncio.to_thread(read)

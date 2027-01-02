@@ -2056,7 +2056,7 @@ in {
         partOf = ["ai-stack.target"];
         after = ["network-online.target" "ai-hybrid-coordinator.service"];
         wants = ["network-online.target"];
-        path = with pkgs; [bash coreutils curl gnugrep python3];
+        path = with pkgs; [bash coreutils curl gh gnugrep python3];
         serviceConfig =
           commonServiceConfig
           // {
@@ -2076,8 +2076,10 @@ in {
             ReadWritePaths = [
               "${mcp.repoPath}/.agents/telemetry"
               "${mcp.repoPath}/.agents/attention"
+              config.mySystem.deployment.mutableSpaces.aiStackRsiDir
             ];
             Environment = [
+              "RSI_STATE_DIR=${config.mySystem.deployment.mutableSpaces.aiStackRsiDir}"
               "REPO_ROOT=${mcp.repoPath}"
               "OWNER_ACCEPTANCE_ALLOWLIST_PATH=${ownerAcceptanceAllowlist}"
               "OWNER_ACCEPTANCE_ALLOWLIST_SHA256=${ownerAcceptanceAllowlistSha256}"
