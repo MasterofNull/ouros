@@ -972,7 +972,7 @@ class GateWiring(unittest.TestCase):
 
 class HealthSpiderProbe(unittest.TestCase):
     def setUp(self):
-        self.hs = importlib.machinery.SourceFileLoader("aq_health_spider_oa", str(REAL / "scripts" / "ai" / "aq-health-spider")).load_module()
+        self.hs = importlib.machinery.SourceFileLoader("aq_health_spider_oa", str(REAL / "scripts" / "ai" / "ouros-health-spider")).load_module()
         self.events = []
         self.hs._emit_event = lambda t, p: self.events.append((t, p))
         self._td = tempfile.TemporaryDirectory()

@@ -140,11 +140,16 @@
       mkdir -p "$scripts"
       cp -R ${../../../scripts/ai/lib} "$scripts/lib"
       install -m 0755 ${../../../scripts/ai/_aq-qa-bash} "$scripts/_aq-qa-bash"
-      for cmd in workspace land alerts approve review reject defer rsi qa report hints resume session-start tracker; do
+      for cmd in workspace land alerts health-spider approve review reject defer rsi qa report hints resume session-start tracker; do
         command="aq-$cmd"
         if [ "$cmd" = tracker ]; then
           command=aq-pm-tracker
         fi
+        case "$cmd" in
+          alerts|rsi|health-spider)
+            install -m 0755 "${../../../scripts/ai}/ouros-$cmd" "$scripts/ouros-$cmd"
+            ;;
+        esac
         source="${../../../scripts/ai}/$command"
         if [ -f "$source" ]; then
           install -m 0755 "$source" "$scripts/$command"
@@ -160,7 +165,7 @@
         exec "\$repo/scripts/ai/$command" "\$@"
       fi
       case "$cmd" in
-        alerts|reject|defer)
+        alerts|rsi|health-spider|reject|defer)
           exec "$scripts/$command" "\$@"
           ;;
       esac
