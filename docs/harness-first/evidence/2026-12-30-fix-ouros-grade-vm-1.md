@@ -12,7 +12,7 @@ The guest lacks the host Git directory referenced by the mounted worktree. Grade
 - scripts/governance/tier0.d/check-gitleaks-ci-parity.sh
 - scripts/governance/tier0.d/check-sterility-leak-guard.sh
 - scripts/testing/test-ouros-grade-vm-worktree.py
-- config/ci-checks.json
+- config/ci-checks.d/fix-ouros-grade-vm.json
 - This evidence record
 
 ## Verification
@@ -21,7 +21,7 @@ Two unit tests passed using a temporary worktree and scanner stub. Both Bash syn
 
 ## Risks and Mitigations
 
-A missing gitdir target skips staged additions outside pre-commit, including on hosts. Pre-commit still requires Git. Release sterility checks the full tree.
+A missing gitdir target skips staged additions outside pre-commit, including on hosts. Pre-commit still requires Git. The release sterility check (`scripts/governance/check-release-sterility.sh`) scans `scripts/system/ouros*`, `nix/modules/core/ouros-branding.nix`, `nix/iso/aqos-cosmic-iso.nix`, and `compose.ai-dev.yaml`.
 
 ## Wiring Contract
 
@@ -50,11 +50,11 @@ Implemented by Codex (`gpt-6.2-sol`) in an isolated git worktree per Rule 17; in
 
 ## Commands Executed
 
-See `## Verification` section below and live QEMU VM verification (`scripts/system/ouros-vm verify --cache --json`).
+Local checks covered the worktree unit tests, Bash syntax, grade Python compilation, and repository structure lint.
 
 ## Validation Evidence
 
-Unit tests, `repo-structure-lint.sh`, and live QEMU NixOS VM verification (`0` failed units, `Declarative health check passed.`, `ouros grade` `security A+ 100`, `passed: true`).
+The local checks passed. Running grade in a mounted guest with the real scanner remains unverified.
 
 ## Rollback Plan
 
@@ -62,8 +62,8 @@ Revert this single atomic squash commit on `main` and re-run `nixos-rebuild swit
 
 ## Residual Risk
 
-Low; host activation applies on the next scheduled owner `nixos-rebuild switch`.
+The mounted guest still needs verification with the real scanner.
 
 ## Hint Feedback
 
-No harness hint gaps encountered; `config/ci-checks.json` requires registration in both `paths[]` and `tests[]`.
+No harness hint gaps encountered; `config/ci-checks.d/fix-ouros-grade-vm.json` requires registration in both `paths[]` and `tests[]`.
