@@ -107,7 +107,7 @@ class BaselineReseedTests(unittest.TestCase):
         self.assertTrue(block.rstrip().endswith("fi"))
         self.assertEqual(text.count("bash scripts/security/update-mcp-integrity-baseline.sh"), 1)
         self.assertLess(text.index("# 8b."), text.index("scripts/ai/aq-qa 0 --machine"))
-        self.assertLess(text.index("bash scripts/security/update-mcp-integrity-baseline.sh"), text.index("sudo systemctl start ai-mcp-integrity-check.service"))
+        self.assertLess(text.index("bash scripts/security/update-mcp-integrity-baseline.sh"), text.rindex("sudo systemctl start ai-mcp-integrity-check.service"))
         dry = text.split("if ((DRY)); then", 1)[1].split("# 7.", 1)[0]
         self.assertIn("8b would reseed", dry)
         self.assertIn("exit 0", dry)
@@ -124,8 +124,11 @@ rc="$FIXTURE_RC"
 systemctl() { printf '%s' "$FIXTURE_ENV"; }
 sudo() { printf 'STUB_CALL'; printf ' <%s>' "$@"; printf '\n'; return "$FIXTURE_SUDO_RC"; }
 '''
+        immutable = "MCP_SERVER_DIR=/src MCP_INTEGRITY_BASELINE=/nix/store/hash-ai-mcp-source-baseline.sha256"
         for rc, environment, sudo_rc, calls, final in (
             (1, "MCP_SERVER_DIR=/src MCP_INTEGRITY_BASELINE=/state", 0, 0, 1),
+            (0, immutable, 0, 1, 0),
+            (0, immutable, 1, 1, 1),
             (0, "", 0, 0, 0),
             (0, "MCP_SERVER_DIR=/src", 0, 0, 0),
             (0, '\"MCP_SERVER_DIR=/src path\" \"MCP_INTEGRITY_BASELINE=/state path\"', 0, 2, 0),
@@ -139,6 +142,9 @@ sudo() { printf 'STUB_CALL'; printf ' <%s>' "$@"; printf '\n'; return "$FIXTURE_
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.count("STUB_CALL"), calls, result.stdout)
             self.assertIn(f"FINAL_RC={final}", result.stdout)
+            if environment == immutable:
+                self.assertIn("STUB_CALL <systemctl> <start> <ai-mcp-integrity-check.service>", result.stdout)
+                self.assertNotIn("update-mcp-integrity-baseline.sh", result.stdout)
             if calls == 2:
                 self.assertIn("<MCP_SERVER_DIR=/src path>", result.stdout)
                 self.assertIn("<MCP_INTEGRITY_BASELINE=/state path>", result.stdout)

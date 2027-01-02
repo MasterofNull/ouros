@@ -260,30 +260,34 @@ def _dev_tracker_summary_sync(
 
 
 
+_progress_lock = asyncio.Lock()
+
+
 @router.get("/pm/progress")
 async def get_pm_progress(refresh: int = 0) -> dict[str, Any]:
     fingerprint = await asyncio.to_thread(_compute_progress_fingerprint)
-    cached = _PROGRESS_CACHE["data"]
-    age = time.monotonic() - _PROGRESS_CACHE["ts"]
-    if (
-        not refresh
-        and cached is not None
-        and age < _PROGRESS_CACHE_TTL_SECONDS
-        and fingerprint == _PROGRESS_CACHE["fingerprint"]
-        and asyncio.create_subprocess_exec is _PROGRESS_CACHE["subprocess_fn"]
-    ):
-        return {**cached, "dev_tracker": {**cached["dev_tracker"], "cache_hit": True}}
+    async with _progress_lock:
+        cached = _PROGRESS_CACHE["data"]
+        age = time.monotonic() - _PROGRESS_CACHE["ts"]
+        if (
+            not refresh
+            and cached is not None
+            and age < _PROGRESS_CACHE_TTL_SECONDS
+            and fingerprint == _PROGRESS_CACHE["fingerprint"]
+            and asyncio.create_subprocess_exec is _PROGRESS_CACHE["subprocess_fn"]
+        ):
+            return {**cached, "dev_tracker": {**cached["dev_tracker"], "cache_hit": True}}
 
-    generation = _PROGRESS_CACHE.get("generation", 0)
-    result = await _project_progress()
-    if generation == _PROGRESS_CACHE.get("generation", 0):
-        _PROGRESS_CACHE.update(
-            data=result,
-            ts=time.monotonic(),
-            fingerprint=fingerprint,
-            subprocess_fn=asyncio.create_subprocess_exec,
-        )
-    return result
+        generation = _PROGRESS_CACHE.get("generation", 0)
+        result = await _project_progress()
+        if generation == _PROGRESS_CACHE.get("generation", 0):
+            _PROGRESS_CACHE.update(
+                data=result,
+                ts=time.monotonic(),
+                fingerprint=fingerprint,
+                subprocess_fn=asyncio.create_subprocess_exec,
+            )
+        return result
 
 
 async def _project_progress() -> dict[str, Any]:
