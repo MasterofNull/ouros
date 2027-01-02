@@ -1,5 +1,5 @@
 {
-  "max_units": 187,
+  "max_units": 189,
   "schema_version": 1,
   "units": {
     "activation-auto-revert.service": {
@@ -1075,6 +1075,18 @@
       "domain": "boot",
       "grandfathered": true,
       "trust_boundary": null
+    },
+    "ouros-vault-maintenance.service": {
+      "consolidation_target": null,
+      "domain": "maintenance",
+      "grandfathered": false,
+      "trust_boundary": "ouros-vault-maintenance"
+    },
+    "ouros-vault-maintenance.timer": {
+      "consolidation_target": null,
+      "domain": "maintenance",
+      "grandfathered": false,
+      "trust_boundary": "ouros-vault-maintenance"
     },
     "postgresql-setup.service": {
       "consolidation_target": null,
