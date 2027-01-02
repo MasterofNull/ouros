@@ -65,6 +65,23 @@ def main():
         sh.chmod(0o755)
         py.chmod(0o755)
 
+        repo = tdp / "repo"
+        default = repo / ".agents/telemetry/aq-usage.jsonl"
+        env = dict(os.environ, OUROS_REPO_ROOT=str(repo))
+        for key in ("AQ_USAGE_LEDGER", "AQ_VIA_ROUTER", "AQ_USAGE_TELEMETRY"):
+            env.pop(key, None)
+        for script in (sh, py):
+            wrapped = script.with_name(".ouros-memory-wrapped")
+            shutil.copy(script, wrapped)
+            wrapped.parent.chmod(0o555)
+            try:
+                subprocess.run([wrapped], env=env, check=True, capture_output=True)
+            finally:
+                wrapped.parent.chmod(0o755)
+            check(default.exists(), f"{script.name}: missing OUROS_REPO_ROOT ledger")
+            check(read(default)[-1]["tool"] == "ouros-memory", "wrapped identity")
+        check(len(read(default)) == 2, "both hooks must append")
+
         led = tdp / "led" / "aq-usage.jsonl"
         for script, name in ((sh, "aq-fakesh"), (py, "aq-fakepy")):
             r = run(script, led, {"AQ_AGENT_NAME": "codex", "AQ_AGENT_ROLE": "impl\"x"}, args=("--token", SECRET))
@@ -115,6 +132,7 @@ def main():
 
     # audit prefers the exact ledger once it covers enough distinct tools
     import capability_audit as ca
+    check("ouros-memory" in ca.aliases("aq-memory"), "promoted usage missing")
     with tempfile.TemporaryDirectory() as td:
         lp = Path(td) / "aq-usage.jsonl"
         now = time.time()

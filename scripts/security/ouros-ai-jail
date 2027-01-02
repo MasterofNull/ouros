@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Run an AI client with a disposable machine identity and a private home."""
+import argparse
+import json
+import secrets
+import subprocess
+import tempfile
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--workdir", type=Path)
+parser.add_argument("--dry-run", action="store_true")
+parser.add_argument("--self-test", action="store_true")
+parser.add_argument("command", nargs=argparse.REMAINDER)
+args = parser.parse_args()
+home = Path.home().resolve()
+with tempfile.TemporaryDirectory(dir="/tmp") as session:
+    work = (args.workdir or Path(session)).resolve(strict=True)
+    if args.workdir and work.is_relative_to("/tmp"):
+        parser.error("unsafe workdir under /tmp")
+    if not args.workdir and not args.self_test:
+        parser.error("--workdir required")
+    if not work.is_dir() or work in home.parents or work == home:
+        parser.error("unsafe workdir")
+    if work.is_relative_to(home) and work.relative_to(home).parts[0].startswith("."):
+        parser.error("private workdir")
+    if any(work.is_relative_to(Path(p)) for p in ("/etc", "/sys", "/proc", "/dev", "/run")):
+        parser.error("system workdir")
+    identity = Path(session) / "machine-id"
+    identity.write_text(secrets.token_hex(16) + "\n")
+    argv = ["bwrap", "--unshare-pid", "--new-session", "--die-with-parent", "--unshare-uts", "--hostname", "client", "--ro-bind", "/", "/",
+            "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", str(home),
+            "--bind", str(work), str(work), "--chdir", str(work),
+            "--ro-bind", str(identity), "/etc/machine-id"]
+    for relative in (".local/bin", ".local/share/claude", ".npm-global"):
+        path = home / relative
+        if path.is_dir() and path.resolve() == path:
+            argv.extend(["--ro-bind-try", str(path), str(path)])
+    runtime = [Path("/run/current-system"), Path("/run/systemd/resolve")]
+    resolver = Path("/etc/resolv.conf")
+    if resolver.is_symlink():
+        runtime.append(resolver.resolve())
+    for path in runtime:
+        argv.extend(["--ro-bind-try", str(path), str(path)])
+    if Path("/sys/class/dmi/id").exists():
+        argv.extend(["--tmpfs", str(Path("/sys/class/dmi/id").resolve())])
+    command = args.command
+    if command[:1] == ["--"]:
+        command = command[1:]
+    if args.self_test:
+        command = ["python3", "-c", """
+import pathlib, sys, tempfile
+assert pathlib.Path('/etc/machine-id').read_text().strip() == sys.argv[1]
+with tempfile.TemporaryFile(dir='/tmp') as file:
+    file.write(b'ok')
+assert not pathlib.Path(sys.argv[2], '.ssh').exists()
+print('PASS synthetic machine-id, writable /tmp, hidden ~/.ssh')
+""", identity.read_text().strip(), str(home)]
+    if not command:
+        parser.error("command required")
+    argv.extend(["--", *command])
+    if args.dry_run:
+        print(json.dumps(argv))
+    else:
+        raise SystemExit(subprocess.call(argv))
