@@ -2,6 +2,29 @@
   "schema_version": 1,
   "features": [
     {
+      "feature": "ouros-vault-offload",
+      "entrypoint": "scripts/ai/ouros-vault-offload",
+      "live_caller": "scripts/testing/test-ouros-vault-offload.py",
+      "enable": null,
+      "health_signal": "scripts/testing/test-ouros-vault-offload.py:run",
+      "deferral": {
+        "date": "2027-01-01",
+        "reason": "Timer deferred to VAULT-OFFLOAD-2",
+        "tracking": "docs/harness-first/evidence/2027-01-01-vault-offload-1.md",
+        "review_by": "2027-02-01"
+      },
+      "consumers": [
+        {
+          "path": "scripts/testing/test-ouros-vault-offload.py",
+          "kind": "test-only",
+          "ref": "ouros-vault-offload"
+        }
+      ],
+      "unfinished_reason": "Manual CLI pending timer integration",
+      "owner_next_step": "wire",
+      "review_by": "2027-02-01"
+    },
+    {
       "feature": "Weekly memory vault maintenance",
       "entrypoint": "nix/modules/services/ouros-vault-maintenance.nix",
       "live_caller": "nix/modules/services/default.nix",
