@@ -3673,6 +3673,10 @@ in {
 
   # ---- Session variables --------------------------------------------------
   home.sessionVariables = {
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+    DISABLE_TELEMETRY = "1";
+    DO_NOT_TRACK = "1";
+    OTEL_SDK_DISABLED = "true";
     EDITOR = "micro";
     VISUAL = "micro";
     PAGER = "less";

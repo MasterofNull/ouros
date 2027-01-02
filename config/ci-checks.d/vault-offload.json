@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ouros-vault-offload.py"
+      ],
+      "paths": [
+        "scripts/testing/test-ouros-vault-offload.py",
+        "scripts/ai/ouros-vault-offload"
+      ]
+    }
+  }
+}

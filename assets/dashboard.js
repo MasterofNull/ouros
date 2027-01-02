@@ -13655,6 +13655,68 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+async function loadPrivacyConsole() {
+  const anchor = document.getElementById("section-active-defense");
+  if (!anchor) return;
+  const panel = document.createElement("section");
+  panel.className = "card";
+  panel.innerHTML = `<div class="card-hd"><span class="card-title">Security &amp; Privacy Console</span>
+    <span role="status">OFFLINE</span></div>
+    <ul></ul><h3>Per-App Privacy Scorecard</h3>
+    <table style="font-variant-numeric:tabular-nums"><thead><tr>
+    <th>App</th><th>CrowdSec bans</th><th>Reads denied</th><th>Canaries</th><th>SSH traps</th>
+    <th>Confinement</th><th>Telemetry opt-out</th></tr></thead><tbody></tbody></table>
+    <button type="button">Export Forensic Report</button>`;
+  anchor.after(panel);
+  const status = panel.querySelector('[role="status"]');
+  const list = panel.querySelector("ul");
+  const button = panel.querySelector("button");
+  button.onclick = async () => {
+    const report = await apiFetch("/security/forensic-report");
+    if (!report?.sha256) {
+      status.textContent = "Export unavailable";
+      return;
+    }
+    const link = document.createElement("a");
+    link.download = "forensic-report.json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(report)], {type: "application/json"}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  async function refresh() {
+    try {
+      const data = await apiFetch("/security/privacy-scorecard");
+      if (!data) throw new Error();
+      status.textContent = data.freshness + (data.truncated ? " · TRUNCATED (200+)" : "") + (data.timestamp ? " " + new Date(data.timestamp * 1000).toLocaleString() : "");
+      if (!list.matches(":hover")) {
+        list.replaceChildren(...data.events.slice(0, 10).map(event => {
+          const item = document.createElement("li");
+          item.textContent = [event.severity, event.app, event.kind || event.action, event.target, event.count, event.age_seconds == null ? null : event.age_seconds + 's ago'].join(" · ");
+          return item;
+        }));
+      }
+      const body = panel.querySelector("tbody");
+      body.replaceChildren();
+      for (const [app, row] of Object.entries(data.apps)) {
+        const tr = body.insertRow();
+        for (const value of [app, row.crowdsec_bans, row.denied_reads, row.canary_trips, row.ssh_traps,
+          row.confinement, row.telemetry_opt_out]) tr.insertCell().textContent = value;
+      }
+    } catch {
+      status.textContent = "OFFLINE";
+    } finally {
+      setTimeout(refresh, 10000);
+    }
+  }
+  refresh();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", loadPrivacyConsole);
+} else {
+  loadPrivacyConsole();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const get = id => document.getElementById("ouros-" + id);
   const drawer = get("forensics-drawer");

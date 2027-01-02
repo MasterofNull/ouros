@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WATCH_SCRIPT = REPO_ROOT / "scripts" / "ai" / "aq-notify-rsi-watch"
-SANDBOX_SCRIPT = REPO_ROOT / "scripts" / "security" / "aq-bwrap-sandbox"
+SANDBOX_SCRIPT = REPO_ROOT / "scripts" / "security" / "ouros-bwrap-sandbox"
 
 
 def _load_module(name: str, path: Path) -> Any:

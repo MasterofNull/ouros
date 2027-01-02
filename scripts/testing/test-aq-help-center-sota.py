@@ -2,6 +2,7 @@
 """Hermetic HTTP tests for Diataxis discovery, /api/search, HEAD, /health, and CLI catalog."""
 import http.client
 import json
+import re
 import runpy
 import shutil
 import subprocess
@@ -59,7 +60,9 @@ def main() -> None:
                     "tutorials", "how-to", "reference", "explanation"
                 }
                 assert any(doc["id"] == "ouros-cli-reference" for doc in catalog)
-                assert "Demo summary" in request("/api/doc?id=ouros-cli-reference")["html"]
+                reference = request("/api/doc?id=ouros-cli-reference")["html"]
+                assert "Demo summary" in reference
+                assert "ouros-demo" in reference
                 assert request("/api/search?q=")["count"] == 0
                 results = request("/api/search?q=NEEDLE")["results"]
                 assert len(results) == 5 and results[-1]["id"] == "sota-manual"
@@ -70,6 +73,23 @@ def main() -> None:
 
 
 class HelpCenterTests(unittest.TestCase):
+    def test_reference_sources(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        reference, _ = runpy.run_path(str(root / "scripts/ai/aq-help-center"))["cli_reference"]()
+        listed = set(re.findall(r"^- (ouros-\S+)", reference, re.M))
+        nix = (root / "nix/modules/core/ouros-cli.nix").read_text()
+        valid = {path.name for path in (root / "scripts").rglob("ouros-*")
+                 if path.is_file() and not path.is_symlink() and path.stat().st_mode & 0o111}
+        valid.update(re.findall(r'/bin/(ouros-[\w-]+)"', nix))
+        for names in re.findall(r"for cmd in (.+); do", nix):
+            valid.update("ouros-" + name for name in names.split())
+        if 'alias="$out/bin/ouros-' in nix:
+            valid.update("ouros-" + name for name in re.findall(r'/bin/aq-([\w-]+)"', nix))
+        self.assertFalse(listed - valid, sorted(listed - valid))
+        for name in ("land", "qa", "alerts", "hints", "report", "grade", "utcp-export",
+                     "release-attest", "frontier-triage"):
+            self.assertIn("ouros-" + name, listed)
+
     def test_backend(self) -> None:
         main()
 

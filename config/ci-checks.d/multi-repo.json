@@ -1,0 +1,13 @@
+{
+  "append_checks": {
+    "tests-aq": {
+      "tests": [
+        "scripts/testing/test-ouros-workspace-dispatch.py"
+      ],
+      "paths": [
+        "scripts/ai/ouros-workspace-dispatch",
+        "scripts/testing/test-ouros-workspace-dispatch.py"
+      ]
+    }
+  }
+}
