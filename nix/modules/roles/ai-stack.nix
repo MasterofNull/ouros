@@ -166,7 +166,7 @@ let
   # Single resolved llama-cpp derivation shared by all daemons and system PATH.
   llamaPkg = pkgs.llama-cpp;
   llamaPkgTag = builtins.baseNameOf (toString llamaPkg);
-  llamaKvCacheRoot = "/var/lib/llama-cpp/kv-cache";
+  llamaKvCacheRoot = llama.slotSavePath;
   llamaKvCacheDir = "${llamaKvCacheRoot}/${llamaPkgTag}";
   llamaHasCacheReuse = lib.versionAtLeast llamaPkg.version "12503";
   # Wave 4D: zero-VRAM n-gram speculative decoding (--spec-type ngram-mod)
@@ -1447,7 +1447,7 @@ in {
         "d /var/lib/nixos-ai-stack/model-imports 0750 ${cfg.primaryUser} llama -"
         "d /var/lib/nixos-ai-stack/model-imports/incoming 0750 ${cfg.primaryUser} llama -"
         # Top 10 #7 / FE-9 (SARIA): persistent NVMe KV slot-save cache
-        "d /var/lib/llama-cpp/kv-cache 0750 llama llama -"
+        "d ${llamaKvCacheRoot} 0750 llama llama -"
         # Log directory writable by llama service
         "d /var/log/llama-cpp 0750 llama llama -"
         # Phase B: Persistent worktrees for multi-agent isolation
@@ -1496,7 +1496,9 @@ in {
               ${pkgs.coreutils}/bin/sleep 2
             done
           '';
-          StateDirectory = ["llama-cpp/runtime" "llama-cpp/kv-cache"];
+          StateDirectory =
+            ["llama-cpp/runtime"]
+            ++ lib.optional (llamaKvCacheRoot == "/var/lib/llama-cpp/kv-cache") "llama-cpp/kv-cache";
           ReadWritePaths = [llamaKvCacheRoot];
           RuntimeDirectory = "llama-cpp";
           # Phase 5.2.2: allow model weights to be locked in RAM (mlockall).
@@ -1537,6 +1539,8 @@ in {
           # Exposes token throughput, latency histograms, slot utilization, KV cache stats.
           ExecStart = lib.concatStringsSep " " ([
               llamaServerExec
+              "--timeout"
+              (toString llama.requestTimeoutSeconds)
               "--host"
               (lib.escapeShellArg llama.host)
               "--port"
@@ -2378,8 +2382,8 @@ in {
             /var/log/llama-cpp/** rw,
             # rwk: mesa_shader_cache/*.tmp SQLite-style locking requires k (file_lock)
             /var/lib/llama-cpp/** rwk,
-            /var/lib/llama-cpp/kv-cache/ rw,
-            /var/lib/llama-cpp/kv-cache/** rwk,
+            ${llamaKvCacheRoot}/ rw,
+            ${llamaKvCacheRoot}/** rwk,
             /run/llama-cpp/ rw,
             /run/llama-cpp/** rw,
 

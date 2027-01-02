@@ -168,7 +168,7 @@ class TestLlamaMoeMtpConfig(unittest.TestCase):
             "--spec-draft-n-min",
             "--spec-draft-model",
             'llama.modelArchitecture != "moe_hybrid_ssm"',
-            "/var/lib/llama-cpp/kv-cache/** rwk,",
+            "${llamaKvCacheRoot}/** rwk,",
             'MemoryLow = "768M";',
             'MemoryLow = "1500M";',
             "MemorySwapMax = 0;",
